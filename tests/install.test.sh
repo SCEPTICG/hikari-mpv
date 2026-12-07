@@ -282,6 +282,8 @@ Alt+t  script-binding hikari_subs/open-menu
 Alt+r  script-binding hikari_resume/open-menu
 Alt+u  script-binding hikari_update/open-menu
 Alt+l  script-binding hikari_language/open-menu
+Ctrl+RIGHT  seek 85 exact
+Ctrl+LEFT  seek -85 exact
 Ctrl+1  script-message-to hikari_upscale set-mode a
 Ctrl+2  script-message-to hikari_upscale set-mode b
 Ctrl+3  script-message-to hikari_upscale set-mode c
@@ -298,6 +300,9 @@ check 'clean install: continue watching: script, options, chapters and release n
 check 'clean install: continue watching: in the record' \
     test "$(grep -cxE 'file=(scripts/hikari-resume\.lua|script-opts/hikari-resume\.conf|script-modules/hikari-chapters\.lua|script-modules/hikari-release\.lua)' "$cfg/hikari-installed.txt")" = 4
 check 'clean install: continue watching: no list created by the installer' test ! -e "$cfg/hikari-resume.json"
+check 'clean install: screenshots by series: script and options, in the record' \
+    test -f "$cfg/scripts/hikari-screenshots.lua" -a -f "$cfg/script-opts/hikari-screenshots.conf" \
+    -a "$(grep -cxE 'file=(scripts/hikari-screenshots\.lua|script-opts/hikari-screenshots\.conf)' "$cfg/hikari-installed.txt")" = 2
 check 'clean install: the menus module installed and recorded' \
     test -f "$cfg/script-modules/hikari-menu.lua" -a "$(grep -cx 'file=script-modules/hikari-menu\.lua' "$cfg/hikari-installed.txt")" = 1
 check 'clean install: the repository input.conf has the same bindings' bash -c "grep -v '^#' '$tmp/want-input.conf' | while IFS= read -r l; do grep -qxF \"\$l\" '$repo/portable_config/input.conf' || exit 1; done"
@@ -335,6 +340,8 @@ printf '{"version":1,"series":[{"key":"show","updated":1,"subs":{"kind":"none"}}
 cp "$cfg/hikari-tracks.json" "$tmp/tracks-list-before"
 printf 'enabled=yes\nask=no\nhistory_size=5\n' >"$cfg/script-opts/hikari-resume.conf"
 cp "$cfg/script-opts/hikari-resume.conf" "$tmp/resume-conf-before"
+printf 'enabled=yes\nfolder=~/Capturas\n' >"$cfg/script-opts/hikari-screenshots.conf"
+cp "$cfg/script-opts/hikari-screenshots.conf" "$tmp/screenshots-conf-before"
 cp "$cfg/input.conf" "$tmp/input-before-update"
 : >"$fake/downloads.log"
 run "$h" --yes --verbose
@@ -349,6 +356,8 @@ check 'update: tracks per series kept as they were' same "$tmp/tracks-list-befor
 check 'update: your hikari-resume.conf kept' same "$tmp/resume-conf-before" "$cfg/script-opts/hikari-resume.conf"
 check 'update: said hikari-resume.conf was kept' has "$out" 'script-opts/hikari-resume.conf already exists: kept'
 check 'update: hikari-resume.conf still in the record' grep -qx 'file=script-opts/hikari-resume.conf' "$cfg/hikari-installed.txt"
+check 'update: your hikari-screenshots.conf kept' same "$tmp/screenshots-conf-before" "$cfg/script-opts/hikari-screenshots.conf"
+check 'update: hikari-screenshots.conf still in the record' grep -qx 'file=script-opts/hikari-screenshots.conf' "$cfg/hikari-installed.txt"
 check 'update: the continue watching list is not in the backup' \
     test -z "$(ls "$h"/.config/mpv-respaldo-hikari-*/hikari-resume.json 2>/dev/null)" -a -n "$(ls -d "$h"/.config/mpv-respaldo-hikari-*/script-opts 2>/dev/null)"
 check 'update: the tracks per series are not in the backup' \
@@ -373,7 +382,7 @@ h=$(newhome bytes)
 cfg="$h/.config/mpv"
 mkdir -p "$cfg/script-opts"
 printf 'volume=50\r\nalang=ja\r\n# no final line break\r\nsub-auto=fuzzy' >"$cfg/mpv.conf"
-printf 'Alt+p cycle pause\nq quit\n' >"$cfg/input.conf"
+printf 'Alt+p cycle pause\nq quit\nctrl+right no-osd sub-seek 1\n' >"$cfg/input.conf"
 chmod 640 "$cfg/input.conf"
 printf 'timeline_style=line\n' >"$cfg/script-opts/uosc.conf"
 cp "$cfg/mpv.conf" "$tmp/b-mpv"; cp "$cfg/input.conf" "$tmp/b-input"; cp "$cfg/script-opts/uosc.conf" "$tmp/b-uosc"
@@ -381,6 +390,9 @@ run "$h" --yes
 check 'byte test: install exit 0' test "$rc" = 0
 check 'byte test: CRLF kept for the block' test "$(grep -c $'\r$' "$cfg/mpv.conf")" = 12
 check 'byte test: Alt+p of the user left alone and reported' test "$(count_of "$cfg/input.conf" 'Alt+p')" = 1 -a -n "$(grep 'Alt+p is already bound' "$out")"
+check 'byte test: the user'"'"'s ctrl+right left alone and reported, Ctrl+LEFT added' \
+    test "$(grep -ci '^ctrl+right' "$cfg/input.conf")" = 1 -a -n "$(grep 'Ctrl+RIGHT is already bound' "$out")" \
+    -a "$(grep -cx 'Ctrl+LEFT  seek -85 exact' "$cfg/input.conf")" = 1
 check 'byte test: original uosc.conf kept aside' same "$tmp/b-uosc" "$cfg/hikari-originales/script-opts/uosc.conf"
 check 'byte test: the first backup is marked as the original' test -f "$(rec "$cfg" first_backup)/hikari-backup-original.txt"
 check 'byte test: the backup has the files as they were' same "$tmp/b-mpv" "$(rec "$cfg" first_backup)/mpv.conf"
@@ -414,6 +426,8 @@ printf 'mine' >"$cfg/hikari-tracks.json.bak"
 run "$h" --uninstall --yes
 check 'created by hikari: continue watching list and its temporary files removed' \
     test ! -e "$cfg/hikari-resume.json" -a ! -e "$cfg/hikari-resume.json.4242-1.tmp" -a ! -e "$cfg/scripts/hikari-resume.lua" -a ! -e "$cfg/script-opts/hikari-resume.conf" -a ! -e "$cfg/script-modules/hikari-chapters.lua" -a ! -e "$cfg/script-modules/hikari-release.lua"
+check 'created by hikari: screenshots script and options removed' \
+    test ! -e "$cfg/scripts/hikari-screenshots.lua" -a ! -e "$cfg/script-opts/hikari-screenshots.conf"
 check 'created by hikari: a file of the user named like the list stays' test "$(cat "$cfg/hikari-resume.json.bak")" = mine
 rm -f "$cfg/hikari-resume.json.bak"
 check 'created by hikari: tracks per series and their temporary files removed' \

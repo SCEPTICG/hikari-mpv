@@ -16,6 +16,7 @@ description: "Keyboard shortcuts and configuration files of hikari, a theme for 
 | `Alt+r` | Continue watching: the files you left half-watched, and your series with their next episode (see [Continue watching](features/resume.md)) |
 | `Alt+u` | New hikari version: release notes, update command (see [Update check](features/update-check.md)) |
 | `Alt+l` | Language of hikari (and of uosc after a restart) (see [Languages](features/language.md)) |
+| `Ctrl+→` / `Ctrl+←` | Jump 1:25 forward or back, what a typical opening lasts: for when the skip button has nothing to go on (see [Skip openings and endings](features/skip.md#no-button-jump-125)). In stock mpv these keys jump to the next or previous subtitle line |
 | `Ctrl+1` … `Ctrl+6` | Anime4K modes A, B, C, A+A, B+B, C+A (when hikari installed Anime4K) |
 | `Ctrl+7` | Anime4K *Automatic*: the mode from each video's resolution |
 | `Ctrl+0` | Anime4K off |
@@ -34,13 +35,14 @@ Everything lives in the player's config folder (the one the installer showed you
 | `script-opts/hikari-title.conf` | Titles: on/off and tidying of release names. |
 | `script-opts/hikari-update.conf` | Update check: on/off and hours between checks. |
 | `script-opts/hikari-resume.conf` | Continue watching: on/off, whether to ask, how many rows, playing the next episode on its own. Kept on update. |
+| `script-opts/hikari-screenshots.conf` | [Screenshots by series](features/screenshots.md): on/off and the folder. Kept on update. |
 | `hikari-palette.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-language.conf` | Your chosen palette, subtitle style, Anime4K mode and quality, and language, saved by the menus. Kept on update. |
 | `hikari-skip.txt` | The automatic skip picked with `Alt+S`. Wins over `hikari-skip.conf` while it exists; kept on update, deleted on uninstall. |
 | `hikari-resume.json` | The continue watching list: where you left each file and series. Not in the installer's backups; deleted on uninstall. |
 | `hikari-tracks.json` | The audio and subtitles you picked by hand for each series (see [Languages](features/language.md#the-same-tracks-for-the-whole-series)). Not in the installer's backups; deleted on uninstall. |
 | `script-modules/hikari-i18n.lua`, `script-modules/hikari-chapters.lua`, `script-modules/hikari-release.lua`, `script-modules/hikari-files.lua` | hikari's texts in its 13 languages, how chapter titles are read (openings, endings), how release names are read (series, season, episode) and how its choices are saved, shared by its scripts (replaced on update). |
 
-Updating hikari replaces the `script-opts` files above with hikari's, except `hikari-resume.conf` (your earlier `uosc.conf` and `thumbfast.conf` are kept in `hikari-originales` and put back on uninstall), so keep a copy of any change you make to them. Your own `mpv.conf` and `input.conf` lines are never changed: only the marked hikari block is.
+Updating hikari replaces the `script-opts` files above with hikari's, except `hikari-resume.conf` and `hikari-screenshots.conf` (your earlier `uosc.conf` and `thumbfast.conf` are kept in `hikari-originales` and put back on uninstall), so keep a copy of any change you make to them. Your own `mpv.conf` and `input.conf` lines are never changed: only the marked hikari block is.
 
 ## Example: audio and subtitle languages
 

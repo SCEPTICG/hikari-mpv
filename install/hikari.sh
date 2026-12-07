@@ -119,6 +119,8 @@ hikari_defaults() {
         'Alt+r|script-binding hikari_resume/open-menu'
         'Alt+u|script-binding hikari_update/open-menu'
         'Alt+l|script-binding hikari_language/open-menu'
+        'Ctrl+RIGHT|seek 85 exact'
+        'Ctrl+LEFT|seek -85 exact'
     )
     MPV_CONF_LINES=(
         'osc=no'
@@ -152,7 +154,7 @@ hikari_defaults() {
     SHARED_CONFS=('uosc.conf' 'thumbfast.conf')
     # script-opts of hikari that hold the user's own settings: only copied when
     # missing, so an update keeps them (removed on uninstall like the others).
-    KEPT_CONFS=('hikari-resume.conf')
+    KEPT_CONFS=('hikari-resume.conf' 'hikari-screenshots.conf')
     RECORD_NAME='hikari-installed.txt'
     # What hikari-update.lua saves (last check, latest version, dismissed one):
     # state, not a choice. Kept on update, removed on uninstall like the record.
