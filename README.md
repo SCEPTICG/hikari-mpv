@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="docs/images/banner.png" alt="hikari, a modern theme for the mpv video player built on uosc" width="100%">
+<img src="docs/images/icon-512.png" alt="hikari icon" width="128">
 
-[![Latest release](https://img.shields.io/github/v/release/SCEPTICG/hikari-mpv?style=for-the-badge&labelColor=363a4f&logoColor=cad3f5&color=c6a0f6&label=release&logo=github)](https://github.com/SCEPTICG/hikari-mpv/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/SCEPTICG/hikari-mpv/total?style=for-the-badge&labelColor=363a4f&logoColor=cad3f5&color=f5bde6&label=downloads)](https://github.com/SCEPTICG/hikari-mpv/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-a6da95?style=for-the-badge&labelColor=363a4f&logoColor=cad3f5&logo=opensourceinitiative)](LICENSE)
-[![Windows · macOS · Linux](https://img.shields.io/badge/one%20command-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8aadf4?style=for-the-badge&labelColor=363a4f&logoColor=cad3f5)](#quick-install)
-[![Documentation](https://img.shields.io/badge/docs-scepticg.github.io-8bd5ca?style=for-the-badge&labelColor=363a4f&logoColor=cad3f5&logo=materialformkdocs)](https://scepticg.github.io/hikari-mpv/)
-[![Built on uosc](https://img.shields.io/badge/built%20on-uosc%205.13-f5a97f?style=for-the-badge&labelColor=363a4f&logoColor=cad3f5&logo=mpv)](https://github.com/tomasklaen/uosc)
+# One more episode.
 
-**A modern theme for the [mpv](https://mpv.io) video player, built on [uosc](https://github.com/tomasklaen/uosc).**<br>
-18 colour palettes · skip openings and endings · timeline thumbnails · subtitle styles · automatic Anime4K upscaling<br>
-installed with one command on Windows, macOS and Linux
+A modern theme for the [mpv](https://mpv.io) video player, built on [uosc](https://github.com/tomasklaen/uosc).<br>
+Skip openings in one click, 18 palettes, timeline thumbnails and Anime4K. Free and open source.
 
-[Quick install](#quick-install) · [What you get](#what-you-get) · [Screenshots](#screenshots) · [**Documentation**](https://scepticg.github.io/hikari-mpv/)
+### [Install on Windows](https://scepticg.github.io/hikari-mpv/install/windows/) · [macOS and Linux](https://scepticg.github.io/hikari-mpv/install/macos-linux/)
+
+One command · no administrator rights or `sudo` · every download checked against its SHA256<br>
+Windows: `irm https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.ps1 | iex`<br>
+macOS and Linux: `curl -fsSL https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.sh | bash`<br>
+Also with: [mpv.net and AnimeJaNai](https://scepticg.github.io/hikari-mpv/faq/#which-players-does-it-work-with) · [suji](https://github.com/SCEPTICG/suji), hikari's own controls<br>
+[Documentation](https://scepticg.github.io/hikari-mpv/) · [What's new](https://scepticg.github.io/hikari-mpv/whats-new/) · [Releases](https://github.com/SCEPTICG/hikari-mpv/releases) · [FAQ](https://scepticg.github.io/hikari-mpv/faq/) · [Contributing](#contributing)
 
 </div>
 
