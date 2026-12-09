@@ -199,10 +199,10 @@ test('folder_name: separators, reserved names, control characters, ends', functi
 	eq(s.folder_name('.hack//Sign'), 'hack Sign', 'leading dot and slashes')
 	eq(s.folder_name('C:\\Windows'), 'C Windows', 'drive letter')
 	eq(s.folder_name('/etc'), 'etc', 'absolute path')
-	for _, reserved in ipairs({'CON', 'con', 'Prn', 'AUX', 'NUL', 'COM1', 'com9', 'LPT1', 'LPT9', 'CON.txt', 'NUL .x', 'COM\194\185'}) do
+	for _, reserved in ipairs({'CON', 'con', 'Prn', 'AUX', 'NUL', 'COM1', 'com9', 'LPT1', 'LPT9', 'CON.txt', 'NUL .x', 'COM\194\185', 'COM0', 'lpt0', 'CONIN$', 'conout$.log'}) do
 		eq(s.folder_name(reserved), '_' .. reserved, reserved)
 	end
-	for _, fine in ipairs({'CONSOLE', 'COM10', 'COM0', 'Aux Show', 'Connect'}) do
+	for _, fine in ipairs({'CONSOLE', 'COM10', 'CONIN', 'Aux Show', 'Connect'}) do
 		eq(s.folder_name(fine), fine, fine)
 	end
 end)
@@ -280,19 +280,59 @@ test('Linux: XDG_PICTURES_DIR from the environment, $HOME replaced', function()
 	eq(start(FILM), '/home/u/Im\195\161genes/mpv', 'from the environment')
 end)
 
-test('Linux: XDG_PICTURES_DIR from user-dirs.dirs', function()
+-- Loads the script with `content` as user-dirs.dirs (nil: no file) and starts a film.
+local function film_with_user_dirs(content)
 	load()
-	write(CONFIG .. '/user-dirs.dirs', '# This file is written by xdg-user-dirs-update\n'
-		.. 'XDG_DESKTOP_DIR="$HOME/Schreibtisch"\nXDG_PICTURES_DIR="$HOME/Bilder"\n')
-	eq(start(FILM), '/home/u/Bilder/mpv', '$HOME form')
-	write(CONFIG .. '/user-dirs.dirs', 'XDG_PICTURES_DIR="${HOME}/Fotos/"\r\n')
-	eq(start(FILM), '/home/u/Fotos/mpv', '${HOME} form, CRLF and trailing slash')
-	write(CONFIG .. '/user-dirs.dirs', 'XDG_PICTURES_DIR="/srv/pics"\n')
-	eq(start(FILM), '/srv/pics/mpv', 'absolute path')
-	write(CONFIG .. '/user-dirs.dirs', 'XDG_PICTURES_DIR="pics"\n')
-	eq(start(FILM), PICS, 'relative: ignored')
-	os.remove(CONFIG .. '/user-dirs.dirs')
-	eq(start(FILM), PICS, 'no file: ~/Pictures/mpv')
+	if content then write(CONFIG .. '/user-dirs.dirs', content) end
+	return (start(FILM))
+end
+
+test('Linux: XDG_PICTURES_DIR from user-dirs.dirs', function()
+	eq(film_with_user_dirs('# This file is written by xdg-user-dirs-update\n'
+		.. 'XDG_DESKTOP_DIR="$HOME/Schreibtisch"\nXDG_PICTURES_DIR="$HOME/Bilder"\n'), '/home/u/Bilder/mpv', '$HOME form')
+	eq(film_with_user_dirs('XDG_PICTURES_DIR="${HOME}/Fotos/"\r\n'), '/home/u/Fotos/mpv', '${HOME} form, CRLF and trailing slash')
+	eq(film_with_user_dirs('XDG_PICTURES_DIR="/srv/pics"\n'), '/srv/pics/mpv', 'absolute path')
+	eq(film_with_user_dirs('XDG_PICTURES_DIR="pics"\n'), PICS, 'relative: ignored')
+	eq(film_with_user_dirs(nil), PICS, 'no file: ~/Pictures/mpv')
+end)
+
+test('the pictures folder is worked out once, not for every file', function()
+	load()
+	write(CONFIG .. '/user-dirs.dirs', 'XDG_PICTURES_DIR="$HOME/Bilder"\n')
+	eq(start(FILM), '/home/u/Bilder/mpv', 'first file')
+	write(CONFIG .. '/user-dirs.dirs', 'XDG_PICTURES_DIR="$HOME/Other"\n')
+	eq(start(FILM), '/home/u/Bilder/mpv', 'second file: the same, the file is not read again')
+end)
+
+test('xdg_path: long runs of spaces or slashes cost linear time', function()
+	local s = load()
+	local value = '"/srv/pics' .. string.rep(' ', 20000) .. 'x' .. string.rep(' ', 20000) .. '"'
+	local t = os.clock()
+	s.xdg_path(value, '/home/u')
+	s.xdg_path('/srv' .. string.rep('/', 20000) .. 'x' .. string.rep(' ', 20000), '/home/u')
+	s.xdg_path(string.rep(' ', 20000) .. 'x' .. string.rep(' ', 20000) .. 'y', '/home/u')
+	assert(os.clock() - t < 0.1, 'took ' .. (os.clock() - t) .. ' s')
+	eq(s.xdg_path('  "$HOME/Fotos//"  ', '/home/u'), '/home/u/Fotos', 'trimmed')
+	eq(s.xdg_path('/', '/home/u'), nil, 'root alone')
+	-- Through user-dirs.dirs too.
+	t = os.clock()
+	eq(film_with_user_dirs('XDG_PICTURES_DIR=/srv/pics' .. string.rep(' ', 20000) .. 'x\n'), '/srv/pics/mpv', 'value cut to 4096 bytes, then trimmed')
+	assert(os.clock() - t < 0.1, 'through the file took ' .. (os.clock() - t) .. ' s')
+end)
+
+test('screenshot-dir=~~desktop/ (mpv\'s pseudo-gui profile) counts as not set', function()
+	load(nil, {['screenshot-dir'] = '~~desktop/'})
+	local dir, template = start(FILM)
+	eq(dir, PICS, 'film: Pictures')
+	eq(template, 'mpv-shot%n', 'film: the user\'s template')
+	dir = start(FRIEREN)
+	eq(dir, PICS .. '/Sousou no Frieren', 'episode: Pictures')
+	dir = start(FILM)
+	eq(dir, PICS, 'film again: still Pictures')
+	-- folder=~~desktop/ is the way to the desktop.
+	load({[OPT .. 'folder'] = '~~desktop/'}, {['screenshot-dir'] = '~~desktop/'})
+	mock.expand['~~desktop/'] = '/home/u/Desktop'
+	eq(start(FRIEREN), '/home/u/Desktop/Sousou no Frieren', 'folder option: the desktop')
 end)
 
 test('macOS and Windows: Pictures in the home folder', function()

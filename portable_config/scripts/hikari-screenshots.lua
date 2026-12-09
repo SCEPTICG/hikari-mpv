@@ -8,12 +8,13 @@
 --   anything else          -> <base>/<the user's own template>
 -- An episode is what hikari-release's release_for gives with a series and an
 -- episode: a local file name or a stream's `filename` parameter (Seanime).
--- Films, single videos, OVAs without a number and URLs without a useful name
--- are not.
+-- Films, single videos, specials, OVAs, half episodes, batches (01-12) and
+-- URLs without a useful name are not.
 --
 -- The base folder, in this order:
 -- - the `folder` option, when not empty (`~/` and `~~/` work: expand-path);
--- - the user's own `screenshot-dir` (mpv.conf, the command line);
+-- - the user's own `screenshot-dir` (mpv.conf, the command line), unless it
+--   is `~~desktop/` (see Decisions);
 -- - the system's pictures folder + `/mpv`: `~/Pictures/mpv` on Windows
 --   (USERPROFILE) and macOS; on Linux and the BSDs XDG_PICTURES_DIR (the
 --   environment, or else ~/.config/user-dirs.dirs, `$HOME` replaced), or
@@ -37,18 +38,32 @@
 --   cannot survive it: `<>:"/\|?*` and control characters become spaces,
 --   dots and spaces at either end go (a leading dot would hide the folder on
 --   Linux and macOS; a trailing one is not allowed on Windows), Windows'
---   reserved names (CON, PRN, AUX, NUL, COM1-9, LPT1-9, with or without an
---   extension) get a `_` in front, and it is cut to MAX_NAME bytes on a UTF-8
---   character boundary (before the `_`). Empty after that: not an episode. In the template its
---   `%` are written `%%`, as mpv expands `%` there.
+--   reserved names (CON, PRN, AUX, NUL, CONIN$, CONOUT$, COM0-9, LPT0-9,
+--   with or without an extension) get a `_` in front, and it is cut to
+--   MAX_NAME bytes on a UTF-8 character boundary (before the `_`). Empty
+--   after that: not an episode. In the template its `%` are written `%%`, as
+--   mpv expands `%` there.
 -- - One folder per series, no season sub-folder: the season goes in the file
 --   name (S02), so nothing depends on the language of a word like "Season".
 --   The series name is the readable one release_for gives, not its key.
--- - The user's values: what `screenshot-dir` and `screenshot-template` held
---   when this script loaded. Before each change both are read again: one that
---   is not what this script set last was changed by the user (console,
---   another script) and becomes their own value from then on. What this
---   script set is only remembered when mpv took it (as in hikari-palettes).
+-- - The user's values: what `screenshot-dir` and `screenshot-template` hold
+--   at the first start-file (in practice, what mpv.conf and the command line
+--   set). Before each change both are read again: one that is not what this
+--   script set last was changed by the user (console, another script) and
+--   becomes their own value from then on. What this script set is only
+--   remembered when mpv took it (as in hikari-palettes). A rare case it gets
+--   wrong: an auto profile (`profile-cond`) that puts `screenshot-dir` back
+--   when it stops applying, at the end of a file, makes the series folder of
+--   that file look like the user's value; the next files then go inside it.
+-- - A `screenshot-dir` of exactly `~~desktop/` counts as not set: it is what
+--   mpv's `builtin-pseudo-gui` profile puts there when mpv is opened from
+--   Explorer, the Finder or mpv.desktop (on Linux `~~desktop/` does not even
+--   exist, and screenshots would end up in the working folder), and
+--   option-info and player-operation-mode cannot tell it from the user's own
+--   (checked on mpv 0.40). Someone who wrote `screenshot-dir=~~desktop/` by
+--   hand gets Pictures too; `folder=~~desktop/` is the way to the desktop.
+-- - The pictures folder is worked out once (the first file that needs it):
+--   the environment and user-dirs.dirs are not read again for every file.
 -- - Something goes wrong (mpv refuses a value): a warning, and both options
 --   stay as they were before the file (the folder is put back when only the
 --   template was refused).
@@ -94,6 +109,10 @@ local MAX_NAME = 80
 local MAX_USER_DIRS = 64 * 1024
 -- Episode numbers beyond this are not taken for one.
 local MAX_EPISODE = 999999
+-- Longest XDG_PICTURES_DIR value looked at (PATH_MAX on Linux).
+local MAX_XDG_VALUE = 4096
+-- What mpv's builtin-pseudo-gui profile sets screenshot-dir to (see Decisions).
+local PSEUDO_GUI_DIR = '~~desktop/'
 
 local opts = {
 	enabled = true,
@@ -105,8 +124,8 @@ options.read_options(opts, OPTIONS_ID)
 
 -- Windows' reserved device names (the part before the first dot, trailing
 -- spaces ignored, any case), the superscript forms included.
-local RESERVED = {CON = true, PRN = true, AUX = true, NUL = true}
-for i = 1, 9 do
+local RESERVED = {CON = true, PRN = true, AUX = true, NUL = true, ['CONIN$'] = true, ['CONOUT$'] = true}
+for i = 0, 9 do
 	RESERVED['COM' .. i], RESERVED['LPT' .. i] = true, true
 end
 for _, digit in ipairs({'\194\185', '\194\178', '\194\179'}) do
@@ -185,9 +204,11 @@ local function join(dir, name)
 end
 
 -- An XDG_PICTURES_DIR value (quoted or not, `$HOME` or `${HOME}` in front) as
--- an absolute path, or nil.
+-- an absolute path, or nil. Cut to MAX_XDG_VALUE first, and trimmed at the end
+-- with one greedy match, so long runs of spaces or slashes cost linear time.
 local function xdg_path(value, home)
-	value = value:gsub('^%s+', ''):gsub('%s+$', '')
+	value = value:sub(1, MAX_XDG_VALUE):gsub('^%s+', '')
+	value = value:match('^(.*%S)') or ''
 	value = value:match('^"(.*)"$') or value
 	local rest = value:match('^%$HOME(.*)$') or value:match('^%${HOME}(.*)$')
 	if rest then
@@ -195,8 +216,7 @@ local function xdg_path(value, home)
 		value = home .. rest
 	end
 	if value:sub(1, 1) ~= '/' then return nil end
-	value = value:gsub('/+$', '')
-	if value == '' then return nil end
+	value = value:match('^(.*[^/])')
 	return value
 end
 
@@ -222,7 +242,7 @@ local function xdg_pictures(home)
 end
 
 -- The system's pictures folder + /mpv, or nil when there is no home folder.
-local function pictures()
+local function find_pictures()
 	local p = platform()
 	if p == 'windows' then
 		local home = env('USERPROFILE')
@@ -237,6 +257,13 @@ local function pictures()
 		if xdg then return join(xdg, 'mpv') end
 	end
 	return join(join(home, 'Pictures'), 'mpv')
+end
+
+-- find_pictures, worked out once (false: there is none).
+local pictures_found
+local function pictures()
+	if pictures_found == nil then pictures_found = find_pictures() or false end
+	return pictures_found or nil
 end
 
 local function expand(path)
@@ -265,7 +292,7 @@ end
 local function base_folder()
 	if not opts.folder:match('^%s*$') then return opts.folder, expand(opts.folder) end
 	local dir = own[DIR_PROP]
-	if dir and dir ~= '' then return dir, expand(dir) end
+	if dir and dir ~= '' and dir ~= PSEUDO_GUI_DIR then return dir, expand(dir) end
 	local default = pictures()
 	if default then return default, default end
 	return nil
