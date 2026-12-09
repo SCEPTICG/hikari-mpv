@@ -9,6 +9,14 @@ The new features of each hikari version, newest first. Smaller versions in betwe
 
 To update, run the same command you installed with (see [Windows](install/windows.md) or [macOS and Linux](install/macos-linux.md)): your choices are kept. hikari tells you when a new version is out (see [Update check](features/update-check.md)).
 
+## 0.14: turn off what you don't use, and screenshots by series
+
+*December 2026*
+
+- **Turn off what you don't use.** Each part of hikari has its own switch: `enabled=no` in its file in `script-opts`. A part turned off has no keys and no menu, and its button leaves the controls bar, in uosc and in suji. Updating hikari now keeps those files as you left them, so what you turn off stays off. See [Turn off what you don't use](usage.md#turn-off-what-you-dont-use).
+- **Screenshots by series.** mpv's screenshots of an episode go to a folder of its series, named like `Sousou no Frieren E05 0001.png`; anything else goes to `Pictures/mpv`. See [Screenshots by series](features/screenshots.md).
+- **Jump 1:25.** For episodes with no skip button, `Ctrl+→` jumps the 1:25 of a typical opening and `Ctrl+←` goes back. See [No button? Jump 1:25](features/skip.md#no-button-jump-125).
+
 ## 0.13: retro palettes, and side bars for 4:3 episodes
 
 *November 2026*
