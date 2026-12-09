@@ -40,7 +40,7 @@ For episodes of a series on your disk or a network share, [continue watching](re
 - after an ending that [AniSkip](#aniskip) knows, when less than 10 seconds of the file are left after it: the button stays until the end;
 - for the last 5 % of an episode with no known ending (no ending chapter and nothing from AniSkip). With `endings=no` the ending chapters do not count either, so the button shows there even in an episode that has one.
 
-Click or `Alt+s`, as always. Streams (Seanime and similar apps) are left as they were. It needs continue watching: with `enabled=no` in `hikari-resume.conf` there is no *Next episode ›* button. To keep the button as it was, set `next_episode=no` in `script-opts/hikari-skip.conf` (or add `script-opts-append=hikari-skip-next_episode=no` to your own `mpv.conf`, since updating replaces that file).
+Click or `Alt+s`, as always. Streams (Seanime and similar apps) are left as they were. It needs continue watching: with `enabled=no` in `hikari-resume.conf` there is no *Next episode ›* button. To keep the button as it was, set `next_episode=no` in `script-opts/hikari-skip.conf` (updating hikari keeps that file).
 
 ## AniSkip
 
@@ -70,7 +70,7 @@ Nothing else: not the file name, the folder, the release group or the file itsel
 
 **When it shows nothing.** hikari would rather show no button than a wrong one. The series must match an AniList (or Kitsu, or Jikan) title exactly (romaji, English, Japanese or a synonym; for a later season, as `Show 2nd Season`, `Show Season 2`, `Show 2` or `Show II`; a hyphen may join two words or not, so `Odekake-chuu` finds `Odekakechuu`), and only one series may match. AniSkip answers with the times submitted for the length closest to yours, and hikari only uses them when that length is within 10 seconds of yours, so a release with another cut gets nothing. Without `curl`, without network or when a service fails, nothing is shown (the next time it asks again). Times that arrive after the opening is over change nothing; the ending button still shows when its time comes. Openings, recaps and endings follow the same `openings`, `recaps` and `endings` settings as chapters.
 
-To turn it off, set `aniskip=no` in `script-opts/hikari-skip.conf`; updating hikari replaces that file, so to keep it off for good add this line to your own `mpv.conf` instead (outside the hikari block):
+To turn it off, set `aniskip=no` in `script-opts/hikari-skip.conf`; updating hikari keeps that file as you left it. A line in your own `mpv.conf` (outside the hikari block) works too, and wins over the file:
 
 ```
 script-opts-append=hikari-skip-aniskip=no
@@ -84,4 +84,6 @@ When a file has no chapters and AniSkip knows nothing about it, there is no butt
 
 ## Look and settings
 
-The button follows the active palette (background and border from uosc's `background` and `foreground`, filled with `foreground` on hover). Position, size and opacity are set in `script-opts/hikari-skip.conf`. To use another key, bind `script-binding hikari_skip/skip` in `input.conf`.
+The button follows the active palette (background and border from uosc's `background` and `foreground`, filled with `foreground` on hover). Position, size and opacity are set in `script-opts/hikari-skip.conf`, which updating hikari keeps as you left it. To use another key, bind `script-binding hikari_skip/skip` in `input.conf`.
+
+To turn the whole thing off (the button, the automatic skip, AniSkip and the *Automatic skip* button of the controls bar), set `enabled=no` in the same file. `Alt+s` and `Alt+S` then do nothing.

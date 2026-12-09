@@ -16,6 +16,14 @@
 --                (script-binding hikari_upscale/open-menu opens the menu)
 --   options:     script-opts=hikari_upscale-mode=<id>,hikari_upscale-quality=<id>
 --
+-- On or off: script-opts/hikari-upscale.conf (enabled=yes|no; another file
+-- than the ~~/hikari-upscale.conf above, which holds the choice). With no, the
+-- script registers nothing and sets no shaders (the Ctrl+0..7 keys do
+-- nothing), and user-data/hikari_upscale/available stays unset, so its
+-- button never shows (see uosc.conf). A fixed mode saved in
+-- ~~/hikari-upscale.conf still applies, since mpv.conf includes it: pick Off
+-- (Ctrl+0) before turning it off.
+--
 -- How shaders are set. `glsl-shaders` is a path list, whose separator is `;` on
 -- Windows and `:` elsewhere, so a joined string (`change-list glsl-shaders set
 -- "a;b"`, as Anime4K's own input.conf templates do) would only work on one
@@ -72,6 +80,17 @@ local function load_module(name, optional)
 		error(text)
 	end
 	return module
+end
+
+-- Off (enabled=no in script-opts/hikari-upscale.conf): nothing loaded, nothing
+-- registered (see the header).
+do
+	local switch = {enabled = true}
+	options.read_options(switch, 'hikari-upscale')
+	if not switch.enabled then
+		if HIKARI_UPSCALE_TEST then return {disabled = true} end
+		return
+	end
 end
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.

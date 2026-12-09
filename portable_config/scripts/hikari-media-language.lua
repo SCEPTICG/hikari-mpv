@@ -15,8 +15,11 @@
 -- lists put the variant's own region first, and when several tracks share
 -- the language, hikari picks the one of your variant by its tag and title;
 -- a dub of the other variant alone does not count as a dub in your language
--- (see "Regional variants" below). There is no option to turn it on or off:
--- your own lines are.
+-- (see "Regional variants" below). Your own lines win (see "Decisions"
+-- below); to turn it off altogether, enabled=no in
+-- script-opts/hikari-media-language.conf: then the script sets nothing,
+-- watches nothing and remembers nothing, and mpv picks the tracks with your
+-- options alone.
 --
 -- The audio and subtitles picked by hand in an episode of a series are
 -- remembered for that series (see "Per series" below).
@@ -225,6 +228,7 @@
 --     list per computer: nothing leaves it.
 
 local msg = require('mp.msg')
+local options = require('mp.options')
 local utils = require('mp.utils')
 
 -- hikari's modules in ~~/script-modules. Single-file scripts get no mpv folder
@@ -258,6 +262,17 @@ local i18n = load_module('hikari-i18n')
 -- as hikari-title and hikari-resume read them. Without it, no series is known
 -- and nothing is remembered per series; the rest works.
 local release = load_module('hikari-release', true)
+
+-- Off (enabled=no in script-opts/hikari-media-language.conf): nothing set,
+-- nothing registered (see the header).
+do
+	local switch = {enabled = true}
+	options.read_options(switch, 'hikari-media-language')
+	if not switch.enabled then
+		if HIKARI_MEDIA_LANGUAGE_TEST then return {disabled = true} end
+		return
+	end
+end
 
 -- The options hikari may set, in the order it sets them.
 local OPTIONS = {'alang', 'slang', 'subs-with-matching-audio'}

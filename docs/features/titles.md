@@ -40,7 +40,7 @@ Scope: this covers uosc's top bar and the window title. For streams, the full UR
 
 ## Options
 
-In `script-opts/hikari-title.conf`:
+In `script-opts/hikari-title.conf` (updating hikari keeps your copy of this file):
 
 - `pretty=no`: no tidying. Local files keep mpv's own title, and streamed links get their `filename` as it comes, without its video extension.
 - `enabled=no`: the whole script off.

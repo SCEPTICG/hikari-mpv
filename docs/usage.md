@@ -31,18 +31,44 @@ Everything lives in the player's config folder (the one the installer showed you
 | --- | --- |
 | `script-opts/uosc.conf` | uosc: timeline style and the buttons of the controls bar. |
 | `script-opts/thumbfast.conf` | Thumbnails: on streams, GPU decoding, size. |
-| `script-opts/hikari-skip.conf` | Skip button: which chapters, extra title patterns, AniSkip, the *Next episode* button, automatic skip, position, size, opacity. |
-| `script-opts/hikari-title.conf` | Titles: on/off and tidying of release names. |
-| `script-opts/hikari-update.conf` | Update check: on/off and hours between checks. |
+| `script-opts/hikari-skip.conf` | Skip button: on/off, which chapters, extra title patterns, AniSkip, the *Next episode* button, automatic skip, position, size, opacity. Kept on update. |
+| `script-opts/hikari-title.conf` | Titles: on/off and tidying of release names. Kept on update. |
+| `script-opts/hikari-update.conf` | Update check: on/off and hours between checks. Kept on update. |
 | `script-opts/hikari-resume.conf` | Continue watching: on/off, whether to ask, how many rows, playing the next episode on its own. Kept on update. |
 | `script-opts/hikari-screenshots.conf` | [Screenshots by series](features/screenshots.md): on/off and the folder. Kept on update. |
+| `script-opts/hikari-speed.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-palettes.conf`, `hikari-media-language.conf` | On/off for the speed menu, subtitle styles, Anime4K upscaling, palettes and audio and subtitles by language (see [Turn off what you don't use](#turn-off-what-you-dont-use)). Kept on update. |
 | `hikari-palette.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-language.conf` | Your chosen palette, subtitle style, Anime4K mode and quality, and language, saved by the menus. Kept on update. |
 | `hikari-skip.txt` | The automatic skip picked with `Alt+S`. Wins over `hikari-skip.conf` while it exists; kept on update, deleted on uninstall. |
 | `hikari-resume.json` | The continue watching list: where you left each file and series. Not in the installer's backups; deleted on uninstall. |
 | `hikari-tracks.json` | The audio and subtitles you picked by hand for each series (see [Languages](features/language.md#the-same-tracks-for-the-whole-series)). Not in the installer's backups; deleted on uninstall. |
 | `script-modules/hikari-i18n.lua`, `script-modules/hikari-chapters.lua`, `script-modules/hikari-release.lua`, `script-modules/hikari-files.lua` | hikari's texts in its 13 languages, how chapter titles are read (openings, endings), how release names are read (series, season, episode) and how its choices are saved, shared by its scripts (replaced on update). |
 
-Updating hikari replaces the `script-opts` files above with hikari's, except `hikari-resume.conf` and `hikari-screenshots.conf` (your earlier `uosc.conf` and `thumbfast.conf` are kept in `hikari-originales` and put back on uninstall), so keep a copy of any change you make to them. Your own `mpv.conf` and `input.conf` lines are never changed: only the marked hikari block is.
+Updating hikari keeps the `script-opts/hikari-*.conf` files as you left them (a file that is missing comes back with hikari's defaults). It replaces `uosc.conf`, `thumbfast.conf` and suji's `suji.conf` with hikari's (your earlier `uosc.conf` and `thumbfast.conf` are kept in `hikari-originales` and put back on uninstall), so keep a copy of any change you make to those three. Your own `mpv.conf` and `input.conf` lines are never changed: only the marked hikari block is.
+
+A `hikari-*.conf` kept from an older hikari has no line for an option added since: the default applies, as written in each page.
+
+## Turn off what you don't use
+
+Each part of hikari you may not want has a switch: set `enabled=no` in its file, in the `script-opts` folder of your config folder, and restart mpv. Updating hikari keeps the file, so it stays off.
+
+| Part | File in `script-opts/` | Line |
+| --- | --- | --- |
+| [Skip button](features/skip.md), automatic skip and AniSkip | `hikari-skip.conf` | `enabled=no` |
+| [Speed menu](features/speed.md) | `hikari-speed.conf` | `enabled=no` |
+| [Subtitle styles](features/subtitles.md) | `hikari-subs.conf` | `enabled=no` |
+| [Anime4K upscaling](features/anime4k.md) | `hikari-upscale.conf` | `enabled=no` |
+| [Palettes](features/palettes.md) and side bars | `hikari-palettes.conf` | `enabled=no` |
+| [Audio and subtitles by language](features/language.md#audio-and-subtitles), and the tracks per series | `hikari-media-language.conf` | `enabled=no` |
+| [Continue watching](features/resume.md) | `hikari-resume.conf` | `enabled=no` |
+| [Titles](features/titles.md) | `hikari-title.conf` | `enabled=no` |
+| [Update check](features/update-check.md) | `hikari-update.conf` | `enabled=no` |
+| [Screenshots by series](features/screenshots.md) (mpv's own screenshots stay) | `hikari-screenshots.conf` | `enabled=no` |
+
+A part turned off does nothing at all: no button in the controls bar (uosc or [suji](compatibility.md#hikari-with-suji)), no menu, and its keys do nothing, without an error. On an mpv older than 0.36 the subtitle style, speed, automatic skip and palette buttons still show, but do nothing.
+
+Three of them save a choice in a file that `mpv.conf` loads at start, so that choice still applies when the part is off. Before turning them off, go back to the default in their menu: *Original* style and *Normal* size and height for subtitles, *Off* (`Ctrl+0`) for Anime4K, the *uosc* palette for uosc's own colours.
+
+The language menu (`Alt+l`) has no switch: the other parts take their texts from it, and on its own it only changes the language of hikari's and uosc's texts.
 
 ## Example: audio and subtitle languages
 

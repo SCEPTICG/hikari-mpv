@@ -35,6 +35,12 @@
 -- and `sub-use-margins` go back to what they were just before this script
 -- changed them (the user's own, or mpv's), and no stripes. The saved file
 -- carries the choice with the palette.
+--
+-- On or off: script-opts/hikari-palettes.conf (enabled=yes|no). With no, the
+-- script registers nothing and changes nothing (Alt+p does nothing), and
+-- sets user-data/hikari_palettes/disabled, which hides its button in uosc and
+-- suji (see uosc.conf). The palette saved in ~~/hikari-palette.conf still
+-- colours uosc, since mpv.conf includes it, and the side bars stay black.
 
 local msg = require('mp.msg')
 local options = require('mp.options')
@@ -62,6 +68,18 @@ local function load_module(name, optional)
 		error(text)
 	end
 	return module
+end
+
+-- Off (enabled=no in script-opts/hikari-palettes.conf): nothing loaded, nothing
+-- registered (see the header).
+do
+	local switch = {enabled = true}
+	options.read_options(switch, 'hikari-palettes')
+	if not switch.enabled then
+		mp.set_property_native('user-data/hikari_palettes/disabled', true)
+		if HIKARI_PALETTES_TEST then return {disabled = true} end
+		return
+	end
 end
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.

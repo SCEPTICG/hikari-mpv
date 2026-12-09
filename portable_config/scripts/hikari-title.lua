@@ -98,6 +98,9 @@
 --
 -- Options (script-opts/hikari-title.conf): enabled=yes|no, pretty=yes|no
 -- (pretty=no: only `filename=` and the fallback, shown as they come).
+-- enabled=no sets no title and watches nothing else (suji, the language),
+-- but still publishes the release info on start-file and end-file, for
+-- hikari-skip's AniSkip, which is on or off on its own.
 
 local msg = require('mp.msg')
 local options = require('mp.options')
@@ -362,25 +365,27 @@ local function on_language_change()
 end
 
 mp.register_event('start-file', on_start_file)
-mp.register_event('file-loaded', on_file_loaded)
 mp.register_event('end-file', function()
 	current = nil
 	-- suji clears its own title on end-file: nothing to take back.
 	suji_sent = nil
 	publish_release(nil)
 end)
-i18n.on_change(on_language_change)
--- suji turned on, off or gone, or its version known only now; our title
--- replaced by someone else. Observers run after loading, never while it.
-mp.observe_property(SUJI_ENABLED_PROP, 'native', sync_suji)
-mp.observe_property(SUJI_VERSION_PROP, 'native', sync_suji)
-mp.observe_property('force-media-title', 'string', sync_suji)
--- suji started (or started again): it holds no title of ours.
-mp.register_script_message('suji-version', function(version)
-	suji_announced = tostring(version)
-	suji_sent = nil
-	sync_suji()
-end)
+if opts.enabled then
+	mp.register_event('file-loaded', on_file_loaded)
+	i18n.on_change(on_language_change)
+	-- suji turned on, off or gone, or its version known only now; our title
+	-- replaced by someone else. Observers run after loading, never while it.
+	mp.observe_property(SUJI_ENABLED_PROP, 'native', sync_suji)
+	mp.observe_property(SUJI_VERSION_PROP, 'native', sync_suji)
+	mp.observe_property('force-media-title', 'string', sync_suji)
+	-- suji started (or started again): it holds no title of ours.
+	mp.register_script_message('suji-version', function(version)
+		suji_announced = tostring(version)
+		suji_sent = nil
+		sync_suji()
+	end)
+end
 
 if HIKARI_TITLE_TEST then
 	return {

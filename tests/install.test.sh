@@ -342,6 +342,13 @@ printf 'enabled=yes\nask=no\nhistory_size=5\n' >"$cfg/script-opts/hikari-resume.
 cp "$cfg/script-opts/hikari-resume.conf" "$tmp/resume-conf-before"
 printf 'enabled=yes\nfolder=~/Capturas\n' >"$cfg/script-opts/hikari-screenshots.conf"
 cp "$cfg/script-opts/hikari-screenshots.conf" "$tmp/screenshots-conf-before"
+# Modules turned off by hand, and a module conf missing (an install from before it existed).
+printf 'enabled=no\n' >"$cfg/script-opts/hikari-title.conf"
+printf 'enabled=yes\naniskip=no\n' >"$cfg/script-opts/hikari-skip.conf"
+for n in speed subs upscale palettes media-language update; do printf 'enabled=no\n# mine\n' >"$cfg/script-opts/hikari-$n.conf"; done
+for n in title skip speed subs upscale palettes media-language update; do cp "$cfg/script-opts/hikari-$n.conf" "$tmp/conf-$n-before"; done
+rm -f "$cfg/script-opts/hikari-speed.conf" "$tmp/conf-speed-before"
+printf 'controls=mine\n' >"$cfg/script-opts/uosc.conf"
 cp "$cfg/input.conf" "$tmp/input-before-update"
 : >"$fake/downloads.log"
 run "$h" --yes --verbose
@@ -358,6 +365,13 @@ check 'update: said hikari-resume.conf was kept' has "$out" 'script-opts/hikari-
 check 'update: hikari-resume.conf still in the record' grep -qx 'file=script-opts/hikari-resume.conf' "$cfg/hikari-installed.txt"
 check 'update: your hikari-screenshots.conf kept' same "$tmp/screenshots-conf-before" "$cfg/script-opts/hikari-screenshots.conf"
 check 'update: hikari-screenshots.conf still in the record' grep -qx 'file=script-opts/hikari-screenshots.conf' "$cfg/hikari-installed.txt"
+for n in title skip subs upscale palettes media-language update; do
+    check "update: your hikari-$n.conf kept" same "$tmp/conf-$n-before" "$cfg/script-opts/hikari-$n.conf"
+done
+check 'update: a module conf that was missing is copied' same "$repo/portable_config/script-opts/hikari-speed.conf" "$cfg/script-opts/hikari-speed.conf"
+check 'update: every hikari-*.conf in the record' \
+    test "$(grep -cxE 'file=script-opts/hikari-(resume|title|skip|speed|subs|upscale|palettes|media-language|update)\.conf' "$cfg/hikari-installed.txt")" = 9
+check 'update: uosc.conf is still hikari'"'"'s' same "$repo/portable_config/script-opts/uosc.conf" "$cfg/script-opts/uosc.conf"
 check 'update: the continue watching list is not in the backup' \
     test -z "$(ls "$h"/.config/mpv-respaldo-hikari-*/hikari-resume.json 2>/dev/null)" -a -n "$(ls -d "$h"/.config/mpv-respaldo-hikari-*/script-opts 2>/dev/null)"
 check 'update: the tracks per series are not in the backup' \
@@ -429,6 +443,7 @@ check 'created by hikari: continue watching list and its temporary files removed
 check 'created by hikari: screenshots script and options removed' \
     test ! -e "$cfg/scripts/hikari-screenshots.lua" -a ! -e "$cfg/script-opts/hikari-screenshots.conf"
 check 'created by hikari: a file of the user named like the list stays' test "$(cat "$cfg/hikari-resume.json.bak")" = mine
+check 'created by hikari: every module conf removed' test -z "$(ls "$cfg"/script-opts/hikari-*.conf 2>/dev/null)"
 rm -f "$cfg/hikari-resume.json.bak"
 check 'created by hikari: tracks per series and their temporary files removed' \
     test ! -e "$cfg/hikari-tracks.json" -a ! -e "$cfg/hikari-tracks.json.4242-1.tmp"

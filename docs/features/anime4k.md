@@ -46,3 +46,7 @@ The quality is chosen from your graphics card the first time `hikari-upscale.con
 It never changes the quality you picked afterwards: change it in the menu at any time. If the video stutters, use *Fast* or a mode without `+`.
 
 The modes, qualities and shader lists are defined in `portable_config/scripts/hikari-upscale.lua`. To open the menu from the keyboard, bind `script-binding hikari_upscale/open-menu` in `input.conf`; to pick a mode, `script-message-to hikari_upscale set-mode <off|auto|a|b|c|aa|bb|ca>` (and `set-quality <hq|fast>`).
+
+## Turning it off
+
+Set `enabled=no` in `script-opts/hikari-upscale.conf` (not the `hikari-upscale.conf` next to `mpv.conf`, where your pick is saved): the *Upscaling* button goes away, and the menu and `Ctrl+0` to `Ctrl+7` do nothing. Updating hikari keeps that file as you left it. *Automatic* stops at once, but `mpv.conf` still loads a fixed mode you picked (A, B, C...), so first pick *Off* (`Ctrl+0`). The shaders stay in `shaders/`; uninstalling removes them.

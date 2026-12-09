@@ -1311,12 +1311,26 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Set-TestFile (P @($cfg, 'script-opts', 'hikari-resume.conf')) $resumeConf
     $screenshotsConf = "enabled=yes`nfolder=~/Capturas`n"
     Set-TestFile (P @($cfg, 'script-opts', 'hikari-screenshots.conf')) $screenshotsConf
+    # Modules turned off by hand, and a module conf missing (an install from before it existed).
+    $moduleConfs = @{ 'hikari-title.conf' = "enabled=no`n"; 'hikari-skip.conf' = "enabled=yes`naniskip=no`n" }
+    foreach ($n in @('subs', 'upscale', 'palettes', 'media-language', 'update')) { $moduleConfs['hikari-' + $n + '.conf'] = "enabled=no`n# mine`n" }
+    foreach ($name in $moduleConfs.Keys) { Set-TestFile (P @($cfg, 'script-opts', $name)) $moduleConfs[$name] }
+    Remove-Item -LiteralPath (P @($cfg, 'script-opts', 'hikari-speed.conf'))
+    Set-TestFile (P @($cfg, 'script-opts', 'uosc.conf')) "controls=mine`n"
     $backup2 = Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261005-120100'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-resume.json'))) $resumeList 'continue watching list kept on update'
     Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-resume.conf'))) $resumeConf 'your hikari-resume.conf kept on update'
     Assert-True (@((Read-HikariRecord $cfg).Files) -contains 'script-opts/hikari-resume.conf') 'kept hikari-resume.conf still in the record'
     Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-screenshots.conf'))) $screenshotsConf 'your hikari-screenshots.conf kept on update'
     Assert-True (@((Read-HikariRecord $cfg).Files) -contains 'script-opts/hikari-screenshots.conf') 'kept hikari-screenshots.conf still in the record'
+    foreach ($name in $moduleConfs.Keys) {
+        Assert-Equal (Get-TestText (P @($cfg, 'script-opts', $name))) $moduleConfs[$name] ('your ' + $name + ' kept on update')
+    }
+    Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-speed.conf'))) (Get-TestText (P @($Source.ConfigDir, 'script-opts', 'hikari-speed.conf'))) 'a module conf that was missing is copied'
+    foreach ($n in @('resume', 'title', 'skip', 'speed', 'subs', 'upscale', 'palettes', 'media-language', 'update')) {
+        Assert-True (@((Read-HikariRecord $cfg).Files) -contains ('script-opts/hikari-' + $n + '.conf')) ('hikari-' + $n + '.conf in the record')
+    }
+    Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'uosc.conf'))) (Get-TestText (P @($Source.ConfigDir, 'script-opts', 'uosc.conf'))) 'uosc.conf is still hikari''s'
     Assert-True (Test-Path -LiteralPath (P @($backup2, 'script-opts', 'hikari-resume.conf'))) 'the backup has the options'
     Assert-True (-not (Test-Path -LiteralPath (P @($backup2, 'hikari-resume.json')))) 'the continue watching list is not in the backup'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-tracks.json'))) $tracksList 'tracks per series kept on update'
@@ -1352,6 +1366,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-resume.conf')))) 'continue watching options gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-screenshots.lua')))) 'screenshots script gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-screenshots.conf')))) 'screenshots options gone'
+    Assert-Equal @(Get-ChildItem -LiteralPath (P @($cfg, 'script-opts')) -Filter 'hikari-*.conf' -ErrorAction SilentlyContinue).Count 0 'every module conf gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-chapters.lua')))) 'chapters module gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-release.lua')))) 'release names module gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-menu.lua')))) 'menus module gone'

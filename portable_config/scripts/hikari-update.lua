@@ -17,6 +17,8 @@
 --   options:     script-opts/hikari-update.conf, or
 --                script-opts-append=hikari-update-enabled=no in mpv.conf
 --                (enabled=yes|no, interval_hours=<hours, at least 1>)
+--   enabled=no:  no request at all, no notice, no button, and nothing
+--                registered (Alt+u does nothing).
 --
 -- Decisions:
 -- - Installed version: the `hikari_version=X.Y.Z` line of ~~/hikari-installed.txt,
@@ -107,8 +109,9 @@ end
 local i18n = load_module('hikari-i18n')
 
 -- Menus: ~~/script-modules/hikari-menu.lua (uosc's, or mpv's own selector
--- without uosc), loaded like the texts above.
-local menu = load_module('hikari-menu')
+-- without uosc), loaded like the texts above once the options say the script
+-- is on: the module starts watching the language as it loads.
+local menu
 
 local script_name = mp.get_script_name()
 
@@ -138,6 +141,7 @@ local MIN_INTERVAL, MAX_INTERVAL = 1, 24 * 365
 
 local opts = {enabled = true, interval_hours = DEFAULT_INTERVAL}
 options.read_options(opts, OPTIONS_ID)
+if opts.enabled then menu = load_module('hikari-menu') end
 
 -- Unix time; tests replace it.
 local now = os.time
@@ -560,10 +564,6 @@ local function menu_data()
 end
 
 local function open_menu()
-	if not opts.enabled then
-		mp.osd_message(i18n.t('update_disabled'), 3)
-		return
-	end
 	if not installed then installed, installed_name = installed_version() end
 	if not installed then
 		mp.osd_message(i18n.t('update_unknown'), 3)
@@ -649,15 +649,17 @@ local function dismiss()
 end
 
 set_button(false)
-mp.add_key_binding(nil, 'open-menu', open_menu)
-mp.register_script_message('open-notes', open_notes)
-mp.register_script_message('copy-command', copy_command)
-mp.register_script_message('dismiss', dismiss)
-mp.register_event('file-loaded', on_file_loaded)
--- Another language: an open update menu is redrawn in it.
-i18n.on_change(function()
-	if menu.is_open(MENU_TYPE) and pending_version() then menu.update(menu_data()) end
-end)
+if opts.enabled then
+	mp.add_key_binding(nil, 'open-menu', open_menu)
+	mp.register_script_message('open-notes', open_notes)
+	mp.register_script_message('copy-command', copy_command)
+	mp.register_script_message('dismiss', dismiss)
+	mp.register_event('file-loaded', on_file_loaded)
+	-- Another language: an open update menu is redrawn in it.
+	i18n.on_change(function()
+		if menu.is_open(MENU_TYPE) and pending_version() then menu.update(menu_data()) end
+	end)
+end
 
 if HIKARI_UPDATE_TEST then
 	return {
