@@ -749,6 +749,141 @@ test('the eight menu scripts load the module; nobody else talks to uosc directly
 	end
 end)
 
+-- The scripts that can be turned off (enabled=no in script-opts/<conf>.conf),
+-- and what each one still publishes when off: `flag`, the user-data that
+-- hides its button (uosc.conf, suji.conf); `sets`, the other user-data it
+-- keeps at an empty value; `events`, the events it still handles.
+local SWITCHES = {
+	{'hikari-media-language', 'hikari_media_language', 'HIKARI_MEDIA_LANGUAGE_TEST'},
+	{'hikari-palettes', 'hikari_palettes', 'HIKARI_PALETTES_TEST', flag = 'user-data/hikari_palettes/disabled'},
+	{'hikari-resume', 'hikari_resume', 'HIKARI_RESUME_TEST',
+		sets = {'user-data/hikari_resume/available', 'user-data/hikari_resume/next'}},
+	{'hikari-skip', 'hikari_skip', 'HIKARI_SKIP_TEST', flag = 'user-data/hikari_skip/disabled'},
+	{'hikari-speed', 'hikari_speed', 'HIKARI_SPEED_TEST', flag = 'user-data/hikari_speed/disabled'},
+	{'hikari-subs', 'hikari_subs', 'HIKARI_SUBS_TEST', flag = 'user-data/hikari_subs/disabled'},
+	-- hikari-skip's AniSkip reads the release info, so it goes on without titles.
+	{'hikari-title', 'hikari_title', 'HIKARI_TITLE_TEST', events = {'start-file', 'end-file'}},
+	{'hikari-update', 'hikari_update', 'HIKARI_UPDATE_TEST', sets = {'user-data/hikari_update/available'}},
+	{'hikari-upscale', 'hikari_upscale', 'HIKARI_UPSCALE_TEST'},
+}
+
+-- Loads a script with its own options (`enabled`, as the conf file gives it).
+local function load_switch(s, enabled)
+	local resume_list = os.tmpname()
+	mock.install(s[2])
+	mock.script_opts = {['hikari-language'] = 'es'}
+	if enabled ~= nil then mock.script_opts[s[1] .. '-enabled'] = enabled end
+	mock.expand['~~/hikari-resume.json'] = resume_list
+	mock.config_files['script-opts/uosc.conf'] = 'portable_config/script-opts/uosc.conf'
+	_G[s[3]] = true
+	local ok, err = pcall(function() return assert(loadfile('portable_config/scripts/' .. s[1] .. '.lua'))() end)
+	os.remove(resume_list)
+	assert(ok, s[1] .. ': ' .. tostring(err))
+end
+
+local function keys(t)
+	local list = {}
+	for k in pairs(t) do list[#list + 1] = tostring(k) end
+	table.sort(list)
+	return table.concat(list, ',')
+end
+
+test('enabled=no: no binding, message, observer, timer or overlay; nothing set but the button flag', function()
+	for _, s in ipairs(SWITCHES) do
+		load_switch(s, 'no')
+		eq(keys(mock.bindings), '', s[1] .. ' bindings')
+		eq(keys(mock.messages), '', s[1] .. ' script messages')
+		eq(keys(mock.observers), '', s[1] .. ' observers')
+		local events = s.events or {}
+		table.sort(events)
+		eq(keys(mock.events), table.concat(events, ','), s[1] .. ' events')
+		eq(#mock.timers + #mock.periodic, 0, s[1] .. ' timers')
+		eq(#mock.overlays, 0, s[1] .. ' overlays')
+		eq(keys(mock.sections), '', s[1] .. ' input sections')
+		eq(#mock.commands + #mock.sets + #mock.osd + #mock.async, 0, s[1] .. ' commands, options, OSD')
+		local allowed = {}
+		if s.flag then allowed[s.flag] = true end
+		for _, prop in ipairs(s.sets or {}) do allowed[prop] = true end
+		for _, set in ipairs(mock.native_sets) do
+			assert(allowed[set[1]], s[1] .. ' set ' .. tostring(set[1]))
+			if set[1] == s.flag then eq(set[2], true, s[1] .. ' flag')
+			else assert(set[2] == false or next(set[2]) == nil, s[1] .. ' ' .. set[1] .. ' empty') end
+		end
+		if s.flag then eq(mock.props[s.flag], true, s[1] .. ' flag set') end
+		eq(#mock.logs.error + #mock.logs.warn, 0, s[1] .. ' errors or warnings')
+	end
+end)
+
+test('enabled=yes and no option at all: the script runs as before, without the flag', function()
+	for _, s in ipairs(SWITCHES) do
+		for _, enabled in ipairs({'yes', false}) do
+			load_switch(s, enabled or nil)
+			local what = s[1] .. (enabled and ' enabled=yes' or ' no option')
+			assert(next(mock.events) or next(mock.bindings) or next(mock.observers), what .. ' registers')
+			if s.flag then eq(mock.props[s.flag], nil, what .. ' flag') end
+			if s[1] ~= 'hikari-media-language' and s[1] ~= 'hikari-title' then
+				assert(mock.bindings['open-menu'], what .. ' open-menu')
+			end
+		end
+	end
+end)
+
+-- A condition of uosc's and suji's rows (`video+!x,audio`): OR of ANDs, `!`
+-- negates. `props` holds the user-data; `video` and `audio` are true.
+local function holds_condition(cond, props)
+	for term in (cond .. ','):gmatch('([^,]*),') do
+		local all = true
+		for factor in (term .. '+'):gmatch('([^+]*)%+') do
+			local neg = factor:sub(1, 1) == '!'
+			local name = neg and factor:sub(2) or factor
+			local value = name == 'video' or name == 'audio' or props[name] == true
+			if value == neg then all = false break end
+		end
+		if all then return true end
+	end
+	return false
+end
+
+test('uosc.conf and suji.conf: each switchable button hides with its flag, and shows without it', function()
+	local buttons = {
+		{'hikari_subs/open-menu', 'user-data/hikari_subs/disabled'},
+		{'hikari_speed/open-menu', 'user-data/hikari_speed/disabled'},
+		{'hikari_palettes/open-menu', 'user-data/hikari_palettes/disabled'},
+		{'hikari_skip/open-menu', 'user-data/hikari_skip/disabled', uosc_only = true},
+	}
+	for _, path in ipairs({'portable_config/script-opts/uosc.conf', 'portable_config/script-opts/suji.conf'}) do
+		local controls
+		for line in read(path):gmatch('[^\n]+') do
+			if line:match('^controls=') then controls = line:sub(10) end
+		end
+		for _, b in ipairs(buttons) do
+			local cond = controls:match('<([^>]*)>command:[%w_]+:script%-binding ' .. b[1]:gsub('%-', '%%-') .. '%?')
+			if b.uosc_only and path:find('suji', 1, true) then
+				eq(cond, nil, path .. ' ' .. b[1] .. ' (suji has button:hikari-skip)')
+			else
+				assert(cond, path .. ': no condition on ' .. b[1])
+				eq(holds_condition(cond, {}), true, path .. ' ' .. b[1] .. ' shown')
+				eq(holds_condition(cond, {[b[2]] = true}), false, path .. ' ' .. b[1] .. ' hidden')
+			end
+		end
+		-- Every hikari button but the language one waits for its script.
+		for item in controls:gmatch('[^,<>]*script%-binding hikari_[%w_]+/open%-menu') do
+			local name = item:match('hikari_([%w_]+)/open%-menu')
+			if name ~= 'language' then
+				assert(controls:find('user-data/hikari_' .. name .. '/', 1, true), path .. ': ' .. name .. ' has no condition')
+			end
+		end
+	end
+end)
+
+test('every script that can be off ships its conf file with enabled=yes', function()
+	for _, s in ipairs(SWITCHES) do
+		local text = read('portable_config/script-opts/' .. s[1] .. '.conf')
+		assert(text, s[1] .. '.conf missing')
+		assert(('\n' .. text):find('\nenabled=yes\n', 1, true), s[1] .. '.conf: enabled=yes')
+	end
+end)
+
 -- The set-min-visibility values sent to uosc, in order.
 local function holds()
 	local list = {}

@@ -23,3 +23,7 @@ mpv 0.39 changed the subtitle border options, and the script adapts to the versi
 - mpv 0.38 and older: `sub-border-color`/`sub-border-size`, a separate `sub-shadow-color`, and no `sub-border-style`. *Dark box* still gets its box: a translucent `sub-back-color` makes mpv draw a background box in that colour. The other styles never give `sub-back-color` any opacity of their own (they put back the value it had at start-up), so no box appears with them.
 
 A `hikari-subs.conf` written by mpv 0.39 or newer uses option names that mpv 0.38 and older don't know: if the same config folder is used with an older mpv, it logs an unknown-option error for those lines and starts normally, without that style until it is picked again.
+
+## Turning it off
+
+Set `enabled=no` in `script-opts/hikari-subs.conf` (not the `hikari-subs.conf` next to `mpv.conf`, where your pick is saved): the subtitle style button goes away and `Alt+t` does nothing. Updating hikari keeps that file as you left it. `mpv.conf` still loads your last pick, so first choose *Original* and *Normal* size and height in the menu if you want mpv's own subtitles back.

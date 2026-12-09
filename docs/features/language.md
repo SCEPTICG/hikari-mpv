@@ -145,6 +145,10 @@ The only setting hikari cannot see is one that writes mpv's default value from s
 
 **To let hikari decide**, delete your `alang`, `slang` and `subs-with-matching-audio` lines from `mpv.conf` (all of them, or just the ones you want hikari to take over) and restart mpv. To keep some preference of your own, keep only that line: for example, `alang=ja,jpn` always plays the Japanese audio, and hikari still picks the subtitles in your language. A `slang` line takes the subtitles out of hikari's hands, as said above: add your own `subs-with-matching-audio` line if mpv's default (`yes`) is not what you want.
 
+### Turning it off
+
+To leave the audio and subtitles to mpv and your own lines altogether, set `enabled=no` in `script-opts/hikari-media-language.conf`: hikari then sets no `alang`, `slang` or `subs-with-matching-audio`, picks no variant and remembers no tracks per series. The language of hikari's texts (`Alt+l`) is not affected. Updating hikari keeps that file as you left it.
+
 ### AnimeJaNai
 
 AnimeJaNai ships `portable_config/mpv-animejanai.conf`, which its configuration includes, with these two lines:

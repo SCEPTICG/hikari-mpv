@@ -13,6 +13,8 @@
 --
 -- mpv turns this file name into the script name `hikari_resume`, so:
 --   input.conf:  <key> script-binding hikari_resume/open-menu
+--   enabled=no (script-opts/hikari-resume.conf): nothing saved, nothing asked,
+--   no button and nothing registered (the key does nothing).
 --
 -- Decisions:
 -- - Files only, never streams. Anything with a scheme (`https://`, `ytdl://`,
@@ -176,8 +178,9 @@ end
 local i18n = load_module('hikari-i18n')
 local chapter_kinds = load_module('hikari-chapters')
 local release = load_module('hikari-release')
--- Menus: uosc's, or mpv's own selector without uosc.
-local menu = load_module('hikari-menu')
+-- Menus: uosc's, or mpv's own selector without uosc. Loaded below, only when
+-- on: the module starts watching the language as it loads.
+local menu
 
 local script_name = mp.get_script_name()
 local OPTIONS_ID = 'hikari-resume'
@@ -216,6 +219,7 @@ local opts = {
 	folder_images = false,
 }
 options.read_options(opts, OPTIONS_ID)
+if opts.enabled then menu = load_module('hikari-menu') end
 do
 	local size = tonumber(opts.history_size)
 	if not size or size ~= size then size = 30 end
@@ -790,10 +794,6 @@ local function update_open_menu()
 end
 
 local function open_menu()
-	if not opts.enabled then
-		mp.osd_message(i18n.t('resume_disabled'), 3)
-		return
-	end
 	state.exists, state.roots, state.folders, state.nexts, state.parsed = {}, {}, {}, {}, {}
 	local entries = read_list()
 	-- Keeps the button in step with a list another mpv window changed.
@@ -1096,7 +1096,6 @@ local function clear_history()
 	state.saved_at, state.cleared = nil, true
 end
 
-mp.add_key_binding(nil, 'open-menu', open_menu)
 -- Folder playlists without the folder's images: while mpv's own
 -- directory-filter-types is untouched (its default), `image` is taken out of
 -- it, so the -thumb.jpg and posters next to each episode do not play between
@@ -1118,6 +1117,7 @@ local function drop_folder_images()
 end
 
 if opts.enabled then
+	mp.add_key_binding(nil, 'open-menu', open_menu)
 	if not opts.folder_images then drop_folder_images() end
 	mp.register_script_message('open-file', open_file)
 	mp.register_script_message('clear-history', clear_history)

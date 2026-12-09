@@ -150,9 +150,12 @@ hikari_defaults() {
     USER_CHOICE_FILES=('hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf')
     # script-opts not named hikari-*: removed on uninstall only if hikari put them there.
     SHARED_CONFS=('uosc.conf' 'thumbfast.conf')
-    # script-opts of hikari that hold the user's own settings: only copied when
-    # missing, so an update keeps them (removed on uninstall like the others).
-    KEPT_CONFS=('hikari-resume.conf')
+    # script-opts of hikari that hold the user's own settings (enabled=no among
+    # them): only copied when missing, so an update keeps them (removed on
+    # uninstall like the others). All of hikari's; uosc.conf, thumbfast.conf and
+    # suji.conf stay hikari's and are replaced.
+    KEPT_CONFS=('hikari-resume.conf' 'hikari-title.conf' 'hikari-update.conf' 'hikari-skip.conf' 'hikari-speed.conf'
+        'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-palettes.conf' 'hikari-media-language.conf')
     RECORD_NAME='hikari-installed.txt'
     # What hikari-update.lua saves (last check, latest version, dismissed one):
     # state, not a choice. Kept on update, removed on uninstall like the record.

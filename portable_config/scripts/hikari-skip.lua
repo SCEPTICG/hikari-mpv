@@ -237,6 +237,11 @@
 --   script set takes no room, so without it the button simply is not there.
 --   The button is there with the mode at `no` too, only unmarked: it is how
 --   the automatic skip is turned on.
+-- - enabled=no: the script registers nothing and draws nothing (no button,
+--   no AniSkip, no automatic skip; Alt+s and Alt+S do nothing), and sets
+--   user-data/hikari_skip/disabled, which hides the automatic skip button
+--   in uosc (see uosc.conf). In suji that button is set by this script, so
+--   it is simply never there.
 --
 -- Options (script-opts/hikari-skip.conf): see that file.
 
@@ -345,6 +350,7 @@ local PROMPT_GRACE = 0.5
 local LOAD_GRACE = 1
 
 local opts = {
+	enabled = true,
 	openings = true,
 	endings = true,
 	intros = true,
@@ -370,6 +376,11 @@ local opts = {
 	auto_skip = 'no',
 }
 options.read_options(opts, OPTIONS_ID)
+if not opts.enabled then
+	mp.set_property_native('user-data/hikari_skip/disabled', true)
+	if HIKARI_SKIP_TEST then return {opts = opts} end
+	return
+end
 
 -- AniSkip lookups: ~~/script-modules/hikari-aniskip.lua, loaded like the
 -- texts above, and only when wanted. Without it the button still works with

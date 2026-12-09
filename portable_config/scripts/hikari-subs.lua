@@ -10,6 +10,13 @@
 --   input.conf:  Alt+t script-binding hikari_subs/open-menu
 --   options:     script-opts=hikari_subs-style=<id>,hikari_subs-size=<id>,hikari_subs-height=<id>
 --
+-- On or off: script-opts/hikari-subs.conf (enabled=yes|no; another file than
+-- the ~~/hikari-subs.conf above, which holds the choice). With no, the script
+-- registers nothing and sets nothing (a key bound to it does nothing), and
+-- sets user-data/hikari_subs/disabled, which hides its button in uosc and
+-- suji (see uosc.conf). A style saved in ~~/hikari-subs.conf still applies,
+-- since mpv.conf includes it: pick Original and Normal before turning it off.
+--
 -- Colours use mpv's `#AARRGGBB` format. Careful: mpv's alpha is the OPACITY
 -- (FF = opaque, 00 = invisible), the opposite of ASS's `&HAABBGGRR`, where 00 is
 -- opaque. `#C0000000` is black at 75 % opacity.
@@ -45,6 +52,18 @@ local function load_module(name, optional)
 		error(text)
 	end
 	return module
+end
+
+-- Off (enabled=no in script-opts/hikari-subs.conf): nothing loaded, nothing
+-- registered (see the header).
+do
+	local switch = {enabled = true}
+	options.read_options(switch, 'hikari-subs')
+	if not switch.enabled then
+		mp.set_property_native('user-data/hikari_subs/disabled', true)
+		if HIKARI_SUBS_TEST then return {disabled = true} end
+		return
+	end
 end
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.

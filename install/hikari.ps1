@@ -268,9 +268,12 @@ $script:UserChoiceFiles = @('hikari-palette.conf', 'hikari-subs.conf', 'hikari-u
 # script-opts that are not named hikari-*: removed on uninstall only if hikari put them there.
 $script:SharedConfs = @('uosc.conf', 'thumbfast.conf')
 
-# script-opts of hikari that hold the user's own settings: only copied when
-# missing, so an update keeps them (removed on uninstall like the others).
-$script:KeptConfs = @('hikari-resume.conf')
+# script-opts of hikari that hold the user's own settings (enabled=no among
+# them): only copied when missing, so an update keeps them (removed on
+# uninstall like the others). All of hikari's; uosc.conf, thumbfast.conf and
+# suji.conf stay hikari's and are replaced.
+$script:KeptConfs = @('hikari-resume.conf', 'hikari-title.conf', 'hikari-update.conf', 'hikari-skip.conf', 'hikari-speed.conf',
+    'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-palettes.conf', 'hikari-media-language.conf')
 
 $script:RecordName = 'hikari-installed.txt'
 # What hikari-update.lua saves (last check, latest version, dismissed one):

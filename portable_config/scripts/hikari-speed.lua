@@ -7,8 +7,14 @@
 --
 -- mpv turns this file name into the script name `hikari_speed`, so:
 --   input.conf:  <key> script-binding hikari_speed/open-menu
+--
+-- Options (script-opts/hikari-speed.conf): enabled=yes|no. With no, the script
+-- registers nothing (a key bound to it does nothing) and sets
+-- user-data/hikari_speed/disabled, which hides its button in uosc and suji
+-- (see uosc.conf).
 
 local msg = require('mp.msg')
+local options = require('mp.options')
 
 -- hikari's modules in ~~/script-modules. Single-file scripts get no mpv folder
 -- in package.path, so the folder is added for each require and taken out again
@@ -33,6 +39,16 @@ local function load_module(name, optional)
 		error(text)
 	end
 	return module
+end
+
+-- Off (enabled=no in script-opts/hikari-speed.conf): nothing loaded, nothing
+-- registered (see the header).
+local opts = {enabled = true}
+options.read_options(opts, 'hikari-speed')
+if not opts.enabled then
+	mp.set_property_native('user-data/hikari_speed/disabled', true)
+	if HIKARI_SPEED_TEST then return {opts = opts} end
+	return
 end
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.

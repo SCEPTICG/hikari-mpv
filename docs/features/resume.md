@@ -69,7 +69,7 @@ hikari never sends it anywhere: this script makes no network connection at all, 
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `enabled` | `yes` | `no` turns it all off: nothing saved, nothing asked, no button. |
+| `enabled` | `yes` | `no` turns it all off: nothing saved, nothing asked, no button, and `Alt+r` does nothing. |
 | `ask` | `yes` | `no` continues from where you were without asking. |
 | `history_size` | `30` | How many rows the list keeps (a series is one), from 1 to 100. |
 | `autoplay_next` | `yes` | `no`: hikari does not queue the next episode of a series. Missing from a copy of the file made by hikari 0.8: `yes`. |

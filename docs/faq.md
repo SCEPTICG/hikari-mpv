@@ -41,6 +41,10 @@ mpv started from Finder or from another app (Seanime...) does not have Homebrew'
 
 hikari tidies release names, and it can only show what the file name carries. Some groups use their own short names (Erai-raws calls one series just `jukishi`), and the full title, which Seanime knows, is not passed to mpv. If a release name comes out wrong, [open an issue](https://github.com/SCEPTICG/hikari-mpv/issues) with the exact file name. See [Titles](features/titles.md).
 
+## Can I turn off the parts I don't use?
+
+Yes: each one has an `enabled=no` line in its file in `script-opts`, and updating hikari keeps it. Its button and keys go with it. See [Turn off what you don't use](usage.md#turn-off-what-you-dont-use).
+
 ## Does hikari phone home?
 
 Two things go out, both to public services and both can be turned off:

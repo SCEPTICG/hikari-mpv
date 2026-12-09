@@ -495,16 +495,6 @@ local STRINGS = {
 		tr = 'Devam edilecek bir şey yok', uk = 'Немає чого продовжувати',
 		['zh-HK'] = '沒有未看完的影片', ['zh-hans'] = '没有未看完的视频',
 	},
-	-- Alt+r with enabled=no in script-opts/hikari-resume.conf.
-	resume_disabled = {
-		en = 'hikari: continue watching is off', es = 'hikari: seguir viendo está desactivado',
-		de = 'hikari: Weiterschauen ist ausgeschaltet', fr = 'hikari : la reprise de lecture est désactivée',
-		it = 'hikari: continua a guardare è disattivato', pl = 'hikari: oglądanie dalej jest wyłączone',
-		pt = 'hikari: continuar assistindo está desativado', ro = 'hikari: continuarea vizionării este dezactivată',
-		ru = 'hikari: продолжение просмотра отключено', tr = 'hikari: izlemeye devam etme kapalı',
-		uk = 'hikari: продовження перегляду вимкнено', ['zh-HK'] = 'hikari：繼續觀看已關閉',
-		['zh-hans'] = 'hikari：继续观看已关闭',
-	},
 	-- When a file of the list was last watched: today, yesterday, or a date
 	-- (`12 oct`, with the year only when it is not this year's). No "N days
 	-- ago": the plurals of Russian, Polish and Ukrainian would need rules.
@@ -808,15 +798,6 @@ local STRINGS = {
 		it = 'non più avvisato', pl = 'bez przypomnień', pt = 'não será avisado', ro = 'nu se mai anunță',
 		ru = 'напоминания отключены', tr = 'artık uyarılmayacak', uk = 'нагадування вимкнено',
 		['zh-HK'] = '已不再提醒', ['zh-hans'] = '已不再提醒',
-	},
-	update_disabled = {
-		en = 'hikari: the new version notice is off', es = 'hikari: el aviso de versiones está desactivado',
-		de = 'hikari: Versionshinweis ist ausgeschaltet', fr = 'hikari : l’avis de nouvelles versions est désactivé',
-		it = 'hikari: l’avviso delle versioni è disattivato', pl = 'hikari: powiadomienia o wersjach są wyłączone',
-		pt = 'hikari: o aviso de versões está desativado', ro = 'hikari: anunțul de versiuni este dezactivat',
-		ru = 'hikari: проверка версий отключена', tr = 'hikari: sürüm uyarısı kapalı',
-		uk = 'hikari: перевірку версій вимкнено', ['zh-HK'] = 'hikari：版本提醒已關閉',
-		['zh-hans'] = 'hikari：版本提醒已关闭',
 	},
 	update_unknown = {
 		en = 'hikari: installed version unknown, versions are not checked',

@@ -1836,10 +1836,12 @@ test('the rows: uosc.conf and suji.conf have the automatic skip button after spe
 		end
 		return value
 	end
-	local speed = '<video,audio>command:speed:script-binding hikari_speed/open-menu?Speed,'
+	local speed = '<video+!user-data/hikari_speed/disabled,audio+!user-data/hikari_speed/disabled>'
+		.. 'command:speed:script-binding hikari_speed/open-menu?Speed,'
 	local uosc = controls('portable_config/script-opts/uosc.conf')
-	assert(uosc:find(speed .. '<video,audio>command:fast_forward:script-binding hikari_skip/open-menu?Automatic skip,', 1, true),
-		'uosc: a command: after speed')
+	assert(uosc:find(speed .. '<video+!user-data/hikari_skip/disabled,audio+!user-data/hikari_skip/disabled>'
+		.. 'command:fast_forward:script-binding hikari_skip/open-menu?Automatic skip,', 1, true),
+		'uosc: a command: after speed, hidden while hikari-skip is off')
 	local suji = controls('portable_config/script-opts/suji.conf')
 	assert(suji:find(speed .. '<video,audio>button:hikari-skip,', 1, true), 'suji: button:hikari-skip after speed')
 end)

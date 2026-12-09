@@ -29,3 +29,7 @@ A 4:3 episode on a wider screen leaves a bar at each side of the picture. The la
 - **Retro stripes**: the palette colour plus three thin vertical stripes in each bar, next to the picture, in the palette's foreground, heatmap and match colours, like the spine of an 80s VHS box. Meanwhile text subtitles keep to the width of the 4:3 picture, as on a TV of the time, so long lines wrap sooner; they go back to how they were when the stripes go.
 
 They follow the palette: pick another one and the bars change with it. hikari only touches them while the video really has bars at both sides; a 16:9 episode, a film with bars above and below, a picture, cover art or no file at all keep your own `background-color` (the one in your `mpv.conf`, or mpv's black) and `sub-use-margins`, which hikari puts back as soon as the bars go. On an mpv without `background-color` the bars stay black (the stripes are still drawn), with a warning in the log. The stripes are drawn below uosc, suji and the skip button, and work the same with any of them or with no interface at all. The option is `script-opts=hikari_palettes-bars=<black|palette|stripes>`.
+
+## Turning it off
+
+Set `enabled=no` in `script-opts/hikari-palettes.conf`: the palette button goes away, `Alt+p` does nothing and the side bars stay black. Updating hikari keeps that file as you left it. `mpv.conf` still loads the palette you picked last, so first pick *uosc* in the menu if you want uosc's own colours.

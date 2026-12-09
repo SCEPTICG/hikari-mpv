@@ -10,3 +10,5 @@ The speed button in the controls bar opens a menu with 0.5×, 0.75×, 1×, 1.25�
 ```
 Alt+v  script-binding hikari_speed/open-menu
 ```
+
+To turn it off, set `enabled=no` in `script-opts/hikari-speed.conf`: the speed button goes away and the menu no longer opens. Updating hikari keeps that file as you left it.
