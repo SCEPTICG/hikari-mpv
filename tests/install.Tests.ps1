@@ -621,11 +621,12 @@ Test-Case 'mpv.conf: on update the block moves to the end, after the user lines'
 }
 
 Test-Case 'input.conf: taken keys are reported and left alone' {
-    $text = "Alt+p cycle pause`nALT+s script-binding hikari_skip/skip  # mine`n# Alt+t commented`n"
+    $text = "Alt+p cycle pause`nALT+s script-binding hikari_skip/skip  # mine`n# Alt+t commented`nctrl+right no-osd sub-seek 1`n"
     $b = Get-HikariInputBlock $text
-    Assert-Equal ([string]::Join('|', $b.Lines)) 'Alt+S  script-binding hikari_skip/open-menu|Alt+t  script-binding hikari_subs/open-menu|Alt+r  script-binding hikari_resume/open-menu|Alt+u  script-binding hikari_update/open-menu|Alt+l  script-binding hikari_language/open-menu' 'only Alt+S, Alt+t, Alt+r, Alt+u and Alt+l added'
-    Assert-Equal @($b.Taken).Count 1 'taken'
+    Assert-Equal ([string]::Join('|', $b.Lines)) 'Alt+S  script-binding hikari_skip/open-menu|Alt+t  script-binding hikari_subs/open-menu|Alt+r  script-binding hikari_resume/open-menu|Alt+u  script-binding hikari_update/open-menu|Alt+l  script-binding hikari_language/open-menu|Ctrl+LEFT  seek -85 exact' 'only Alt+S, Alt+t, Alt+r, Alt+u, Alt+l and Ctrl+LEFT added'
+    Assert-Equal @($b.Taken).Count 2 'taken'
     Assert-Equal $b.Taken[0].Key 'Alt+p' 'taken key'
+    Assert-Equal $b.Taken[1].Key 'Ctrl+RIGHT' 'ctrl+right of the user: taken'
     Assert-Equal @($b.Same).Count 1 'same'
     $b = Get-HikariInputBlock "Alt+P cycle pause`n"
     Assert-Equal @($b.Taken).Count 0 'Alt+P (shift) is another key'
@@ -1265,6 +1266,9 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True ($inputAfter.Contains("Alt+s  script-binding hikari_skip/skip`n")) 'Alt+s, LF kept'
     Assert-True ($inputAfter.Contains("Alt+u  script-binding hikari_update/open-menu`n")) 'Alt+u for the update menu'
     Assert-True ($inputAfter.Contains("Alt+r  script-binding hikari_resume/open-menu`n")) 'Alt+r for continue watching'
+    Assert-True ($inputAfter.Contains("Ctrl+RIGHT  seek 85 exact`nCtrl+LEFT  seek -85 exact`n")) 'Ctrl+RIGHT and Ctrl+LEFT jump 1:25'
+    Assert-True (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-screenshots.lua')) -PathType Leaf) 'screenshots script'
+    Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-screenshots.conf')) -PathType Leaf) 'screenshots options'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-resume.lua')) -PathType Leaf) 'continue watching script'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-resume.conf')) -PathType Leaf) 'continue watching options'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-chapters.lua')) -PathType Leaf) 'chapters module'
@@ -1282,7 +1286,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-Equal $rec.Values['player_exe'] $exe 'record exe'
     Assert-Equal $rec.Values['hikari_commit'] $Source.Commit 'record commit'
     Assert-True (@($rec.Files) -contains 'scripts/hikari-skip.lua') 'record files'
-    foreach ($f in @('scripts/hikari-resume.lua', 'script-opts/hikari-resume.conf', 'script-modules/hikari-chapters.lua', 'script-modules/hikari-release.lua', 'script-modules/hikari-menu.lua')) {
+    foreach ($f in @('scripts/hikari-resume.lua', 'script-opts/hikari-resume.conf', 'script-modules/hikari-chapters.lua', 'script-modules/hikari-release.lua', 'script-modules/hikari-menu.lua', 'scripts/hikari-screenshots.lua', 'script-opts/hikari-screenshots.conf')) {
         Assert-True (@($rec.Files) -contains $f) ('record has ' + $f)
     }
     Assert-Equal @($rec.Disabled).Count 3 'record disabled'
@@ -1305,10 +1309,14 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Set-TestFile (P @($cfg, 'hikari-tracks.json')) $tracksList
     $resumeConf = "enabled=yes`nask=no`nhistory_size=5`n"
     Set-TestFile (P @($cfg, 'script-opts', 'hikari-resume.conf')) $resumeConf
+    $screenshotsConf = "enabled=yes`nfolder=~/Capturas`n"
+    Set-TestFile (P @($cfg, 'script-opts', 'hikari-screenshots.conf')) $screenshotsConf
     $backup2 = Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261005-120100'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-resume.json'))) $resumeList 'continue watching list kept on update'
     Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-resume.conf'))) $resumeConf 'your hikari-resume.conf kept on update'
     Assert-True (@((Read-HikariRecord $cfg).Files) -contains 'script-opts/hikari-resume.conf') 'kept hikari-resume.conf still in the record'
+    Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-screenshots.conf'))) $screenshotsConf 'your hikari-screenshots.conf kept on update'
+    Assert-True (@((Read-HikariRecord $cfg).Files) -contains 'script-opts/hikari-screenshots.conf') 'kept hikari-screenshots.conf still in the record'
     Assert-True (Test-Path -LiteralPath (P @($backup2, 'script-opts', 'hikari-resume.conf'))) 'the backup has the options'
     Assert-True (-not (Test-Path -LiteralPath (P @($backup2, 'hikari-resume.json')))) 'the continue watching list is not in the backup'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-tracks.json'))) $tracksList 'tracks per series kept on update'
@@ -1342,6 +1350,8 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'hikari-tracks.json.4242-1.tmp')))) 'tracks per series temporary file gone'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-tracks.json.bak'))) 'mine' 'a file of the user named like the tracks list stays'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-resume.conf')))) 'continue watching options gone'
+    Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-screenshots.lua')))) 'screenshots script gone'
+    Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-screenshots.conf')))) 'screenshots options gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-chapters.lua')))) 'chapters module gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-release.lua')))) 'release names module gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-menu.lua')))) 'menus module gone'

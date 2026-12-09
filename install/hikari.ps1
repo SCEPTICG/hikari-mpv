@@ -256,7 +256,9 @@ $script:InputBindings = @(
     @{ Key = 'Alt+t'; Command = 'script-binding hikari_subs/open-menu' },
     @{ Key = 'Alt+r'; Command = 'script-binding hikari_resume/open-menu' },
     @{ Key = 'Alt+u'; Command = 'script-binding hikari_update/open-menu' },
-    @{ Key = 'Alt+l'; Command = 'script-binding hikari_language/open-menu' }
+    @{ Key = 'Alt+l'; Command = 'script-binding hikari_language/open-menu' },
+    @{ Key = 'Ctrl+RIGHT'; Command = 'seek 85 exact' },
+    @{ Key = 'Ctrl+LEFT'; Command = 'seek -85 exact' }
 )
 
 # Files of hikari that only get copied when missing: they hold the user's choices.
@@ -270,7 +272,7 @@ $script:SharedConfs = @('uosc.conf', 'thumbfast.conf')
 
 # script-opts of hikari that hold the user's own settings: only copied when
 # missing, so an update keeps them (removed on uninstall like the others).
-$script:KeptConfs = @('hikari-resume.conf')
+$script:KeptConfs = @('hikari-resume.conf', 'hikari-screenshots.conf')
 
 $script:RecordName = 'hikari-installed.txt'
 # What hikari-update.lua saves (last check, latest version, dismissed one):

@@ -78,6 +78,10 @@ script-opts-append=hikari-skip-aniskip=no
 
 The series name and episode come from [hikari-title.lua](titles.md), whatever its own settings say; without that script, AniSkip is never asked.
 
+## No button? Jump 1:25
+
+When a file has no chapters and AniSkip knows nothing about it, there is no button to press. `Ctrl+→` jumps 1:25 forward, what a typical opening lasts, and `Ctrl+←` 1:25 back. In stock mpv these keys jump to the next or previous subtitle line (`sub-seek`); hikari's installer leaves them alone if your `input.conf` already uses them. To use other keys, bind `seek 85 exact` and `seek -85 exact` in `input.conf`.
+
 ## Look and settings
 
 The button follows the active palette (background and border from uosc's `background` and `foreground`, filled with `foreground` on hover). Position, size and opacity are set in `script-opts/hikari-skip.conf`. To use another key, bind `script-binding hikari_skip/skip` in `input.conf`.
