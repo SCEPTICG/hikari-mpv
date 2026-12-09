@@ -67,7 +67,7 @@ The repository lives on Forgejo and is mirrored to GitHub, where the workflows r
 
 The `script-opts/hikari-*.conf` files are kept on update, so whatever they say stays in every install that has them. Ship only `enabled=yes` as an active line and every other option commented out with the script's own default (`#font_size=18`, no space after the `#`; explanations start with `# `), so a later change of a default reaches updated installs. `tests/test_confs.lua` checks that every `#key=value` line names an option of the script's `opts` table with its default, and that every option of the table is in the file.
 
-Never remove a key from a script's `opts` table: a kept conf that still has the line makes `mp.options` log an "unknown key" error at every start. To rename an option, keep the old key in the table, read as an alias of the new one or ignored.
+Never remove a key from a script's `opts` table: a kept conf that still has the line makes `mp.options` log an "unknown key" warning at every start. To rename an option, keep the old key in the table, read as an alias of the new one or ignored.
 
 ## Translations
 

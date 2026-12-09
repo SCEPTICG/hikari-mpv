@@ -40,7 +40,7 @@ Scope: this covers uosc's top bar and the window title. For streams, the full UR
 
 ## Options
 
-In `script-opts/hikari-title.conf` (updating hikari keeps your copy of this file). `pretty` comes commented out with its default, `#pretty=yes`: remove the `#` to change it.
+The options go in `script-opts/hikari-title.conf` (updating hikari keeps your copy of this file). `pretty` comes commented out with its default, `#pretty=yes`: remove the `#` to change it.
 
 The options:
 
