@@ -34,7 +34,7 @@ Series names come from file names and links, so hikari makes them safe as a fold
 
 ## Options
 
-`script-opts/hikari-screenshots.conf`; updating hikari keeps your copy of this file.
+`script-opts/hikari-screenshots.conf`; updating hikari keeps your copy of this file. `folder` comes commented out with its default, `#folder=`: remove the `#` to set it.
 
 | Option | Default | What it does |
 | --- | --- | --- |

@@ -18,7 +18,7 @@ bash tests/install.test.sh
 bash tests/make-release.test.sh
 ```
 
-The Lua tests (`test_i18n`, `test_language`, `test_media_language`, `test_palettes`, `test_release`, `test_resume`, `test_screenshots`, `test_skip`, `test_speed`, `test_subs`, `test_title`, `test_update`, `test_upscale`) load each script with a small stand-in for mpv's API (`tests/mock_mp.lua`); they need Lua 5.1 or LuaJIT, as mpv uses. When `lua` is there, both installer test files also check that the installers write `hikari-language.conf` byte for byte as `hikari-language.lua` does, and read locale names with the same rules as `hikari-i18n.lua`.
+The Lua tests (`test_confs`, `test_i18n`, `test_language`, `test_media_language`, `test_palettes`, `test_release`, `test_resume`, `test_screenshots`, `test_skip`, `test_speed`, `test_subs`, `test_title`, `test_update`, `test_upscale`) load each script with a small stand-in for mpv's API (`tests/mock_mp.lua`); they need Lua 5.1 or LuaJIT, as mpv uses. When `lua` is there, both installer test files also check that the installers write `hikari-language.conf` byte for byte as `hikari-language.lua` does, and read locale names with the same rules as `hikari-i18n.lua`.
 
 The installer tests need PowerShell 7 (on any system, no Pester) and simulate Windows folders, so they run on Linux too; they do not download anything. Some of them start a new `pwsh` and run the installer through `iex`, as a user would, to check that it neither exits nor leaves anything behind in the session. `tests/install.test.sh` tests `install/hikari.sh` with fake home folders and fake downloads (no network, no real config), including a copy of a real Mac config, the keyboard menus and the progress bars and spinners of the summary (through a pseudo-terminal, checking what the screen shows at the end), and runs without a terminal (no escape sequence in the output); it needs `python3`. It runs the installer with the same `bash` that runs it, so run it also with a `bash` 3.2 (the one of macOS) to check the installer there: `/path/to/bash-3.2/bash tests/install.test.sh`. `tests/make-release.test.sh` builds a release in a throw-away copy of the repository and installs hikari from it, through `iex` and through `bash -s` as `curl ... | bash` does. To test the move from sosc, both installer test files also run the real installer of sosc 0.3.0, taken from the `v0.3.0` tag with `git` (skipped in a copy without that tag), and then install and uninstall hikari over it.
 
@@ -62,6 +62,12 @@ As a fallback, if the workflow cannot run, `mkdocs gh-deploy` still builds and p
 ## Forgejo
 
 The repository lives on Forgejo and is mirrored to GitHub, where the workflows run. Forgejo Actions can also read `.github/workflows/`, but these workflows are meant for GitHub (GitHub Pages, macOS and Windows runners) and are not used on Forgejo. If Actions is enabled for the repository there, turn it off in the repository settings so that no jobs wait in its queue.
+
+## Script options
+
+The `script-opts/hikari-*.conf` files are kept on update, so whatever they say stays in every install that has them. Ship only `enabled=yes` as an active line and every other option commented out with the script's own default (`#font_size=18`, no space after the `#`; explanations start with `# `), so a later change of a default reaches updated installs. `tests/test_confs.lua` checks that every `#key=value` line names an option of the script's `opts` table with its default, and that every option of the table is in the file.
+
+Never remove a key from a script's `opts` table: a kept conf that still has the line makes `mp.options` log an "unknown key" error at every start. To rename an option, keep the old key in the table, read as an alias of the new one or ignored.
 
 ## Translations
 

@@ -22,7 +22,7 @@ hikari can also skip openings and endings on its own, without the button. It is 
 - **Endings**: endings, and previews when `outros=yes`;
 - **Openings and endings**.
 
-The choice applies at once, a short message says which one is on, and it is remembered the next time mpv starts. The button is there with the automatic skip off too, since it is how you turn it on. With [suji](../compatibility.md#hikari-with-suji) it has its fast-forward icon, with a line in the accent colour under it while the automatic skip is on. You can also set it in `script-opts/hikari-skip.conf` with `auto_skip=no`, `openings`, `endings` or `all`. The menu saves its choice in `hikari-skip.txt` in your config folder, and that file wins over the `.conf` line while it exists: delete it to go back to the `.conf`. Updating hikari keeps it; uninstalling removes it.
+The choice applies at once, a short message says which one is on, and it is remembered the next time mpv starts. The button is there with the automatic skip off too, since it is how you turn it on. With [suji](../compatibility.md#hikari-with-suji) it has its fast-forward icon, with a line in the accent colour under it while the automatic skip is on. You can also set it in `script-opts/hikari-skip.conf` with `auto_skip=no`, `openings`, `endings` or `all` (remove the `#` in front of the `#auto_skip=no` line). The menu saves its choice in `hikari-skip.txt` in your config folder, and that file wins over the `.conf` line while it exists: delete it to go back to the `.conf`. Updating hikari keeps it; uninstalling removes it.
 
 It skips exactly what the button would skip, and nothing else: the same chapters (with your `openings`, `endings`, `intros`, `recaps` and `outros` settings), the same [AniSkip](#aniskip) times, files and streams alike. A range is skipped when playback reaches it, or when the file starts or is resumed inside it (with [continue watching](resume.md) too). A range you seek into by hand, with the timeline, a key or a chapter key, is left alone, with its button as usual, and so is one a seek lands just short of (up to 1.5 seconds before it). While the continue watching question is on screen nothing is skipped: hikari waits for your answer and then looks at where playback is. For that, nothing is skipped in the first second of a file either, so an opening right at the start goes a second late. A range that covers more than 90 % of the file is never skipped on its own. Each range is skipped on its own once per file at most.
 
@@ -40,7 +40,7 @@ For episodes of a series on your disk or a network share, [continue watching](re
 - after an ending that [AniSkip](#aniskip) knows, when less than 10 seconds of the file are left after it: the button stays until the end;
 - for the last 5 % of an episode with no known ending (no ending chapter and nothing from AniSkip). With `endings=no` the ending chapters do not count either, so the button shows there even in an episode that has one.
 
-Click or `Alt+s`, as always. Streams (Seanime and similar apps) are left as they were. It needs continue watching: with `enabled=no` in `hikari-resume.conf` there is no *Next episode ›* button. To keep the button as it was, set `next_episode=no` in `script-opts/hikari-skip.conf` (updating hikari keeps that file).
+Click or `Alt+s`, as always. Streams (Seanime and similar apps) are left as they were. It needs continue watching: with `enabled=no` in `hikari-resume.conf` there is no *Next episode ›* button. To keep the button as it was, set `next_episode=no` in `script-opts/hikari-skip.conf` (remove the `#` in front of that line) (updating hikari keeps that file).
 
 ## AniSkip
 
@@ -70,7 +70,7 @@ Nothing else: not the file name, the folder, the release group or the file itsel
 
 **When it shows nothing.** hikari would rather show no button than a wrong one. The series must match an AniList (or Kitsu, or Jikan) title exactly (romaji, English, Japanese or a synonym; for a later season, as `Show 2nd Season`, `Show Season 2`, `Show 2` or `Show II`; a hyphen may join two words or not, so `Odekake-chuu` finds `Odekakechuu`), and only one series may match. AniSkip answers with the times submitted for the length closest to yours, and hikari only uses them when that length is within 10 seconds of yours, so a release with another cut gets nothing. Without `curl`, without network or when a service fails, nothing is shown (the next time it asks again). Times that arrive after the opening is over change nothing; the ending button still shows when its time comes. Openings, recaps and endings follow the same `openings`, `recaps` and `endings` settings as chapters.
 
-To turn it off, set `aniskip=no` in `script-opts/hikari-skip.conf`; updating hikari keeps that file as you left it. A line in your own `mpv.conf` (outside the hikari block) works too, and wins over the file:
+To turn it off, set `aniskip=no` in `script-opts/hikari-skip.conf` (remove the `#` in front of that line); updating hikari keeps that file as you left it. A line in your own `mpv.conf` (outside the hikari block) works too, and wins over the file:
 
 ```
 script-opts-append=hikari-skip-aniskip=no
@@ -84,6 +84,6 @@ When a file has no chapters and AniSkip knows nothing about it, there is no butt
 
 ## Look and settings
 
-The button follows the active palette (background and border from uosc's `background` and `foreground`, filled with `foreground` on hover). Position, size and opacity are set in `script-opts/hikari-skip.conf`, which updating hikari keeps as you left it. To use another key, bind `script-binding hikari_skip/skip` in `input.conf`.
+The button follows the active palette (background and border from uosc's `background` and `foreground`, filled with `foreground` on hover). Position, size and opacity are set in `script-opts/hikari-skip.conf`, which updating hikari keeps as you left it. Its options come commented out with their defaults (`#font_size=18`): remove the `#` of a line to change it. To use another key, bind `script-binding hikari_skip/skip` in `input.conf`.
 
 To turn the whole thing off (the button, the automatic skip, AniSkip and the *Automatic skip* button of the controls bar), set `enabled=no` in the same file. `Alt+s` and `Alt+S` then do nothing.

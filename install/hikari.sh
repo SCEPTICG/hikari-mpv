@@ -159,6 +159,12 @@ hikari_defaults() {
     KEPT_CONFS=('hikari-resume.conf' 'hikari-title.conf' 'hikari-update.conf' 'hikari-skip.conf' 'hikari-speed.conf'
         'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-palettes.conf' 'hikari-media-language.conf'
         'hikari-screenshots.conf')
+    # Of those, the ones every update replaced until CONFS_KEPT_SINCE (only
+    # hikari-resume.conf was kept before; the others are new in it): a copy that
+    # such a version wrote is hikari's, never the user's, and is replaced once
+    # more on the first update from it (the backup holds it). Kept from then on.
+    REPLACED_BEFORE_KEPT=('hikari-title.conf' 'hikari-update.conf' 'hikari-skip.conf')
+    CONFS_KEPT_SINCE='0.14.0'
     RECORD_NAME='hikari-installed.txt'
     # What hikari-update.lua saves (last check, latest version, dismissed one):
     # state, not a choice. Kept on update, removed on uninstall like the record.
@@ -295,6 +301,7 @@ hikari_text_en() {
         thumbfast_done) s='thumbfast installed.' ;;
         hikari_files_done) s='hikari files copied (%s).' ;;
         kept_user_file) s='%s already exists: kept (it holds your choice).' ;;
+        replaced_old_conf) s='%s replaced: hikari %s wrote it and replaced it on every update. From now on it is kept.' ;;
         language_set) s='hikari language in mpv: %s (the system'"'"'s; change it in mpv with Alt+l).' ;;
         removed_stale) s='Removed old hikari file %s.' ;;
         mpvpath_set) s='thumbfast.conf: mpv_path=%s' ;;
@@ -491,6 +498,7 @@ hikari_text_es() {
         thumbfast_done) s='thumbfast instalado.' ;;
         hikari_files_done) s='Ficheros de hikari copiados (%s).' ;;
         kept_user_file) s='%s ya existe: se conserva (guarda tu elección).' ;;
+        replaced_old_conf) s='%s sustituido: lo escribió hikari %s, que lo sustituía en cada actualización. A partir de ahora se conserva.' ;;
         language_set) s='Idioma de hikari en mpv: %s (el del sistema; cámbialo en mpv con Alt+l).' ;;
         removed_stale) s='Borrado el fichero antiguo de hikari %s.' ;;
         mpvpath_set) s='thumbfast.conf: mpv_path=%s' ;;
@@ -3539,8 +3547,11 @@ install_steps() {
     UOSC_REC_SUMS=(${UOSC_SUMS[@]+"${UOSC_SUMS[@]}"})
     # The interface hikari installed here before ('' on a first install).
     OLD_IFACE=''
+    # The recorded version when it is older than CONFS_KEPT_SINCE ('' otherwise).
+    CONFS_REPLACED_FROM=''
     if read_record "$CFG"; then
         FIRST=0
+        if rec_get hikari_version && version_before "$REC_VALUE" "$CONFS_KEPT_SINCE"; then CONFS_REPLACED_FROM=$REC_VALUE; fi
         # Only a whole record says what hikari installed (one cut short by a
         # failed first run only has the entries added on the way).
         if rec_get hikari_version; then OLD_IFACE=$(recorded_interface); fi
@@ -3772,6 +3783,10 @@ install_steps() {
         for s in "${SHARED_CONFS[@]}"; do [ "$s" = "$name" ] && shared=1; done
         kept=0
         for s in "${KEPT_CONFS[@]}"; do [ "$s" = "$name" ] && kept=1; done
+        if [ "$kept" = 1 ] && [ -n "$CONFS_REPLACED_FROM" ] && { [ -e "$CFG/script-opts/$name" ] || [ -L "$CFG/script-opts/$name" ]; }; then
+            for s in "${REPLACED_BEFORE_KEPT[@]}"; do [ "$s" = "$name" ] && kept=0; done
+            [ "$kept" = 1 ] || detail "$(T replaced_old_conf "script-opts/$name" "$CONFS_REPLACED_FROM")"
+        fi
         if [ "$kept" = 1 ] && { [ -e "$CFG/script-opts/$name" ] || [ -L "$CFG/script-opts/$name" ]; }; then
             detail "$(T kept_user_file "script-opts/$name")"
             installed[${#installed[@]}]="script-opts/$name"
@@ -4430,6 +4445,18 @@ version_cmp() {
         case $a in *.*) a=${a#*.}; b=${b#*.} ;; *) a='' ;; esac
     done
     printf 0
+}
+
+# version_before <recorded> <X.Y.Z>: success when a record's hikari version is
+# known to be older than X.Y.Z: X.Y.Z (a leading v allowed), a preview build
+# X.Y.Z+dev.<commit> counted as the release it is made on, or preview-<commit>
+# (the builds from before 0.11.0). dev (a copy of the repository, any version)
+# and anything else are not.
+version_before() {
+    local v=${1#v}
+    [[ $1 =~ ^preview-[0123456789abcdef]{7,40}$ ]] && return 0
+    [[ $v =~ ^[0123456789]{1,9}\.[0123456789]{1,9}\.[0123456789]{1,9}(\+dev\.[0123456789abcdef]{7,40})?$ ]] || return 1
+    [ "$(version_cmp "${v%%+*}" "$2")" = -1 ]
 }
 
 # What folder $1 has: the hikari version of its record (compared with this

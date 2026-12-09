@@ -277,6 +277,12 @@ $script:SharedConfs = @('uosc.conf', 'thumbfast.conf')
 $script:KeptConfs = @('hikari-resume.conf', 'hikari-title.conf', 'hikari-update.conf', 'hikari-skip.conf', 'hikari-speed.conf',
     'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-palettes.conf', 'hikari-media-language.conf',
     'hikari-screenshots.conf')
+# Of those, the ones every update replaced until ConfsKeptSince (only
+# hikari-resume.conf was kept before; the others are new in it): a copy that
+# such a version wrote is hikari's, never the user's, and is replaced once more
+# on the first update from it (the backup holds it). Kept from then on.
+$script:ReplacedBeforeKept = @('hikari-title.conf', 'hikari-update.conf', 'hikari-skip.conf')
+$script:ConfsKeptSince = '0.14.0'
 
 $script:RecordName = 'hikari-installed.txt'
 # What hikari-update.lua saves (last check, latest version, dismissed one):
@@ -452,6 +458,7 @@ $script:HikariStringsEn = @{
     thumbfast_done        = 'thumbfast installed.'
     hikari_files_done     = 'hikari files copied ({0}).'
     kept_user_file        = '{0} already exists: kept (it holds your choice).'
+    replaced_old_conf     = '{0} replaced: hikari {1} wrote it and replaced it on every update. From now on it is kept.'
     language_set          = 'hikari language in mpv: {0} (the system''s; change it in mpv with Alt+l).'
     removed_stale         = 'Removed old hikari file {0}.'
     mpvpath_set           = 'thumbfast.conf: mpv_path={0}'
@@ -647,6 +654,7 @@ $script:HikariStringsEs = @{
     thumbfast_done        = 'thumbfast instalado.'
     hikari_files_done     = 'Ficheros de hikari copiados ({0}).'
     kept_user_file        = '{0} ya existe: se conserva (guarda tu elecci\u00f3n).'
+    replaced_old_conf     = '{0} sustituido: lo escribi\u00f3 hikari {1}, que lo sustitu\u00eda en cada actualizaci\u00f3n. A partir de ahora se conserva.'
     language_set          = 'Idioma de hikari en mpv: {0} (el del sistema; c\u00e1mbialo en mpv con Alt+l).'
     removed_stale         = 'Borrado el fichero antiguo de hikari {0}.'
     mpvpath_set           = 'thumbfast.conf: mpv_path={0}'
@@ -4269,6 +4277,12 @@ function Install-HikariTarget {
             $oldBroken = @($old.Broken)
         }
         $first = ($null -eq $old)
+        # The recorded version when it is older than ConfsKeptSince ('' otherwise).
+        $confsReplacedFrom = ''
+        if ($oldValues.ContainsKey('hikari_version') -and
+            (Test-HikariVersionBefore ([string]$oldValues['hikari_version']) $script:ConfsKeptSince)) {
+            $confsReplacedFrom = [string]$oldValues['hikari_version']
+        }
         if ($backup) {
             $protect = @()
             if ($oldValues.ContainsKey('first_backup')) { $protect = @([string]$oldValues['first_backup']) }
@@ -4498,7 +4512,13 @@ function Install-HikariTarget {
         foreach ($f in @(Get-ChildItem -LiteralPath (Join-HikariPath $Source.ConfigDir 'script-opts') -File -Filter '*.conf' -Force)) {
             $dest = Join-HikariPath $opts $f.Name
             # Get-Item, not Test-Path: a link whose target is gone counts too (never written through).
-            if ($script:KeptConfs -contains $f.Name -and $null -ne (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue)) {
+            $exists = $null -ne (Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue)
+            $kept = $script:KeptConfs -contains $f.Name
+            if ($kept -and $exists -and $confsReplacedFrom -and $script:ReplacedBeforeKept -contains $f.Name) {
+                Write-HikariDetail (T 'replaced_old_conf' @(('script-opts/' + $f.Name), $confsReplacedFrom))
+                $kept = $false
+            }
+            if ($kept -and $exists) {
                 Write-HikariDetail (T 'kept_user_file' @('script-opts/' + $f.Name))
                 $installed.Add('script-opts/' + $f.Name)
                 continue
@@ -5345,6 +5365,21 @@ function Compare-HikariVersion {
         if ($x[$i] -gt $y[$i]) { return 1 }
     }
     return 0
+}
+
+# Whether a record's hikari version is known to be older than X.Y.Z: X.Y.Z (a
+# leading v allowed), a preview build X.Y.Z+dev.<commit> counted as the release
+# it is made on, or preview-<commit> (the builds from before 0.11.0). dev (a
+# copy of the repository, any version) and anything else are not.
+function Test-HikariVersionBefore {
+    param([string]$Text, [string]$Than)
+    if ($Text -cmatch '\Apreview-[0-9a-f]{7,40}\z') { return $true }
+    $v = $Text
+    if ($v.StartsWith('v', [System.StringComparison]::Ordinal)) { $v = $v.Substring(1) }
+    if ($v -cnotmatch '\A[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(\+dev\.[0-9a-f]{7,40})?\z') { return $false }
+    $at = $v.IndexOf('+', [System.StringComparison]::Ordinal)
+    if ($at -gt 0) { $v = $v.Substring(0, $at) }
+    return ((Compare-HikariVersion $v $Than) -lt 0)
 }
 
 # What a candidate's folder has: the hikari version of its record (compared
