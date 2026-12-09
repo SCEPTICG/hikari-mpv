@@ -21,4 +21,4 @@ It is on by default. To turn it off, set `enabled=no` in `script-opts/hikari-upd
 script-opts-append=hikari-update-enabled=no
 ```
 
-`interval_hours` in the same file sets the hours between checks (24 by default, at least 1). To use another key, bind `script-binding hikari_update/open-menu` in `input.conf`.
+`interval_hours` in the same file sets the hours between checks (24 by default, at least 1; remove the `#` in front of `#interval_hours=24` to change it). To use another key, bind `script-binding hikari_update/open-menu` in `input.conf`.

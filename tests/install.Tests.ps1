@@ -1396,6 +1396,86 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'scripts', 'animejanai_v2.lua'))) 'other scripts untouched'
 }
 
+Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-update.conf replaced once' {
+    $d = New-TestDir 'confs-kept-since'
+    $art = New-FakeArtifacts (P @($d, 'dl'))
+    $cfg = P @($d, 'mpv')
+    $cand = New-HikariCandidate -Env (New-FakeEnv $d) -Kind 'mpv.net' -Exe '' -ConfigDir $cfg -Portable $false
+    $opts = P @($cfg, 'script-opts')
+    $once = @('hikari-skip.conf', 'hikari-title.conf', 'hikari-update.conf')
+    $old = @{
+        'hikari-skip.conf' = "openings=yes`naniskip=yes`n"
+        'hikari-title.conf' = "enabled=yes`npretty=yes`n"
+        'hikari-update.conf' = "# Updating hikari replaces this file`nenabled=yes`ninterval_hours=24`n"
+        'hikari-resume.conf' = "enabled=yes`nask=no`n"
+        'hikari-screenshots.conf' = "enabled=yes`nfolder=~/Capturas`n"
+    }
+    $setVersion = {
+        param([string]$Version)
+        $recPath = P @($cfg, 'hikari-installed.txt')
+        $text = [regex]::Replace((Get-TestText $recPath), '(?m)^hikari_version=[^\r\n]*', ('hikari_version=' + $Version))
+        Set-TestFile $recPath $text
+        foreach ($name in $old.Keys) { Set-TestFile (P @($opts, $name)) $old[$name] }
+    }
+    $infos = New-Object System.Collections.Generic.List[string]
+    function Write-HikariInfo { param([string]$Text) $infos.Add($Text) }
+    try {
+        [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-100000')
+        foreach ($pair in @(@('0.13.0', '20261209-100100'), @('0.13.0+dev.abc1234', '20261209-100200'), @('v0.9.1', '20261209-100300'),
+                @('preview-abc1234', '20261209-100400'))) {
+            & $setVersion $pair[0]
+            $infos.Clear()
+            $backup = Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp $pair[1]
+            foreach ($name in $once) {
+                Assert-Equal (Get-TestText (P @($opts, $name))) (Get-TestText (P @($Source.ConfigDir, 'script-opts', $name))) ($pair[0] + ': ' + $name + ' replaced')
+                Assert-Equal (Get-TestText (P @($backup, 'script-opts', $name))) $old[$name] ($pair[0] + ': the backup holds the old ' + $name)
+                Assert-True (@($infos | Where-Object { $_ -ceq ('script-opts/' + $name + ' replaced: hikari ' + $pair[0] + ' wrote it and replaced it on every update. From now on it is kept.') }).Count -eq 1) ($pair[0] + ': said ' + $name + ' was replaced')
+                Assert-True (@((Read-HikariRecord $cfg).Files) -contains ('script-opts/' + $name)) ($pair[0] + ': ' + $name + ' in the record')
+            }
+            foreach ($name in @('hikari-resume.conf', 'hikari-screenshots.conf')) {
+                Assert-Equal (Get-TestText (P @($opts, $name))) $old[$name] ($pair[0] + ': your ' + $name + ' kept')
+            }
+        }
+        # Released on or after 0.14.0, a repository copy (dev), no version or an odd one: every conf kept.
+        foreach ($pair in @(@('0.14.0', '20261209-100500'), @('0.14.0+dev.abc1234', '20261209-100600'), @('1.0.0', '20261209-100700'),
+                @('dev', '20261209-100800'), @('0.13', '20261209-100900'))) {
+            & $setVersion $pair[0]
+            $infos.Clear()
+            [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp $pair[1])
+            foreach ($name in $old.Keys) {
+                Assert-Equal (Get-TestText (P @($opts, $name))) $old[$name] ($pair[0] + ': your ' + $name + ' kept')
+            }
+            Assert-True (@($infos | Where-Object { $_ -like '*replaced: hikari*' }).Count -eq 0) ($pair[0] + ': nothing said replaced')
+        }
+        # A record cut short (no hikari_version): kept too.
+        $recPath = P @($cfg, 'hikari-installed.txt')
+        Set-TestFile $recPath ([regex]::Replace((Get-TestText $recPath), '(?m)^hikari_version=[^\r\n]*\r?\n', ''))
+        foreach ($name in $old.Keys) { Set-TestFile (P @($opts, $name)) $old[$name] }
+        [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101000')
+        foreach ($name in $old.Keys) {
+            Assert-Equal (Get-TestText (P @($opts, $name))) $old[$name] ('no version: your ' + $name + ' kept')
+        }
+        # In Spanish.
+        & $setVersion '0.13.0'
+        $infos.Clear()
+        Set-HikariLanguage 'es'
+        try { [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101100') }
+        finally { Set-HikariLanguage 'en' }
+        Assert-True (@($infos | Where-Object { $_ -ceq ('script-opts/hikari-skip.conf sustituido: lo escribi' + [char]0xF3 + ' hikari 0.13.0, que lo sustitu' + [char]0xED + 'a en cada actualizaci' + [char]0xF3 + 'n. A partir de ahora se conserva.') }).Count -eq 1) 'said in Spanish'
+    }
+    finally { Remove-Item Function:\Write-HikariInfo }
+}
+
+Test-Case 'Test-HikariVersionBefore' {
+    foreach ($v in @('0.13.0', '0.13.9', '0.9.10', 'v0.13.0', '0.13.0+dev.abc1234', 'v0.13.5+dev.abc1234', 'preview-abc1234', '00.013.000')) {
+        Assert-True (Test-HikariVersionBefore $v '0.14.0') ($v + ' is older')
+    }
+    foreach ($v in @('0.14.0', '0.14.0+dev.abc1234', '0.14.1', '0.20.0', '1.0.0', 'v0.14.0', 'dev', '', '0.13', '0.13.0-rc1',
+            '0.13.0+dev.ABC1234', '0.13.0+foo', 'vpreview-abc1234', 'preview-xyz', '1234567890.0.0')) {
+        Assert-True (-not (Test-HikariVersionBefore $v '0.14.0')) ($v + ' is not known to be older')
+    }
+}
+
 Test-Case 'existing uosc, thumbfast and uosc.conf survive uninstall' {
     $d = New-TestDir 'e2e-pre'
     $art = New-FakeArtifacts (P @($d, 'dl'))

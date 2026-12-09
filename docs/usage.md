@@ -45,7 +45,9 @@ Everything lives in the player's config folder (the one the installer showed you
 
 Updating hikari keeps the `script-opts/hikari-*.conf` files as you left them (a file that is missing comes back with hikari's defaults). It replaces `uosc.conf`, `thumbfast.conf` and suji's `suji.conf` with hikari's (your earlier `uosc.conf` and `thumbfast.conf` are kept in `hikari-originales` and put back on uninstall), so keep a copy of any change you make to those three. Your own `mpv.conf` and `input.conf` lines are never changed: only the marked hikari block is.
 
-A `hikari-*.conf` kept from an older hikari has no line for an option added since: the default applies, as written in each page.
+In those files only `enabled=yes` is an active line. Every other option comes commented out with its default, as `#ask=yes`: to change one, remove the `#` and set your value (`ask=no`). A line left commented follows hikari's default, so if a later version changes a default, your install gets it too. Lines that start with `# ` and a space are explanations.
+
+A `hikari-*.conf` kept from an older hikari has no line for an option added since: the default applies, as written in each page. Before 0.14.0 every update replaced `hikari-skip.conf`, `hikari-title.conf` and `hikari-update.conf`, so the first update from such a version replaces them once more, with the new commented layout (the backup the installer makes keeps the old copies); from then on they are kept like the rest.
 
 ## Turn off what you don't use
 
