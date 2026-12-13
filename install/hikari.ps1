@@ -175,8 +175,8 @@ $script:SujiItems = @('scripts/suji')
 $script:HikariInterfaceChoice = ''
 
 # thumbfast: fixed commit, verified by SHA256.
-$script:ThumbfastCommit = '3b02f84d6f1fd2fd94110357e06b989883420a8c'
-$script:ThumbfastUrl = 'https://raw.githubusercontent.com/po5/thumbfast/3b02f84d6f1fd2fd94110357e06b989883420a8c/thumbfast.lua'
+$script:ThumbfastCommit = '330d25ff55c749046051370a2afe5cd045e8f9fe'
+$script:ThumbfastUrl = 'https://raw.githubusercontent.com/po5/thumbfast/330d25ff55c749046051370a2afe5cd045e8f9fe/thumbfast.lua'
 $script:ThumbfastSha256 = '6f695a6ca40e0e34be11f67d64f184be34aebd104747420b84bd6e0af7464212'
 
 # Anime4K (https://github.com/bloc97/Anime4K, MIT): fixed release, verified by

@@ -85,8 +85,8 @@ hikari_defaults() {
     SUJI_SHA256='a68f24dd9cd14cb622be8bea87d14b35410bd41021b164e35182f7808ec14400'
     # hikari's row of controls for suji: in portable_config, only installed with suji.
     SUJI_CONF='suji.conf'
-    THUMBFAST_COMMIT='3b02f84d6f1fd2fd94110357e06b989883420a8c'
-    THUMBFAST_URL='https://raw.githubusercontent.com/po5/thumbfast/3b02f84d6f1fd2fd94110357e06b989883420a8c/thumbfast.lua'
+    THUMBFAST_COMMIT='330d25ff55c749046051370a2afe5cd045e8f9fe'
+    THUMBFAST_URL='https://raw.githubusercontent.com/po5/thumbfast/330d25ff55c749046051370a2afe5cd045e8f9fe/thumbfast.lua'
     THUMBFAST_SHA256='6f695a6ca40e0e34be11f67d64f184be34aebd104747420b84bd6e0af7464212'
     ANIME4K_VERSION='4.0.1'
     ANIME4K_URL='https://github.com/bloc97/Anime4K/releases/download/v4.0.1/Anime4K_v4.0.zip'
