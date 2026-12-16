@@ -87,7 +87,7 @@ hikari_defaults() {
     SUJI_CONF='suji.conf'
     THUMBFAST_COMMIT='330d25ff55c749046051370a2afe5cd045e8f9fe'
     THUMBFAST_URL='https://raw.githubusercontent.com/po5/thumbfast/330d25ff55c749046051370a2afe5cd045e8f9fe/thumbfast.lua'
-    THUMBFAST_SHA256='6f695a6ca40e0e34be11f67d64f184be34aebd104747420b84bd6e0af7464212'
+    THUMBFAST_SHA256='ff7ce48f324044af84d3e351bdba3b26507260d0057368e532175db142b99d99'
     ANIME4K_VERSION='4.0.1'
     ANIME4K_URL='https://github.com/bloc97/Anime4K/releases/download/v4.0.1/Anime4K_v4.0.zip'
     ANIME4K_SHA256='139cd282086457c5adc79caf7b75b8b825091d71c9b54958c18745fea62d7ed7'
