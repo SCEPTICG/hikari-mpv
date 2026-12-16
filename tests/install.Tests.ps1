@@ -834,7 +834,7 @@ Test-Case 'download URLs: HTTPS and GitHub only' {
 
 Test-Case 'pinned versions and hashes' {
     Assert-Equal $OriginalUoscSha '4be9da3289285300fa374496c3f1bfd7bb20ac08e890d25bd5a06b28eebe4882' 'uosc sha'
-    Assert-Equal $OriginalThumbSha '6f695a6ca40e0e34be11f67d64f184be34aebd104747420b84bd6e0af7464212' 'thumbfast sha'
+    Assert-Equal $OriginalThumbSha 'ff7ce48f324044af84d3e351bdba3b26507260d0057368e532175db142b99d99' 'thumbfast sha'
     Assert-Equal $OriginalAnime4KSha '139cd282086457c5adc79caf7b75b8b825091d71c9b54958c18745fea62d7ed7' 'Anime4K sha'
     Assert-Equal $script:Anime4KUrl 'https://github.com/bloc97/Anime4K/releases/download/v4.0.1/Anime4K_v4.0.zip' 'Anime4K url'
     Assert-True ($script:Anime4KUrl.Contains('/v' + $script:Anime4KVersion + '/')) 'Anime4K url has version'
