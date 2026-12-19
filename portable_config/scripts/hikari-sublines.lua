@@ -143,15 +143,22 @@ end
 
 -- Text ----------------------------------------------------------------------------
 
--- The rows of a subtitle text, one per line of it. sub-lines strips ASS tags
--- but may leave ASS's own line breaks (\N, \n) and hard spaces (\h).
+-- An ASS vector drawing ({\p1}m 0 0 l 10 0...) left as text once its tags
+-- are gone (ffmpeg's SRT keeps it): only drawing commands and numbers.
+local function is_drawing(row)
+	return row:match('^m%s+%-?%d') ~= nil and row:match('^[mnlbspc%d%s%.%-]+$') ~= nil
+end
+
+-- The rows of a subtitle text, one per line of it, without drawings.
+-- sub-lines strips ASS tags but may leave ASS's own line breaks (\N, \n)
+-- and hard spaces (\h).
 local function rows_of(text)
 	local rows = {}
 	if type(text) ~= 'string' then return rows end
 	text = text:gsub('\\[Nn]', '\n'):gsub('\\h', ' ')
 	for row in (text .. '\n'):gmatch('([^\n]*)\n') do
 		row = row:gsub('%c', ' '):gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')
-		if row ~= '' then rows[#rows + 1] = row end
+		if row ~= '' and not is_drawing(row) then rows[#rows + 1] = row end
 	end
 	return rows
 end

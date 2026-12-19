@@ -85,6 +85,9 @@ test('a line as one row: line breaks (also ASS \\N and \\h), control characters 
 	eq(s.clean('  Uno\\Ndos\\nTres\\hcuatro  '), 'Uno dos Tres cuatro')
 	eq(s.clean('a\tb\r\n\nc'), 'a b c')
 	eq(s.clean(''), ''); eq(s.clean(nil), ''); eq(s.clean('\n \n'), '')
+	eq(s.clean('m 0 0 l 10 0 10 10 b 1.5 -2 3 4 5 6'), '', 'an ASS drawing')
+	eq(s.clean('m 0 0 l 10 0\nTexto'), 'Texto')
+	eq(s.clean('m 2 lo siento'), 'm 2 lo siento', 'words: not a drawing')
 end)
 
 test('a very long line is cut, never inside a UTF-8 character', function()
