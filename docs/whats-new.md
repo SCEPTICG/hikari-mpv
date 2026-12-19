@@ -1,6 +1,6 @@
 ---
 title: "What's new in hikari"
-description: "The new features of each hikari version, newest first: automatic skip of openings and endings, suji, continue watching, AniSkip, your language and more."
+description: "The new features of each hikari version, newest first: subtitle search, Anime4K on battery, automatic skip of openings and endings, suji, continue watching, AniSkip, your language and more."
 ---
 
 # What's new
@@ -8,6 +8,13 @@ description: "The new features of each hikari version, newest first: automatic s
 The new features of each hikari version, newest first. Smaller versions in between (0.11.1, 0.11.2...) fix things and are listed with their notes on [GitHub releases](https://github.com/SCEPTICG/hikari-mpv/releases).
 
 To update, run the same command you installed with (see [Windows](install/windows.md) or [macOS and Linux](install/macos-linux.md)): your choices are kept. hikari tells you when a new version is out (see [Update check](features/update-check.md)).
+
+## 0.15: search the subtitles, and lighter upscaling on battery
+
+*December 2026*
+
+- **Subtitle search.** `Alt+f`, or the first entry of the subtitle style menu, lists every line of the subtitles with a search box: type a few words, pick the line and playback jumps there. With subtitles in their own file (`.srt`, `.ass`) the list is complete; with subtitles inside the video it is complete if [ffmpeg](https://ffmpeg.org) is installed, otherwise it shows the lines played so far. See [Subtitle search](features/subtitle-search.md).
+- **Anime4K on battery.** When a laptop runs on battery, Anime4K switches to the lighter version of the same mode (fast quality, and A instead of A+A) and goes back when you plug it in. Your choice in the menu is kept, and desktops are left alone. See [On battery](features/anime4k.md#on-battery).
 
 ## 0.14: turn off what you don't use, and screenshots by series
 
