@@ -742,6 +742,32 @@ local STRINGS = {
 		uk = 'hikari: не вдалося зберегти масштабування', ['zh-HK'] = 'hikari：無法儲存畫質增強設定',
 		['zh-hans'] = 'hikari：无法保存画质增强设置',
 	},
+	-- On battery. {detail}: what runs, e.g. "Mode A, Fast".
+	upscale_battery_menu = {
+		en = 'On battery: {detail}', es = 'En batería: {detail}', de = 'Im Akkubetrieb: {detail}',
+		fr = 'Sur batterie : {detail}', it = 'A batteria: {detail}', pl = 'Na baterii: {detail}',
+		pt = 'Na bateria: {detail}', ro = 'Pe baterie: {detail}', ru = 'От батареи: {detail}',
+		tr = 'Pilde: {detail}', uk = 'Від батареї: {detail}', ['zh-HK'] = '使用電池：{detail}',
+		['zh-hans'] = '使用电池：{detail}',
+	},
+	upscale_battery_on = {
+		en = 'Anime4K: on battery, lighter ({detail})', es = 'Anime4K: en batería, más ligero ({detail})',
+		de = 'Anime4K: Akkubetrieb, sparsamer ({detail})', fr = 'Anime4K : sur batterie, plus léger ({detail})',
+		it = 'Anime4K: a batteria, più leggero ({detail})', pl = 'Anime4K: na baterii, lżejszy ({detail})',
+		pt = 'Anime4K: na bateria, mais leve ({detail})', ro = 'Anime4K: pe baterie, mai ușor ({detail})',
+		ru = 'Anime4K: от батареи, облегчённый ({detail})', tr = 'Anime4K: pilde, daha hafif ({detail})',
+		uk = 'Anime4K: від батареї, полегшений ({detail})', ['zh-HK'] = 'Anime4K：使用電池，已減輕負載 ({detail})',
+		['zh-hans'] = 'Anime4K：使用电池，已减轻负载 ({detail})',
+	},
+	upscale_battery_off = {
+		en = 'Anime4K: plugged in ({detail})', es = 'Anime4K: conectado a la corriente ({detail})',
+		de = 'Anime4K: am Netz ({detail})', fr = 'Anime4K : sur secteur ({detail})',
+		it = 'Anime4K: collegato alla corrente ({detail})', pl = 'Anime4K: zasilanie sieciowe ({detail})',
+		pt = 'Anime4K: ligado à tomada ({detail})', ro = 'Anime4K: conectat la priză ({detail})',
+		ru = 'Anime4K: от сети ({detail})', tr = 'Anime4K: prize takılı ({detail})',
+		uk = 'Anime4K: від мережі ({detail})', ['zh-HK'] = 'Anime4K：已接上電源 ({detail})',
+		['zh-hans'] = 'Anime4K：已接通电源 ({detail})',
+	},
 
 	-- Update check (hikari-update.lua) ---------------------------------------
 	update_notice = {

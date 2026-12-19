@@ -53,9 +53,37 @@
 -- The shader lists are the ones of Anime4K's official mpv templates
 -- (md/Template/GLSL_*_High-end and _Low-end, input.conf, Ctrl+1..6), in the
 -- same order: Alta = High-end (HQ), Rápida = Low-end (Fast).
+--
+-- On battery (battery=yes|no in script-opts/hikari-upscale.conf, yes by
+-- default): while a laptop runs on battery and Anime4K shaders are on, the
+-- lighter version of the same mode runs instead, to use less power: quality
+-- Fast instead of High, and the single mode instead of a doubled one (A+A ->
+-- A, B+B -> B, C+A -> C; for "Automático", the mode it picked). Plugged in
+-- again, the chosen one comes back. It is only what runs: the menu still marks
+-- the choice, a pick made on battery is saved as picked, and
+-- ~~/hikari-upscale.conf never holds the lighter one. The menu shows a line
+-- while it is lighter, and a short OSD message says when it changes (only when
+-- the shaders really change: Mode A Fast has nothing lighter).
+--   - Linux: /sys/class/power_supply, read directly (no subprocess). A
+--     battery of the system (not `scope=Device`, a mouse or a gamepad):
+--     a `Mains` supply online means plugged in; otherwise `Discharging` means
+--     on battery and Charging, Full or Not charging plugged in.
+--   - macOS: `/usr/bin/pmset -g batt` ('Battery Power' or 'AC Power'; no
+--     InternalBattery line: no battery).
+--   - Windows: Win32_Battery's BatteryStatus through Windows PowerShell, by
+--     absolute path under %SystemRoot%\System32 (as hikari-update.lua), with
+--     -NoProfile -NonInteractive. Starting it takes about a second, so it is
+--     always an asynchronous subprocess: playback never waits for it.
+--   - When: soon after a mode with shaders comes on (and on each file-loaded),
+--     then every 60 s while shaders are on; not at all while there are none
+--     (Off, or "Automático" on a tall video). A computer without a battery,
+--     another system, or a check that cannot run stops the checks for the
+--     session (and puts the chosen quality back); nothing is shown, only a
+--     verbose or debug log line.
 
 local msg = require('mp.msg')
 local options = require('mp.options')
+local utils = require('mp.utils')
 
 -- hikari's modules in ~~/script-modules. Single-file scripts get no mpv folder
 -- in package.path, so the folder is added for each require and taken out again
@@ -83,14 +111,12 @@ local function load_module(name, optional)
 end
 
 -- Off (enabled=no in script-opts/hikari-upscale.conf): nothing loaded, nothing
--- registered (see the header).
-do
-	local switch = {enabled = true}
-	options.read_options(switch, 'hikari-upscale')
-	if not switch.enabled then
-		if HIKARI_UPSCALE_TEST then return {disabled = true} end
-		return
-	end
+-- registered (see the header). battery: lighter shaders on battery.
+local switch = {enabled = true, battery = true}
+options.read_options(switch, 'hikari-upscale')
+if not switch.enabled then
+	if HIKARI_UPSCALE_TEST then return {disabled = true} end
+	return
 end
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
@@ -138,6 +164,11 @@ local QUALITIES = {
 }
 
 local DEFAULTS = {mode = 'off', quality = 'fast'}
+
+-- On battery: the mode that runs instead of a doubled one (any quality runs
+-- as Fast). The others have nothing lighter.
+local LIGHTER = {aa = 'a', bb = 'b', ca = 'c'}
+local LIGHT_QUALITY = 'fast'
 
 -- Shader file names (in ~~/shaders/) per quality and mode, in the order mpv runs them.
 local CHAINS = {
@@ -298,7 +329,8 @@ end
 local opts = {mode = DEFAULTS.mode, quality = DEFAULTS.quality}
 options.read_options(opts, script_name)
 -- `target`: the mode whose shaders are on (the one "Automático" picked, or the
--- fixed mode), nil when none are.
+-- fixed mode), nil when none are. `run_mode` and `run_quality`: what really
+-- runs (the lighter one on battery); `lightened`: they differ from the choice.
 local active = {mode = pick(mode_by_id, opts.mode, 'mode'), quality = pick(quality_by_id, opts.quality, 'quality')}
 local installed = false
 -- "Automático" already said it leaves a tall video without shaders.
@@ -340,18 +372,34 @@ local function target_of(mode)
 	return mode
 end
 
+-- On battery: true while running on battery (false plugged in, or not known).
+local on_battery = false
+
+-- What runs for a target at a quality: the lighter one on battery.
+local function lightened(target, quality)
+	if not on_battery or not target then return target, quality end
+	return mode_by_id[LIGHTER[target.id]] or target, quality_by_id[LIGHT_QUALITY]
+end
+
+-- Starts or stops the battery checks (defined with them, below).
+local update_watch
+
 local function apply(mode, quality)
 	local paths = chain_paths(mode, quality)
 	if not paths then return false end
 	local target = target_of(mode)
+	local run_mode, run_quality = lightened(target, quality)
 	if target then
-		local target_paths = chain_paths(target, quality)
+		local target_paths = chain_paths(run_mode, run_quality)
 		if not target_paths then return false end
 		set_shaders(target_paths)
 	else
 		set_shaders(baseline)
 	end
 	active.mode, active.quality, active.target = mode, quality, target
+	active.run_mode, active.run_quality = run_mode, run_quality
+	active.lightened = target ~= nil and (run_mode ~= target or run_quality ~= quality)
+	update_watch()
 	return true
 end
 
@@ -382,6 +430,17 @@ local function osd_text(mode, quality)
 	return 'Anime4K: ' .. mode_name(mode) .. ' (' .. quality_osd(quality) .. ')'
 end
 
+-- What runs on battery: "Modo A, Rápido".
+local function run_detail()
+	return mode_name(active.run_mode) .. ', ' .. quality_osd(active.run_quality)
+end
+
+-- An OSD text with what runs on battery after it, when that is lighter.
+local function with_battery(text)
+	if not active.lightened then return text end
+	return text .. ' · ' .. i18n.t('upscale_battery_menu', {detail = run_detail()})
+end
+
 local function refresh_installed()
 	installed = shaders_installed()
 	mp.set_property_native(AVAILABLE_PROP, installed)
@@ -393,6 +452,12 @@ local function menu_data()
 	if not installed then
 		items[#items + 1] = {
 			title = i18n.t('upscale_not_installed_menu'),
+			selectable = false, muted = true, italic = true, align = 'center', separator = true,
+		}
+	end
+	if installed and active.lightened then
+		items[#items + 1] = {
+			title = i18n.t('upscale_battery_menu', {detail = run_detail()}),
 			selectable = false, muted = true, italic = true, align = 'center', separator = true,
 		}
 	end
@@ -440,7 +505,7 @@ local function set_mode(id)
 	end
 	if apply(mode, active.quality) then
 		save()
-		mp.osd_message(osd_text(mode, active.quality), 2)
+		mp.osd_message(with_battery(osd_text(mode, active.quality)), 2)
 		if mode.id == 'auto' and not active.target and video_height() then told_tall = true end
 		-- uosc only updates a menu of this type if it is still open.
 		menu.update(menu_data())
@@ -460,9 +525,9 @@ local function set_quality(id)
 	if apply(active.mode, quality) then
 		save()
 		if active.mode.id == 'auto' then
-			mp.osd_message('Anime4K: ' .. mode_name(active.mode) .. ' (' .. quality_osd(quality) .. ')', 2)
+			mp.osd_message(with_battery('Anime4K: ' .. mode_name(active.mode) .. ' (' .. quality_osd(quality) .. ')'), 2)
 		elseif active.mode.id ~= 'off' then
-			mp.osd_message(osd_text(active.mode, quality), 2)
+			mp.osd_message(with_battery(osd_text(active.mode, quality)), 2)
 		end
 		menu.update(menu_data())
 	end
@@ -480,6 +545,222 @@ local function on_video_change()
 	end
 end
 
+-- ---------------------------------------------------------------------------
+-- On battery (see the header)
+-- ---------------------------------------------------------------------------
+
+local POWER_INTERVAL = 60
+local POWER_SUPPLY_DIR = '/sys/class/power_supply'
+local PMSET = '/usr/bin/pmset'
+-- Prints `hikari-battery:<count>:<BatteryStatus,...>`. Exits with 1 when
+-- Win32_Battery cannot be read: without the try, -Command would go on after
+-- the error and print a count of 0, as if there were no battery.
+local WINDOWS_POWER_COMMAND = "try { $b = @(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop); "
+	.. "'hikari-battery:' + $b.Count + ':' + (($b | ForEach-Object { $_.BatteryStatus }) -join ',') } "
+	.. "catch { exit 1 }"
+-- Win32_Battery BatteryStatus: 1 discharging, 4 low, 5 critical (on battery);
+-- 2 on AC, 3 fully charged, 6 to 9 charging (plugged in). Others say nothing.
+local WINDOWS_ON_BATTERY = {[1] = true, [4] = true, [5] = true}
+local WINDOWS_PLUGGED = {[2] = true, [3] = true, [6] = true, [7] = true, [8] = true, [9] = true}
+
+local power_dir = POWER_SUPPLY_DIR
+-- No battery, another system or a check that failed: no more checks.
+local power_gone = not switch.battery
+local power_timer, power_watching, power_checking, power_pending = nil, false, false, false
+
+-- 'windows', 'darwin' or another name, from mpv when it says (as hikari-update.lua).
+local function platform()
+	local p = mp.get_property('platform')
+	if type(p) == 'string' and p ~= '' then return p end
+	if package.config:sub(1, 1) == '\\' then return 'windows' end
+	local f = io.open('/System/Library/CoreServices/SystemVersion.plist', 'rb')
+	if f then f:close(); return 'darwin' end
+	return 'linux'
+end
+
+-- Windows: System32\WindowsPowerShell\v1.0\powershell.exe from a SystemRoot
+-- that is a plain drive path (C:\Windows), nil otherwise (as hikari-update.lua).
+local function windows_powershell()
+	local root = os.getenv('SystemRoot')
+	if type(root) ~= 'string' then return nil end
+	root = root:gsub('\\$', '')
+	if not root:match('^%a:\\[^%c"/:*?<>|%%]+$') or root:match('\\\\') or root:match('\\$') then return nil end
+	return root .. '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+end
+
+-- The first line of a small sysfs file, trimmed; nil when it cannot be read.
+local function read_value(path)
+	local file = io.open(path, 'rb')
+	if not file then return nil end
+	local text = file:read(64)
+	file:close()
+	if type(text) ~= 'string' then return nil end
+	return (text:match('^[^\r\n]*'):match('^%s*(.-)%s*$'))
+end
+
+-- Linux: 'battery', 'ac', 'none' (no battery of the system) or nil (cannot
+-- tell) from a power_supply folder (see the header).
+local function linux_power(root)
+	local entries = utils.readdir(root)
+	if type(entries) ~= 'table' then return 'none' end
+	local batteries, discharging, charging, mains, mains_online = 0, false, false, false, false
+	for _, name in ipairs(entries) do
+		if type(name) == 'string' and name:match('^[%w][%w._:-]*$') then
+			local dir = root .. '/' .. name
+			local kind = read_value(dir .. '/type')
+			if kind == 'Battery' and read_value(dir .. '/scope') ~= 'Device' then
+				batteries = batteries + 1
+				local status = read_value(dir .. '/status')
+				if status == 'Discharging' then
+					discharging = true
+				elseif status == 'Charging' or status == 'Full' or status == 'Not charging' then
+					charging = true
+				end
+			elseif kind == 'Mains' then
+				mains = true
+				if read_value(dir .. '/online') == '1' then mains_online = true end
+			end
+		end
+	end
+	if batteries == 0 then return 'none' end
+	if mains_online then return 'ac' end
+	if discharging then return 'battery' end
+	if charging then return 'ac' end
+	if mains then return 'battery' end
+	return nil
+end
+
+-- macOS: the same from the output of `pmset -g batt`.
+local function pmset_power(text)
+	if type(text) ~= 'string' then return nil end
+	if not text:find('InternalBattery', 1, true) then return 'none' end
+	if text:find("'Battery Power'", 1, true) then return 'battery' end
+	if text:find("'AC Power'", 1, true) then return 'ac' end
+	return nil
+end
+
+-- Windows: the same from the output of WINDOWS_POWER_COMMAND.
+local function windows_power(text)
+	if type(text) ~= 'string' then return nil end
+	local count, codes = text:match('hikari%-battery:(%d+):([%d,]*)')
+	if not count then return nil end
+	if tonumber(count) == 0 then return 'none' end
+	local plugged, discharging = false, false
+	for code in codes:gmatch('%d+') do
+		code = tonumber(code)
+		if WINDOWS_PLUGGED[code] then plugged = true elseif WINDOWS_ON_BATTERY[code] then discharging = true end
+	end
+	if plugged then return 'ac' end
+	if discharging then return 'battery' end
+	return nil
+end
+
+-- The subprocess that tells, and the function that reads its output; nil
+-- when this system is not checked.
+local function power_command(p)
+	if p == 'windows' then
+		local powershell = windows_powershell()
+		if not powershell then return nil end
+		return {powershell, '-NoProfile', '-NonInteractive', '-Command', WINDOWS_POWER_COMMAND}, windows_power
+	end
+	if p == 'darwin' then return {PMSET, '-g', 'batt'}, pmset_power end
+	return nil
+end
+
+local function watching()
+	return not power_gone and installed and active.target ~= nil
+end
+
+-- Plugged in or not: runs the lighter or the chosen shaders and says so when
+-- that changes them.
+local function set_power(battery)
+	if battery == on_battery then return end
+	on_battery = battery
+	if not installed or active.mode.id == 'off' then return end
+	local was = active.lightened
+	if not apply(active.mode, active.quality) or active.lightened == was then return end
+	if active.lightened then
+		mp.osd_message(i18n.t('upscale_battery_on', {detail = run_detail()}), 3)
+	else
+		mp.osd_message(i18n.t('upscale_battery_off', {detail = run_detail()}), 3)
+	end
+	if menu.is_open(MENU_TYPE) then menu.update(menu_data()) end
+end
+
+-- No battery, or no way to tell: stop checking, with the chosen shaders.
+local function stop_power(why)
+	msg.verbose('Battery: ' .. why .. ', not checking any more')
+	power_gone = true
+	if power_timer then power_timer:kill() end
+	power_watching = false
+	set_power(false)
+end
+
+local function on_power(state)
+	power_checking = false
+	if state == 'none' then return stop_power('no battery') end
+	if state == 'battery' or state == 'ac' then
+		msg.debug('Battery: ' .. state)
+		return set_power(state == 'battery')
+	end
+	msg.debug('Battery: cannot tell')
+end
+
+local function check_power()
+	if power_checking or not watching() then return end
+	local p = platform()
+	if p ~= 'windows' and p ~= 'darwin' then
+		power_checking = true
+		return on_power(linux_power(power_dir))
+	end
+	local args, parse = power_command(p)
+	if not args then return stop_power('no command for ' .. tostring(p)) end
+	power_checking = true
+	mp.command_native_async({
+		name = 'subprocess',
+		args = args,
+		playback_only = false,
+		capture_stdout = true,
+		capture_stderr = true,
+		capture_size = 65536,
+	}, function(success, result, err)
+		if not success or type(result) ~= 'table' or result.status ~= 0 then
+			power_checking = false
+			local why = type(result) == 'table' and ('exit ' .. tostring(result.status)) or tostring(err)
+			return stop_power(args[1] .. ' failed (' .. why .. ')')
+		end
+		on_power(parse(result.stdout))
+	end)
+end
+
+-- A check as soon as the script is idle, once however often it is asked for.
+local function check_soon()
+	if power_pending or not watching() then return end
+	power_pending = true
+	mp.add_timeout(0, function()
+		power_pending = false
+		check_power()
+	end)
+end
+
+update_watch = function()
+	if watching() then
+		if power_watching then return end
+		power_watching = true
+		if power_timer then power_timer:resume() else power_timer = mp.add_periodic_timer(POWER_INTERVAL, check_power) end
+		check_soon()
+	elseif power_watching then
+		power_watching = false
+		power_timer:kill()
+	end
+end
+
+-- A new file: "Automático" may pick again, and the battery is checked.
+local function on_file_loaded()
+	on_video_change()
+	check_soon()
+end
+
 mp.register_script_message('set-mode', set_mode)
 mp.register_script_message('set-quality', set_quality)
 mp.add_key_binding(nil, 'open-menu', open_menu)
@@ -487,7 +768,7 @@ mp.add_key_binding(nil, 'open-menu', open_menu)
 i18n.on_change(function()
 	if menu.is_open(MENU_TYPE) then menu.update(menu_data()) end
 end)
-mp.register_event('file-loaded', on_video_change)
+mp.register_event('file-loaded', on_file_loaded)
 mp.observe_property('height', 'native', on_video_change)
 mp.observe_property('video-params/h', 'native', on_video_change)
 mp.observe_property('current-tracks/video/image', 'native', on_video_change)
@@ -528,5 +809,12 @@ if HIKARI_UPSCALE_TEST then
 		get_active = function() return active end,
 		get_baseline = function() return baseline end,
 		is_installed = function() return installed end,
+		LIGHTER = LIGHTER, lightened = lightened, linux_power = linux_power, pmset_power = pmset_power,
+		windows_power = windows_power, power_command = power_command, set_power = set_power,
+		check_power = check_power, platform = platform, WINDOWS_POWER_COMMAND = WINDOWS_POWER_COMMAND,
+		set_power_dir = function(dir) power_dir = dir end,
+		get_power = function()
+			return {on_battery = on_battery, gone = power_gone, watching = power_watching, checking = power_checking}
+		end,
 	}
 end

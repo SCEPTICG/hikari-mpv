@@ -556,6 +556,295 @@ test('a language switch redraws an open upscale menu in the new language', funct
 	eq(s.osd_text(s.mode_by_id.off, s.quality_by_id.hq), 'Anime4K: off')
 end)
 
+-- On battery -------------------------------------------------------------------
+
+-- A power_supply folder with these supplies: name -> {file = value}. Also
+-- what mp.utils.readdir answers for it.
+local function make_power_dir(supplies)
+	local root = tmp_path()
+	assert(os.execute('mkdir -p "' .. root .. '"'))
+	local names = {}
+	for name, files in pairs(supplies) do
+		names[#names + 1] = name
+		assert(os.execute('mkdir -p "' .. root .. '/' .. name .. '"'))
+		for file, value in pairs(files) do write(root .. '/' .. name .. '/' .. file, value .. '\n') end
+	end
+	table.sort(names)
+	mock.dirs[root] = names
+	return root
+end
+
+local function rm(dir) os.execute('rm -rf "' .. dir .. '"') end
+
+-- Loads the script on Linux with this power_supply folder and lets the first check run.
+local function load_linux(script_opts, supplies, current)
+	local s = load(script_opts, SHADERS, current or {})
+	mock.props['platform'] = 'linux'
+	local root = make_power_dir(supplies)
+	s.set_power_dir(root)
+	return s, root
+end
+
+local DISCHARGING = {BAT0 = {type = 'Battery', status = 'Discharging'}, AC = {type = 'Mains', online = '0'}}
+local CHARGING = {BAT0 = {type = 'Battery', status = 'Charging'}, AC = {type = 'Mains', online = '1'}}
+
+local function set_status(root, status, online)
+	write(root .. '/BAT0/status', status .. '\n')
+	write(root .. '/AC/online', online .. '\n')
+end
+
+test('battery: the lighter mode is the single one, at Fast; Off and the single modes stay', function()
+	local s = load()
+	eq(s.LIGHTER.aa, 'a', 'A+A'); eq(s.LIGHTER.bb, 'b', 'B+B'); eq(s.LIGHTER.ca, 'c', 'C+A')
+	for id, light in pairs(s.LIGHTER) do
+		assert(s.mode_by_id[id] and s.mode_by_id[light], id .. ' and ' .. light .. ' are modes')
+		assert(s.chain_paths(s.mode_by_id[light], s.quality_by_id.fast), light .. ' has a Fast chain')
+	end
+	s.set_power(true)
+	local cases = {{'a', 'hq', 'a', 'fast'}, {'a', 'fast', 'a', 'fast'}, {'aa', 'hq', 'a', 'fast'},
+		{'bb', 'fast', 'b', 'fast'}, {'ca', 'hq', 'c', 'fast'}, {'c', 'hq', 'c', 'fast'}}
+	for _, c in ipairs(cases) do
+		local m, q = s.lightened(s.mode_by_id[c[1]], s.quality_by_id[c[2]])
+		eq(m.id .. ' ' .. q.id, c[3] .. ' ' .. c[4], c[1] .. ' ' .. c[2])
+	end
+	eq(s.lightened(nil, s.quality_by_id.hq), nil, 'no target: nothing')
+	s.set_power(false)
+	local m, q = s.lightened(s.mode_by_id.aa, s.quality_by_id.hq)
+	eq(m.id .. ' ' .. q.id, 'aa hq', 'plugged in: as chosen')
+end)
+
+test('battery: Linux power_supply folders', function()
+	local s = load()
+	local cases = {
+		{DISCHARGING, 'battery'},
+		{CHARGING, 'ac'},
+		{{BAT0 = {type = 'Battery', status = 'Full'}}, 'ac'},
+		{{BAT0 = {type = 'Battery', status = 'Not charging'}}, 'ac'},
+		{{BAT0 = {type = 'Battery', status = 'Discharging'}}, 'battery'},
+		-- A charger online wins over a battery that still says Discharging.
+		{{BAT0 = {type = 'Battery', status = 'Discharging'}, ADP1 = {type = 'Mains', online = '1'}}, 'ac'},
+		{{BAT0 = {type = 'Battery', status = 'Unknown'}, AC = {type = 'Mains', online = '0'}}, 'battery'},
+		{{BAT0 = {type = 'Battery', status = 'Unknown'}}, nil},
+		{{BAT0 = {type = 'Battery'}}, nil},
+		-- A wireless mouse's battery is not the computer's.
+		{{hidpp_battery_0 = {type = 'Battery', scope = 'Device', status = 'Discharging'}}, 'none'},
+		{{AC = {type = 'Mains', online = '1'}}, 'none'},
+		{{}, 'none'},
+	}
+	for i, c in ipairs(cases) do
+		local root = make_power_dir(c[1])
+		eq(s.linux_power(root), c[2], 'case ' .. i)
+		rm(root)
+	end
+	eq(s.linux_power('/nonexistent/power_supply'), 'none', 'no folder: no battery')
+	-- Names that are not plain folder names are not read.
+	local root = make_power_dir(DISCHARGING)
+	mock.dirs[root] = {'../BAT0', '.hidden', 'a/b'}
+	eq(s.linux_power(root), 'none', 'odd names skipped')
+	rm(root)
+end)
+
+test('battery: pmset and Win32_Battery outputs', function()
+	local s = load()
+	local mac_battery = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=4653155)\t87%; discharging; 4:10 remaining present: true\n"
+	local mac_ac = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=4653155)\t100%; charged; 0:00 remaining present: true\n"
+	local mac_desktop = "Now drawing from 'AC Power'\n"
+	eq(s.pmset_power(mac_battery), 'battery', 'MacBook on battery')
+	eq(s.pmset_power(mac_ac), 'ac', 'MacBook plugged in')
+	eq(s.pmset_power(mac_desktop), 'none', 'Mac mini')
+	eq(s.pmset_power(" -InternalBattery-0 (id=1)\n"), nil, 'cannot tell')
+	eq(s.pmset_power(nil), nil, 'no output')
+	local cases = {
+		{'hikari-battery:1:1\r\n', 'battery'}, {'hikari-battery:1:2\r\n', 'ac'}, {'hikari-battery:1:6', 'ac'},
+		{'hikari-battery:1:3', 'ac'}, {'hikari-battery:1:4', 'battery'}, {'hikari-battery:1:5', 'battery'},
+		{'hikari-battery:2:1,2', 'ac'}, {'hikari-battery:2:1,1', 'battery'},
+		{'hikari-battery:0:\r\n', 'none'}, {'hikari-battery:1:', nil}, {'hikari-battery:1:11', nil},
+		{'', nil}, {'Get-CimInstance : Access denied', nil}, {nil, nil},
+	}
+	for _, c in ipairs(cases) do eq(s.windows_power(c[1]), c[2], tostring(c[1])) end
+end)
+
+test('battery: the commands, by absolute path and without a shell', function()
+	local s = load()
+	local getenv = os.getenv
+	local root = 'C:\\Windows'
+	os.getenv = function(name) if name == 'SystemRoot' then return root end return getenv(name) end
+	local ok, err = pcall(function()
+		local args, parse = s.power_command('windows')
+		eq(args[1], 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'powershell')
+		eq(table.concat(args, '|', 2, 4), '-NoProfile|-NonInteractive|-Command', 'flags')
+		eq(args[5], s.WINDOWS_POWER_COMMAND, 'command')
+		eq(#args, 5, 'nothing else')
+		assert(not args[5]:find('"', 1, true), 'no double quotes in the command')
+		eq(parse, s.windows_power, 'its parser')
+		root = 'relative\\Windows'
+		eq(s.power_command('windows'), nil, 'odd SystemRoot: nothing run')
+	end)
+	os.getenv = getenv
+	assert(ok, err)
+	local args, parse = s.power_command('darwin')
+	eq(table.concat(args, ' '), '/usr/bin/pmset -g batt', 'pmset')
+	eq(parse, s.pmset_power, 'its parser')
+	eq(s.power_command('linux'), nil, 'Linux reads sysfs')
+end)
+
+test('battery: Linux on battery runs the lighter mode, plugged in the chosen one; nothing saved', function()
+	local path = tmp_path()
+	local s, root = load_linux(opt('aa', 'hq'), DISCHARGING)
+	mock.expand[CONF] = path
+	eq(joined(last_set()), OFFICIAL.hq[4], 'start-up: A+A HQ')
+	mock.advance(0)
+	eq(joined(last_set()), OFFICIAL.fast[1], 'on battery: A Fast')
+	eq(mock.osd[#mock.osd], 'Anime4K: en batería, más ligero (Modo A, Rápido)', 'osd')
+	eq(s.get_active().mode.id, 'aa', 'chosen mode kept')
+	eq(s.get_active().quality.id, 'hq', 'chosen quality kept')
+	assert(not io.open(path, 'rb'), 'nothing saved')
+	local menu = s.menu_data()
+	eq(menu.items[1].title, 'En batería: Modo A, Rápido', 'menu line')
+	eq(menu.items[1].selectable, false, 'menu line not selectable')
+	local active = {}
+	for _, item in ipairs(menu.items) do if item.active then active[#active + 1] = item.title end end
+	eq(table.concat(active, ','), 'Modo A+A,Alta', 'the menu marks the choice')
+	-- Still on battery a minute later: no new write, no new OSD.
+	local sets, osd = #shader_sets(), #mock.osd
+	mock.advance(60)
+	eq(#shader_sets(), sets, 'no rebuild')
+	eq(#mock.osd, osd, 'no OSD')
+	set_status(root, 'Charging', '1')
+	mock.advance(60)
+	eq(joined(last_set()), OFFICIAL.hq[4], 'plugged in: A+A HQ again')
+	eq(mock.osd[#mock.osd], 'Anime4K: conectado a la corriente (Modo A+A, Alta calidad)', 'osd back')
+	eq(#s.menu_data().items, 1 + 8 + 1 + 2, 'no menu line')
+	assert(not io.open(path, 'rb'), 'still nothing saved')
+	rm(root)
+end)
+
+test('battery: a pick on battery is saved as picked and runs lighter', function()
+	local path = tmp_path()
+	local s, root = load_linux(opt('a', 'fast'), DISCHARGING)
+	mock.expand[CONF] = path
+	local sets = #shader_sets()
+	mock.advance(0)
+	eq(#mock.osd, 0, 'A Fast has nothing lighter: no OSD')
+	eq(#shader_sets(), sets, 'and no rebuild')
+	assert(s.get_power().on_battery, 'on battery')
+	mock.messages['set-mode']('bb')
+	eq(joined(last_set()), OFFICIAL.fast[2], 'B+B runs as B Fast')
+	eq(mock.osd[#mock.osd], 'Anime4K: Modo B+B (Rápido) · En batería: Modo B, Rápido', 'osd says both')
+	assert(read(path):find('Mode: bb, quality: fast', 1, true), 'B+B saved')
+	mock.messages['set-quality']('hq')
+	eq(joined(last_set()), OFFICIAL.fast[2], 'B+B HQ still runs as B Fast')
+	local saved = read(path)
+	assert(saved:find('Mode: bb, quality: hq', 1, true), 'HQ saved')
+	for name in OFFICIAL.hq[5]:gmatch('[^;]+') do assert(saved:find(name, 1, true), 'saved chain is B+B HQ: ' .. name) end
+	set_status(root, 'Full', '1')
+	mock.advance(60)
+	eq(joined(last_set()), OFFICIAL.hq[5], 'plugged in: B+B HQ')
+	os.remove(path)
+	rm(root)
+end)
+
+test('battery: Off and Automático without a mode check nothing; Automático lightens what it picks', function()
+	local path = tmp_path()
+	local s, root = load_linux(nil, DISCHARGING, {'~~/shaders/mine.glsl'})
+	mock.expand[CONF] = path
+	mock.advance(120)
+	eq(s.get_power().watching, false, 'off: not watching')
+	eq(s.get_power().on_battery, false, 'off: never checked')
+	eq(#shader_sets(), 0, 'off: nothing set')
+	eq(#mock.osd, 0, 'off: nothing said')
+	mock.messages['set-mode']('auto')
+	mock.advance(0)
+	eq(s.get_power().watching, false, 'auto without a video: not watching')
+	mock.set('height', 1080)
+	eq(s.get_power().watching, true, 'auto with A+A: watching')
+	mock.advance(0)
+	eq(joined(last_set()), OFFICIAL.fast[1], '1080p on battery: A')
+	mock.set('height', 2160)
+	eq(last_set()[1], '~~/shaders/mine.glsl', '4K: mpv.conf list')
+	eq(s.get_power().watching, false, 'no shaders: not watching')
+	mock.messages['set-mode']('off')
+	eq(last_set()[1], '~~/shaders/mine.glsl', 'off: mpv.conf list')
+	os.remove(path)
+	rm(root)
+end)
+
+test('battery: no battery, or battery=no: no checks at all and nothing changes', function()
+	local s, root = load_linux(opt('aa', 'hq'), {AC = {type = 'Mains', online = '1'}})
+	mock.advance(0)
+	eq(s.get_power().gone, true, 'no battery: gone')
+	eq(s.get_power().watching, false, 'no more checks')
+	eq(#mock.osd, 0, 'nothing said')
+	eq(#mock.logs.warn, 0, 'no warning')
+	rm(root)
+	s, root = load_linux({[SCRIPT_NAME .. '-mode'] = 'aa', ['hikari-upscale-battery'] = 'no'}, DISCHARGING)
+	mock.advance(120)
+	eq(s.get_power().on_battery, false, 'battery=no: never on battery')
+	eq(#mock.timers + #mock.periodic, 0, 'no timer')
+	eq(joined(last_set()), OFFICIAL.fast[4], 'A+A as chosen')
+	rm(root)
+end)
+
+test('battery: Windows asks PowerShell asynchronously, one at a time; a failure stops', function()
+	local getenv = os.getenv
+	os.getenv = function(name) if name == 'SystemRoot' then return 'C:\\Windows' end return getenv(name) end
+	local ok, err = pcall(function()
+		local s = load(opt('ca', 'hq'), SHADERS, {})
+		mock.props['platform'] = 'windows'
+		mock.advance(0)
+		eq(#mock.async, 1, 'one subprocess')
+		local call = mock.async[1].cmd
+		eq(call.name, 'subprocess', 'subprocess')
+		eq(call.playback_only, false, 'survives a change of file')
+		eq(call.capture_stdout, true, 'stdout captured')
+		eq(call.capture_stderr, true, 'stderr captured')
+		eq(call.args[1], 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'absolute path')
+		mock.advance(60)
+		mock.events['file-loaded']()
+		mock.advance(0)
+		eq(#mock.async, 1, 'no second one while the first runs')
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:1\r\n'})
+		eq(joined(last_set()), OFFICIAL.fast[3], 'on battery: C Fast')
+		eq(mock.osd[#mock.osd], 'Anime4K: en batería, más ligero (Modo C, Rápido)', 'osd')
+		mock.advance(60)
+		eq(#mock.async, 1, 'next check')
+		mock.finish_async(true, {status = 1, stdout = '', stderr = 'boom'})
+		eq(s.get_power().gone, true, 'failure: gone')
+		eq(joined(last_set()), OFFICIAL.hq[6], 'failure: the chosen C+A HQ back')
+		mock.advance(120)
+		eq(#mock.async, 0, 'no more checks')
+		-- No battery in a desktop.
+		s = load(opt('ca', 'hq'), SHADERS, {})
+		mock.props['platform'] = 'windows'
+		mock.advance(0)
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:0:\r\n'})
+		eq(s.get_power().gone, true, 'desktop: gone')
+		eq(#mock.osd, 0, 'desktop: nothing said')
+	end)
+	os.getenv = getenv
+	assert(ok, err)
+end)
+
+test('battery: macOS reads pmset', function()
+	local s = load(opt('bb', 'fast'), SHADERS, {})
+	mock.props['platform'] = 'darwin'
+	mock.advance(0)
+	local call = mock.async[1].cmd
+	eq(table.concat(call.args, ' '), '/usr/bin/pmset -g batt', 'pmset')
+	mock.finish_async(true, {status = 0, stdout = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t50%; discharging;\n"})
+	eq(joined(last_set()), OFFICIAL.fast[2], 'B+B on battery: B')
+	mock.advance(60)
+	mock.finish_async(true, {status = 0, stdout = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t51%; charging;\n"})
+	eq(joined(last_set()), OFFICIAL.fast[5], 'plugged in: B+B')
+	assert(not s.get_power().gone, 'still checking')
+end)
+
+test('battery: the conf ships battery=yes commented out; an old conf without it means yes', function()
+	assert(read('portable_config/script-opts/hikari-upscale.conf'):find('\n#battery=yes\n', 1, true), 'conf line')
+	local s = load(opt('aa', 'fast'), SHADERS, {})
+	assert(not s.get_power().gone, 'checks on by default')
+end)
+
 -- Without uosc -------------------------------------------------------------------
 
 test('without uosc: no shaders: mpv\'s selector greys the modes out and picking them does nothing', function()

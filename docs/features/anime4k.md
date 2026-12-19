@@ -47,6 +47,20 @@ It never changes the quality you picked afterwards: change it in the menu at any
 
 The modes, qualities and shader lists are defined in `portable_config/scripts/hikari-upscale.lua`. To open the menu from the keyboard, bind `script-binding hikari_upscale/open-menu` in `input.conf`; to pick a mode, `script-message-to hikari_upscale set-mode <off|auto|a|b|c|aa|bb|ca>` (and `set-quality <hq|fast>`).
 
+## On battery
+
+On a laptop, Anime4K uses a lot of power. While the laptop runs on battery and Anime4K shaders are on, hikari runs a lighter version of your mode instead: quality *Fast* instead of *High*, and the single mode instead of a doubled one (*A* instead of *A+A*, *B* instead of *B+B*, *C* instead of *C+A*). With *Automatic*, the same happens to the mode it picks (a 1080p video gets *A* instead of *A+A*). When you plug it in again, your choice comes back. A short message says when this changes what runs (*Anime4K: on battery, lighter (Mode A, Fast)*, then *Anime4K: plugged in (Mode A+A, High quality)*); with *Mode A* at *Fast* there is nothing lighter, so nothing changes and nothing is said.
+
+It only changes what runs, not your choice: the menu still marks the mode and quality you picked, with a line on top that says what runs on battery (*On battery: Mode A, Fast*), and `hikari-upscale.conf` keeps your choice. Whatever you pick on battery is saved as you picked it and runs lighter until the laptop is plugged in.
+
+hikari looks at the battery when shaders come on and with each new file, then once a minute while Anime4K is on (never with *Off*):
+
+- **Linux**: it reads `/sys/class/power_supply` directly. Batteries of other devices (a wireless mouse or a gamepad) do not count.
+- **macOS**: `pmset -g batt`.
+- **Windows**: Windows PowerShell (`Win32_Battery`), started in the background, as it takes about a second to start: the video never waits for it.
+
+On a computer without a battery, or if the check cannot run, it stops looking for the rest of the session and nothing changes. To keep your choice on battery too, set `battery=no` in `script-opts/hikari-upscale.conf` (the line is there, commented out). Updating hikari keeps that file as you left it; an older copy without the line works as `battery=yes`.
+
 ## Turning it off
 
 Set `enabled=no` in `script-opts/hikari-upscale.conf` (not the `hikari-upscale.conf` next to `mpv.conf`, where your pick is saved): the *Upscaling* button goes away, and the menu and `Ctrl+0` to `Ctrl+7` do nothing. Updating hikari keeps that file as you left it. *Automatic* stops at once, but `mpv.conf` still loads a fixed mode you picked (A, B, C...), so first pick *Off* (`Ctrl+0`). The shaders stay in `shaders/`; uninstalling removes them.
