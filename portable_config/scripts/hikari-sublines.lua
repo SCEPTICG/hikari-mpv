@@ -44,6 +44,11 @@
 --   an option. The search runs once per mpv session.
 -- - mpv's -map number for the track is its ff-index (the stream index of
 --   FFmpeg, which mpv's own Matroska demuxer numbers the same way).
+-- - ffmpeg's times start at the file's start_time, mpv's at its own idea of
+--   the start: a file that does not start at 0 may put the ffmpeg times off
+--   by that much (milliseconds in practice). Ordered chapters and linked
+--   segments (a Matroska file that plays parts of others) are not supported:
+--   ffmpeg reads the one file as it is, so the times do not match.
 -- - The lines mpv has, only through its documented interface:
 --   - mpv 0.42 and later: the `sub-lines` property.
 --   - Before (0.40, 0.41-dev of mpv.net and AnimeJaNai): a walk with
@@ -126,8 +131,14 @@ local FAR_AWAY = 1e7
 local EPSILON = 1e-4
 -- Seconds ffmpeg gets to read a file (a big one on a slow NAS).
 local FFMPEG_TIMEOUT = 120
--- Bytes of ffmpeg's output kept: far more than the SRT of any episode.
-local FFMPEG_CAPTURE = 32 * 1024 * 1024
+-- Bytes of ffmpeg's output kept: far more than the SRT of any episode (a
+-- full one is some 100 KiB), and a bound for a file made to be huge.
+local FFMPEG_CAPTURE = 8 * 1024 * 1024
+-- What parse_srt reads at most: cues, and rows and bytes of one cue (before
+-- the tidying of tidy and clean, which keep less).
+local MAX_ENTRIES = 4 * MAX_LINES
+local MAX_ENTRY_ROWS = 20
+local MAX_ENTRY_BYTES = 4 * MAX_TEXT
 local MAX_PATH = 4096
 
 -- 'windows', 'darwin' or another name (Linux, BSD...), from mpv when it says
@@ -163,14 +174,19 @@ local function rows_of(text)
 	return rows
 end
 
+-- The first `size` bytes of `text` at most, without splitting a UTF-8
+-- character.
+local function prefix(text, size)
+	if #text <= size then return text end
+	local stop = size
+	while stop > 0 and text:byte(stop + 1) >= 0x80 and text:byte(stop + 1) < 0xC0 do stop = stop - 1 end
+	return text:sub(1, stop)
+end
+
 -- Cuts `text` to MAX_TEXT bytes without splitting a UTF-8 character.
 local function cut(text)
 	if #text <= MAX_TEXT then return text end
-	local stop = MAX_TEXT
-	while stop > 0 and text:byte(stop + 1) and text:byte(stop + 1) >= 0x80 and text:byte(stop + 1) < 0xC0 do
-		stop = stop - 1
-	end
-	return text:sub(1, stop):gsub(' $', '') .. '…'
+	return prefix(text, MAX_TEXT):gsub(' $', '') .. '…'
 end
 
 -- A subtitle text as one row of the menu: its lines joined with spaces.
@@ -258,27 +274,38 @@ end
 
 -- ffmpeg's SRT as lines {start, text}, in the subtitle's own time. A cue's
 -- text runs to the first empty line, or to the number of the next cue when
--- no empty line comes before it. Cue numbers are not read (nor trusted).
+-- no empty line comes before it. Cue numbers are not read (nor trusted). At
+-- most MAX_ENTRIES cues, MAX_ENTRY_ROWS rows and MAX_ENTRY_BYTES bytes of
+-- each: a file made to give a huge output costs little more than reading it.
 local function parse_srt(text)
 	local lines = {}
 	if type(text) ~= 'string' then return lines end
 	text = text:gsub('^\239\187\191', ''):gsub('\r\n?', '\n')
-	local rows = {}
-	for row in (text .. '\n'):gmatch('([^\n]*)\n') do rows[#rows + 1] = row end
-	local i = 1
-	while i <= #rows do
-		local start = srt_start(rows[i])
+	local pos, size = 1, #text
+	local function read()
+		if pos > size then return nil end
+		local stop = text:find('\n', pos, true) or size + 1
+		local row = text:sub(pos, stop - 1)
+		pos = stop + 1
+		return row
+	end
+	local row, ahead = read(), read()
+	local function advance() row, ahead = ahead, read() end
+	while row and #lines < MAX_ENTRIES do
+		local start = srt_start(row)
+		advance()
 		if start then
-			local body = {}
-			i = i + 1
-			while i <= #rows and rows[i]:match('%S') and not srt_start(rows[i])
-				and not (rows[i]:match('^%s*%d+%s*$') and rows[i + 1] and srt_start(rows[i + 1])) do
-				body[#body + 1] = rows[i]
-				i = i + 1
+			local body, bytes = {}, 0
+			while row and row:match('%S') and not srt_start(row)
+				and not (row:match('^%s*%d+%s*$') and ahead and srt_start(ahead)) do
+				local room = MAX_ENTRY_BYTES - bytes
+				if #body < MAX_ENTRY_ROWS and room > 0 then
+					body[#body + 1] = prefix(row, room)
+					bytes = bytes + #body[#body] + 1
+				end
+				advance()
 			end
 			lines[#lines + 1] = {start = start, text = clean(strip_tags(table.concat(body, '\n')))}
-		else
-			i = i + 1
 		end
 	end
 	return lines
@@ -312,8 +339,13 @@ end
 local function find_ffmpeg(configured, path_env, system, info)
 	local windows = system == 'windows'
 	if type(configured) == 'string' and configured ~= '' then
-		if is_absolute(configured, windows) and runnable(info(configured), windows) then return configured end
-		msg.warn('ffmpeg_path is not an absolute path to ffmpeg, so ffmpeg is not used: '
+		-- On Windows only an .exe: CreateProcess would run a .bat or .cmd too.
+		if is_absolute(configured, windows) and runnable(info(configured), windows)
+			and (not windows or configured:lower():match('%.exe$')) then
+			return configured
+		end
+		msg.warn('ffmpeg_path is not an absolute path to ffmpeg' .. (windows and ' (.exe)' or '')
+			.. ', so ffmpeg is not used: '
 			.. (configured:sub(1, 200):gsub('%c', '?')))
 		return nil
 	end
@@ -395,15 +427,19 @@ local function walk()
 	for _ = 1, MAX_LINES + 1 do
 		if not mp.command('no-osd sub-step 1') then break end
 		local now = mp.get_property_number('sub-delay')
-		-- No later line: sub-step left the delay where it was.
+		-- No later line: sub-step left the delay where it was (or, while the
+		-- video plays, moved it up with the time that went by).
 		if type(now) ~= 'number' or now > last_delay - EPSILON then break end
 		last_delay = now
-		-- Where playback sits in the subtitle's own time: just after the start
-		-- of the line stepped to. sub-start is that start, unless an earlier
-		-- line is still on screen (then it gives the earlier one's).
-		local cursor = pos - now
+		-- sub-start is the start of the line stepped to, unless an earlier line
+		-- is still on screen: then it gives the earlier one's, and the start is
+		-- where playback sits in the subtitle's own time (just after the start
+		-- of the line). The video may be playing: time-pos is read again at
+		-- each step, so the time that went by during the walk does not count.
 		local start = mp.get_property_number('sub-start')
-		if not start or start <= last_start + EPSILON or start > cursor + EPSILON then start = cursor end
+		if not start or start <= last_start + EPSILON then
+			start = (mp.get_property_number('time-pos') or pos) - now
+		end
 		last_start = start
 		local text, rows = new_rows(mp.get_property('sub-text'), previous)
 		previous = rows
@@ -427,6 +463,8 @@ end
 
 -- The lines mpv has, tidied (nil: none).
 local function lines_in_memory()
+	-- An empty sub-lines (0.42+, no line read yet) is taken as it is, on
+	-- purpose: the walk would only find what mpv has, which is nothing.
 	local lines = lines_from_property() or lines_by_stepping()
 	if not lines then return nil end
 	local list, truncated = tidy(lines)
@@ -535,8 +573,13 @@ local function on_ffmpeg(run, success, result, err)
 		if #lines == 0 then lines = nil end
 	end
 	if not lines then
+		-- Only the exit status: ffmpeg's messages name the video's path, which
+		-- a log shared to ask for help should not carry. Those go to verbose.
+		local status = type(result) == 'table' and result.status or nil
+		msg.warn('ffmpeg could not read the subtitles (exit status ' .. tostring(status)
+			.. (type(result) == 'table' and result.killed_by_us and ', stopped' or '') .. ')')
 		local why = type(result) == 'table' and (result.stderr or result.error_string) or err
-		msg.warn('ffmpeg could not read the subtitles: ' .. (tostring(why):sub(1, 300):gsub('%c', ' ')))
+		msg.verbose('ffmpeg said: ' .. (tostring(why):sub(1, 300):gsub('%c', ' ')))
 	else
 		cache[run.key] = lines
 	end
@@ -617,9 +660,13 @@ menu.observe(function(menu_type)
 	end
 end)
 -- Another file: what ffmpeg read belongs to the one before.
+-- Its menu, loading or with the list, is closed: its rows point to times of
+-- that file.
 mp.register_event('end-file', function()
 	cancel_loading()
 	cache = {}
+	if menu.is_open(MENU_TYPE) then menu.close(MENU_TYPE) end
+	shown = nil
 end)
 -- Another language: an open menu is redrawn in it, with the same lines.
 i18n.on_change(function()

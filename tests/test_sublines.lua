@@ -47,13 +47,15 @@ end
 -- shows 0.01 s after its start, and sub-start / sub-text describe every line
 -- on screen then (the earliest start; the texts joined with line breaks). No
 -- later line: nothing changes. `fail_at`: the step that raises an error.
-local function stepper(events, fail_at)
+-- `tick`: seconds of playback that go by before each step (the video plays).
+local function stepper(events, fail_at, tick)
 	local steps = 0
 	mp.command = function(text)
 		table.insert(mock.commands, {text})
 		if text ~= 'no-osd sub-step 1' then return true end
 		steps = steps + 1
 		if fail_at and steps == fail_at then error('boom') end
+		if tick then mock.props['time-pos'] = mock.props['time-pos'] + tick end
 		local pos, delay = mock.props['time-pos'], mock.props['sub-delay']
 		local now = pos - delay
 		local next_start
@@ -195,6 +197,18 @@ test('stepping: a line starting while another is on screen gets its own start an
 	eq(string.format('%.2f', lines[2].start), '6.51', 'from the position, as sub-start gives the earlier line')
 	eq(lines[2].text, 'Encima')
 	eq(mock.props['sub-visibility'], false, 'hidden subtitles stay hidden')
+end)
+
+test('stepping while the video plays: starts stay exact, also for a line over another', function()
+	local s = load()
+	playing(30, 0.25)
+	stepper({{2, 3, 'Uno'}, {5, 9, 'Cartel'}, {6, 7, 'Encima'}, {8.5, 9, 'Tres'}}, nil, 0.05)
+	local lines = assert(s.lines_in_memory())
+	local got = {}
+	for _, line in ipairs(lines) do got[#got + 1] = string.format('%.3f', line.start) .. ' ' .. line.text end
+	eq(table.concat(got, ' | '), '2.000 Uno | 5.000 Cartel | 6.010 Encima | 8.510 Tres',
+		'0.2 s went by: no start moved with it (over the sign: 0.01 s, from the position)')
+	eq(mock.props['sub-delay'], 0.25, 'delay back')
 end)
 
 test('stepping that fails half way: delay and visibility put back, a message, no error', function()
@@ -364,6 +378,22 @@ test('SRT: CRLF, BOM, numbers out of order or missing, --> inside a line, tags, 
 	eq(s.strip_tags('<font color="#fff">Hola</font>{\\i1}{\\pos(1,2)} tú'), 'Hola tú')
 end)
 
+test('SRT made to be huge: bounded, and read quickly', function()
+	local s = load()
+	local parts = {}
+	parts[1] = '1\n00:00:01,000 --> 00:00:02,000\n' .. string.rep('fila\n', 100000) .. string.rep('x', 100000) .. '\n\n'
+	for i = 1, 30000 do parts[#parts + 1] = '00:00:03,000 --> 00:00:04,000\nL' .. i .. '\n\n' end
+	local text = table.concat(parts)
+	local t0 = os.clock()
+	local lines = s.parse_srt(text)
+	assert(os.clock() - t0 < 5, 'took ' .. (os.clock() - t0) .. ' s')
+	eq(#lines, 4 * s.MAX_LINES, 'at most four times the rows of the menu')
+	eq(lines[1].text, string.rep('fila ', 19) .. 'fila', 'twenty rows of a cue at most')
+	eq(lines[2].text, 'L1')
+	local wide = s.parse_srt('00:00:01,000 --> 00:00:02,000\n' .. string.rep('ñ', 5000) .. '\n')
+	eq(wide[1].text, string.rep('ñ', s.MAX_TEXT / 2) .. '…', 'cut on a character')
+end)
+
 test('ffmpeg: in ffmpeg_path, absolute and there, or not at all', function()
 	local s = load()
 	local files = {['/opt/ff/ffmpeg'] = {is_file = true, mode = 493}, ['/opt/ff'] = {is_dir = true}}
@@ -400,6 +430,10 @@ test('ffmpeg: PATH, absolute entries only, then the usual folders of the system'
 	eq(s.find_ffmpeg('', '.;;"C:\\Tools";D:\\x', 'windows', winfo), 'C:\\Tools\\ffmpeg.exe', 'quotes, ffmpeg.exe')
 	eq(s.find_ffmpeg('', 'bin;\\\\nas\\bin', 'windows', winfo), '\\\\nas\\bin\\ffmpeg.exe', 'UNC folder')
 	eq(s.find_ffmpeg('', 'C:x;.', 'windows', winfo), nil, 'nothing relative, nothing else on Windows')
+	win['C:\\Tools\\ffmpeg.cmd'] = {is_file = true}
+	win['C:\\Tools\\FFMPEG.EXE'] = {is_file = true}
+	eq(s.find_ffmpeg('C:\\Tools\\ffmpeg.cmd', '', 'windows', winfo), nil, 'ffmpeg_path: not an .exe')
+	eq(s.find_ffmpeg('C:\\Tools\\FFMPEG.EXE', '', 'windows', winfo), 'C:\\Tools\\FFMPEG.EXE', '.EXE counts')
 end)
 
 test('local files: absolute, or relative to the working directory; anything with a protocol is not one', function()
@@ -479,18 +513,41 @@ test('without ffmpeg, or for a stream: the lines mpv has, with the note first', 
 	eq(#mock.logs.warn + #mock.logs.error, 0)
 end)
 
-test('ffmpeg fails: the lines mpv has, with the note, and why in the log', function()
+test('ffmpeg fails: the lines mpv has, with the note; the log has the exit status, not the video path', function()
 	local s = inside(true)
 	mock.props['sub-lines'] = {{start = 2, text = 'Uno'}}
 	mock.bindings['open-menu']()
-	mock.finish_async(true, {status = 1, stdout = '', stderr = 'Stream map matches no streams.'})
+	mock.finish_async(true, {status = 1, stdout = '', stderr = 'file:' .. VIDEO .. ': Stream map matches no streams.'})
 	local data = last_menu()
 	eq(data.items[1].title, 'Solo las líneas leídas hasta ahora: puede faltar alguna')
 	eq(data.items[2].title, 'Uno')
-	eq(#mock.logs.warn, 1); assert(mock.logs.warn[1]:find('matches no streams', 1, true))
+	eq(#mock.logs.warn, 1); assert(mock.logs.warn[1]:find('exit status 1', 1, true), mock.logs.warn[1])
+	assert(not mock.logs.warn[1]:find('Frieren', 1, true), 'no path in the warning')
+	local said = table.concat(mock.logs.info, '\n')
+	assert(said:find('matches no streams', 1, true), 'what ffmpeg said, in verbose')
 	eq(next(s.get_cache()), nil, 'nothing cached')
 	mock.bindings['open-menu']()
 	eq(#mock.async, 1, 'tried again next time')
+end)
+
+test('the file ends while ffmpeg reads, or with the list open: the menu closes', function()
+	inside(true)
+	mock.bindings['open-menu']()
+	mock.set('user-data/uosc/menu/type', 'hikari-sublines')
+	mock.events['end-file']()
+	eq(#mock.aborted, 1)
+	eq(table.concat(mock.commands[#mock.commands], ' '), 'script-message-to uosc close-menu hikari-sublines')
+	inside(false)
+	mock.props['current-tracks/sub'].external = true
+	mock.props['sub-lines'] = {{start = 2, text = 'Uno'}}
+	mock.bindings['open-menu']()
+	mock.set('user-data/uosc/menu/type', 'hikari-sublines')
+	mock.events['end-file']()
+	eq(table.concat(mock.commands[#mock.commands], ' '), 'script-message-to uosc close-menu hikari-sublines')
+	mock.set('user-data/uosc/menu/type', nil)
+	local count = #mock.commands
+	mock.events['end-file']()
+	eq(#mock.commands, count, 'no menu open: nothing sent')
 end)
 
 test('closing the menu while ffmpeg reads stops it; its result is dropped', function()

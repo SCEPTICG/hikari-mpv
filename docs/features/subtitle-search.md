@@ -16,7 +16,7 @@ With uosc, the search box is open as soon as the menu opens. Without it, the lis
 ## When the list is complete
 
 - **Subtitle files** (`.srt`, `.ass` next to the video, or loaded by hand): every line, from the start.
-- **Subtitles inside the video** (most `.mkv` files), **with ffmpeg installed**: every line. The first time, the menu says *Loading…* while ffmpeg reads the file in the background (a second or so for a local episode, longer from a NAS); after that, `Alt+f` opens at once until you change file. Closing the menu while it loads stops ffmpeg. If ffmpeg fails or takes more than two minutes, you get the list below instead.
+- **Subtitles inside the video** (most `.mkv` files), **with ffmpeg installed**: every line. The first time, the menu says *Loading…* while ffmpeg reads the file in the background (a second or so for a local episode, longer from a NAS); after that, `Alt+f` opens at once until you change file. Closing the menu while it loads stops ffmpeg. If ffmpeg fails or takes more than two minutes, you get the list below instead. Files with ordered chapters or linked segments (one `.mkv` that plays parts of others, common in older fansubs) are not supported this way: the times would not match. In a file whose first frame is not at 0:00, the times read by ffmpeg may be off by that much, usually a few milliseconds.
 - **Subtitles inside the video without ffmpeg, and streams** (Seanime and similar apps, links): mpv reads subtitles as the video plays, so only the lines up to where you have watched (and a little beyond) are there. The menu says so in its first row. Open it again later to see more. ffmpeg does not help with streams: hikari only hands it files on your computer or on a mounted network drive.
 - **Picture subtitles** (PGS from Blu-rays, VobSub from DVDs) have no text, so there is nothing to search: hikari says so on screen. The same goes when no subtitles are on.
 
@@ -34,7 +34,7 @@ hikari looks for it in the folders of your `PATH` and, on macOS, in Homebrew's f
 ffmpeg_path=C:\ffmpeg\bin\ffmpeg.exe
 ```
 
-A path that is not absolute, or where there is no file, turns ffmpeg off (the log says why).
+A path that is not absolute, where there is no file or, on Windows, that is not an `.exe` turns ffmpeg off (the log says why).
 
 ### Without ffmpeg
 
