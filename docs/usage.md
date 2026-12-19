@@ -13,6 +13,7 @@ description: "Keyboard shortcuts and configuration files of hikari, a theme for 
 | `Alt+s` | Skip the current opening, intro or ending (while the button is on screen) |
 | `Alt+S` | Automatic skip: off, openings, endings, or both (see [Automatic skip](features/skip.md#automatic-skip)) |
 | `Alt+t` | Subtitle menu (style, size, height) |
+| `Alt+f` | Subtitle lines: search them and jump to one (see [Subtitle search](features/subtitle-search.md)) |
 | `Alt+r` | Continue watching: the files you left half-watched, and your series with their next episode (see [Continue watching](features/resume.md)) |
 | `Alt+u` | New hikari version: release notes, update command (see [Update check](features/update-check.md)) |
 | `Alt+l` | Language of hikari (and of uosc after a restart) (see [Languages](features/language.md)) |
@@ -36,7 +37,7 @@ Everything lives in the player's config folder (the one the installer showed you
 | `script-opts/hikari-update.conf` | Update check: on/off and hours between checks. Kept on update. |
 | `script-opts/hikari-resume.conf` | Continue watching: on/off, whether to ask, how many rows, playing the next episode on its own. Kept on update. |
 | `script-opts/hikari-screenshots.conf` | [Screenshots by series](features/screenshots.md): on/off and the folder. Kept on update. |
-| `script-opts/hikari-speed.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-palettes.conf`, `hikari-media-language.conf` | On/off for the speed menu, subtitle styles, Anime4K upscaling, palettes and audio and subtitles by language (see [Turn off what you don't use](#turn-off-what-you-dont-use)). Kept on update. |
+| `script-opts/hikari-speed.conf`, `hikari-subs.conf`, `hikari-sublines.conf`, `hikari-upscale.conf`, `hikari-palettes.conf`, `hikari-media-language.conf` | On/off for the speed menu, subtitle styles, subtitle search, Anime4K upscaling, palettes and audio and subtitles by language (see [Turn off what you don't use](#turn-off-what-you-dont-use)). Kept on update. |
 | `hikari-palette.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-language.conf` | Your chosen palette, subtitle style, Anime4K mode and quality, and language, saved by the menus. Kept on update. |
 | `hikari-skip.txt` | The automatic skip picked with `Alt+S`. Wins over `hikari-skip.conf` while it exists; kept on update, deleted on uninstall. |
 | `hikari-resume.json` | The continue watching list: where you left each file and series. Not in the installer's backups; deleted on uninstall. |
@@ -58,6 +59,7 @@ Each part of hikari you may not want has a switch: set `enabled=no` in its file,
 | [Skip button](features/skip.md), automatic skip and AniSkip | `hikari-skip.conf` | `enabled=no` |
 | [Speed menu](features/speed.md) | `hikari-speed.conf` | `enabled=no` |
 | [Subtitle styles](features/subtitles.md) | `hikari-subs.conf` | `enabled=no` |
+| [Subtitle search](features/subtitle-search.md) | `hikari-sublines.conf` | `enabled=no` |
 | [Anime4K upscaling](features/anime4k.md) | `hikari-upscale.conf` | `enabled=no` |
 | [Palettes](features/palettes.md) and side bars | `hikari-palettes.conf` | `enabled=no` |
 | [Audio and subtitles by language](features/language.md#audio-and-subtitles), and the tracks per series | `hikari-media-language.conf` | `enabled=no` |

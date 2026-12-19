@@ -8,7 +8,7 @@
 package.path = './tests/?.lua;' .. package.path
 local mock = require('mock_mp')
 
-local CONFS = {'media-language', 'palettes', 'resume', 'screenshots', 'skip', 'speed', 'subs', 'title', 'update', 'upscale'}
+local CONFS = {'media-language', 'palettes', 'resume', 'screenshots', 'skip', 'speed', 'sublines', 'subs', 'title', 'update', 'upscale'}
 
 local passed, failed = 0, 0
 local function test(name, fn)

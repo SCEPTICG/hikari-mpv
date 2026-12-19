@@ -279,6 +279,7 @@ Alt+p  script-binding hikari_palettes/open-menu
 Alt+s  script-binding hikari_skip/skip
 Alt+S  script-binding hikari_skip/open-menu
 Alt+t  script-binding hikari_subs/open-menu
+Alt+f  script-binding hikari_sublines/open-menu
 Alt+r  script-binding hikari_resume/open-menu
 Alt+u  script-binding hikari_update/open-menu
 Alt+l  script-binding hikari_language/open-menu
@@ -303,6 +304,9 @@ check 'clean install: continue watching: no list created by the installer' test 
 check 'clean install: screenshots by series: script and options, in the record' \
     test -f "$cfg/scripts/hikari-screenshots.lua" -a -f "$cfg/script-opts/hikari-screenshots.conf" \
     -a "$(grep -cxE 'file=(scripts/hikari-screenshots\.lua|script-opts/hikari-screenshots\.conf)' "$cfg/hikari-installed.txt")" = 2
+check 'clean install: subtitle lines: script and options, in the record' \
+    test -f "$cfg/scripts/hikari-sublines.lua" -a -f "$cfg/script-opts/hikari-sublines.conf" \
+    -a "$(grep -cxE 'file=(scripts/hikari-sublines\.lua|script-opts/hikari-sublines\.conf)' "$cfg/hikari-installed.txt")" = 2
 check 'clean install: the menus module installed and recorded' \
     test -f "$cfg/script-modules/hikari-menu.lua" -a "$(grep -cx 'file=script-modules/hikari-menu\.lua' "$cfg/hikari-installed.txt")" = 1
 check 'clean install: the repository input.conf has the same bindings' bash -c "grep -v '^#' '$tmp/want-input.conf' | while IFS= read -r l; do grep -qxF \"\$l\" '$repo/portable_config/input.conf' || exit 1; done"
@@ -342,6 +346,7 @@ printf 'enabled=yes\nask=no\nhistory_size=5\n' >"$cfg/script-opts/hikari-resume.
 cp "$cfg/script-opts/hikari-resume.conf" "$tmp/resume-conf-before"
 printf 'enabled=yes\nfolder=~/Capturas\n' >"$cfg/script-opts/hikari-screenshots.conf"
 cp "$cfg/script-opts/hikari-screenshots.conf" "$tmp/screenshots-conf-before"
+printf 'enabled=no\n' >"$cfg/script-opts/hikari-sublines.conf"
 # Modules turned off by hand, and a module conf missing (an install from before it existed).
 printf 'enabled=no\n' >"$cfg/script-opts/hikari-title.conf"
 printf 'enabled=yes\naniskip=no\n' >"$cfg/script-opts/hikari-skip.conf"
@@ -365,6 +370,7 @@ check 'update: said hikari-resume.conf was kept' has "$out" 'script-opts/hikari-
 check 'update: hikari-resume.conf still in the record' grep -qx 'file=script-opts/hikari-resume.conf' "$cfg/hikari-installed.txt"
 check 'update: your hikari-screenshots.conf kept' same "$tmp/screenshots-conf-before" "$cfg/script-opts/hikari-screenshots.conf"
 check 'update: hikari-screenshots.conf still in the record' grep -qx 'file=script-opts/hikari-screenshots.conf' "$cfg/hikari-installed.txt"
+check 'update: your hikari-sublines.conf kept' test "$(cat "$cfg/script-opts/hikari-sublines.conf")" = 'enabled=no'
 for n in title skip subs upscale palettes media-language update; do
     check "update: your hikari-$n.conf kept" same "$tmp/conf-$n-before" "$cfg/script-opts/hikari-$n.conf"
 done
@@ -502,6 +508,8 @@ check 'created by hikari: continue watching list and its temporary files removed
     test ! -e "$cfg/hikari-resume.json" -a ! -e "$cfg/hikari-resume.json.4242-1.tmp" -a ! -e "$cfg/scripts/hikari-resume.lua" -a ! -e "$cfg/script-opts/hikari-resume.conf" -a ! -e "$cfg/script-modules/hikari-chapters.lua" -a ! -e "$cfg/script-modules/hikari-release.lua"
 check 'created by hikari: screenshots script and options removed' \
     test ! -e "$cfg/scripts/hikari-screenshots.lua" -a ! -e "$cfg/script-opts/hikari-screenshots.conf"
+check 'created by hikari: subtitle lines script and options removed' \
+    test ! -e "$cfg/scripts/hikari-sublines.lua" -a ! -e "$cfg/script-opts/hikari-sublines.conf"
 check 'created by hikari: a file of the user named like the list stays' test "$(cat "$cfg/hikari-resume.json.bak")" = mine
 check 'created by hikari: every module conf removed' test -z "$(ls "$cfg"/script-opts/hikari-*.conf 2>/dev/null)"
 rm -f "$cfg/hikari-resume.json.bak"

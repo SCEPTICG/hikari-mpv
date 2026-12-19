@@ -25,6 +25,12 @@
 -- `sub-ass-override=scale` keeps ASS styling but still applies `sub-scale`, and
 -- `sub-pos` moves ASS dialogue as well. This script never touches
 -- `sub-ass-override`.
+--
+-- While a text subtitle track is on, the menu starts with an entry that opens
+-- hikari-sublines.lua's list of subtitle lines (unless that script is off:
+-- user-data/hikari_sublines/disabled). It is a message to this script, which
+-- closes its own menu first and then asks for the other one, so mpv's selector
+-- (one menu at a time) does not bring this one back over it.
 
 local msg = require('mp.msg')
 local options = require('mp.options')
@@ -336,8 +342,18 @@ local function save()
 	return ok
 end
 
+-- A subtitle track with text is on, and hikari-sublines can list its lines.
+local function can_search_lines()
+	if mp.get_property_native('user-data/hikari_sublines/disabled') == true then return false end
+	local track = mp.get_property_native('current-tracks/sub')
+	return type(track) == 'table' and not track.image
+end
+
 local function menu_data()
 	local items = {}
+	if can_search_lines() then
+		items[1] = {title = i18n.t('sublines_open'), value = {'script-message-to', script_name, 'open-sublines'}}
+	end
 	local function group(what, list, current, message)
 		if #items > 0 then items[#items].separator = true end
 		items[#items + 1] = {title = i18n.t('subs_group_' .. what), selectable = false, muted = true, italic = true}
@@ -388,6 +404,10 @@ local select_height = selector(height_by_id, 'height', apply_height)
 mp.register_script_message('select-style', select_style)
 mp.register_script_message('select-size', select_size)
 mp.register_script_message('select-height', select_height)
+mp.register_script_message('open-sublines', function()
+	menu.close(MENU_TYPE)
+	mp.commandv('script-binding', 'hikari_sublines/open-menu')
+end)
 mp.add_key_binding(nil, 'open-menu', open_menu)
 -- Another language: an open subtitle menu is redrawn in it.
 i18n.on_change(function()

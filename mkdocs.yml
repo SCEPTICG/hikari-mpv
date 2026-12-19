@@ -78,6 +78,7 @@ nav:
       - Screenshots by series: features/screenshots.md
       - Thumbnails: features/thumbnails.md
       - Subtitle styles: features/subtitles.md
+      - Subtitle search: features/subtitle-search.md
       - Anime4K upscaling: features/anime4k.md
       - Titles: features/titles.md
       - Speed menu: features/speed.md

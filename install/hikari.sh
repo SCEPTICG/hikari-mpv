@@ -116,6 +116,7 @@ hikari_defaults() {
         'Alt+s|script-binding hikari_skip/skip'
         'Alt+S|script-binding hikari_skip/open-menu'
         'Alt+t|script-binding hikari_subs/open-menu'
+        'Alt+f|script-binding hikari_sublines/open-menu'
         'Alt+r|script-binding hikari_resume/open-menu'
         'Alt+u|script-binding hikari_update/open-menu'
         'Alt+l|script-binding hikari_language/open-menu'
@@ -157,7 +158,7 @@ hikari_defaults() {
     # uninstall like the others). All of hikari's; uosc.conf, thumbfast.conf and
     # suji.conf stay hikari's and are replaced.
     KEPT_CONFS=('hikari-resume.conf' 'hikari-title.conf' 'hikari-update.conf' 'hikari-skip.conf' 'hikari-speed.conf'
-        'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-palettes.conf' 'hikari-media-language.conf'
+        'hikari-sublines.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-palettes.conf' 'hikari-media-language.conf'
         'hikari-screenshots.conf')
     # Of those, the ones every update replaced until CONFS_KEPT_SINCE (only
     # hikari-resume.conf was kept before; the others are new in it): a copy that

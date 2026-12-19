@@ -254,6 +254,7 @@ $script:InputBindings = @(
     @{ Key = 'Alt+s'; Command = 'script-binding hikari_skip/skip' },
     @{ Key = 'Alt+S'; Command = 'script-binding hikari_skip/open-menu' },
     @{ Key = 'Alt+t'; Command = 'script-binding hikari_subs/open-menu' },
+    @{ Key = 'Alt+f'; Command = 'script-binding hikari_sublines/open-menu' },
     @{ Key = 'Alt+r'; Command = 'script-binding hikari_resume/open-menu' },
     @{ Key = 'Alt+u'; Command = 'script-binding hikari_update/open-menu' },
     @{ Key = 'Alt+l'; Command = 'script-binding hikari_language/open-menu' },
@@ -275,7 +276,7 @@ $script:SharedConfs = @('uosc.conf', 'thumbfast.conf')
 # uninstall like the others). All of hikari's; uosc.conf, thumbfast.conf and
 # suji.conf stay hikari's and are replaced.
 $script:KeptConfs = @('hikari-resume.conf', 'hikari-title.conf', 'hikari-update.conf', 'hikari-skip.conf', 'hikari-speed.conf',
-    'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-palettes.conf', 'hikari-media-language.conf',
+    'hikari-sublines.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-palettes.conf', 'hikari-media-language.conf',
     'hikari-screenshots.conf')
 # Of those, the ones every update replaced until ConfsKeptSince (only
 # hikari-resume.conf was kept before; the others are new in it): a copy that
