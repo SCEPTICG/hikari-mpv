@@ -585,6 +585,7 @@ local function load_linux(script_opts, supplies, current)
 	return s, root
 end
 
+local POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
 local DISCHARGING = {BAT0 = {type = 'Battery', status = 'Discharging'}, AC = {type = 'Mains', online = '0'}}
 local CHARGING = {BAT0 = {type = 'Battery', status = 'Charging'}, AC = {type = 'Mains', online = '1'}}
 
@@ -600,7 +601,7 @@ test('battery: the lighter mode is the single one, at Fast; Off and the single m
 		assert(s.mode_by_id[id] and s.mode_by_id[light], id .. ' and ' .. light .. ' are modes')
 		assert(s.chain_paths(s.mode_by_id[light], s.quality_by_id.fast), light .. ' has a Fast chain')
 	end
-	s.set_power(true)
+	s.set_power('battery')
 	local cases = {{'a', 'hq', 'a', 'fast'}, {'a', 'fast', 'a', 'fast'}, {'aa', 'hq', 'a', 'fast'},
 		{'bb', 'fast', 'b', 'fast'}, {'ca', 'hq', 'c', 'fast'}, {'c', 'hq', 'c', 'fast'}}
 	for _, c in ipairs(cases) do
@@ -608,7 +609,7 @@ test('battery: the lighter mode is the single one, at Fast; Off and the single m
 		eq(m.id .. ' ' .. q.id, c[3] .. ' ' .. c[4], c[1] .. ' ' .. c[2])
 	end
 	eq(s.lightened(nil, s.quality_by_id.hq), nil, 'no target: nothing')
-	s.set_power(false)
+	s.set_power('ac')
 	local m, q = s.lightened(s.mode_by_id.aa, s.quality_by_id.hq)
 	eq(m.id .. ' ' .. q.id, 'aa hq', 'plugged in: as chosen')
 end)
@@ -629,6 +630,11 @@ test('battery: Linux power_supply folders', function()
 		-- A wireless mouse's battery is not the computer's.
 		{{hidpp_battery_0 = {type = 'Battery', scope = 'Device', status = 'Discharging'}}, 'none'},
 		{{AC = {type = 'Mains', online = '1'}}, 'none'},
+		-- A USB-C charger (UCSI) online, the Mains supply off, the battery saying nothing.
+		{{BAT0 = {type = 'Battery', status = 'Unknown'}, AC = {type = 'Mains', online = '0'},
+			['ucsi-source-psy-USBC000:001'] = {type = 'USB', online = '1'}}, 'ac'},
+		{{BAT0 = {type = 'Battery', status = 'Discharging'}, ['ucsi-source-psy-USBC000:001'] = {type = 'USB', online = '0'}}, 'battery'},
+		{{BAT0 = {type = 'Battery', status = 'Unknown'}, ['ucsi-source-psy-USBC000:001'] = {type = 'USB', online = '0'}}, nil},
 		{{}, 'none'},
 	}
 	for i, c in ipairs(cases) do
@@ -670,6 +676,8 @@ test('battery: the commands, by absolute path and without a shell', function()
 	local root = 'C:\\Windows'
 	os.getenv = function(name) if name == 'SystemRoot' then return root end return getenv(name) end
 	local ok, err = pcall(function()
+		eq(s.power_command('windows'), nil, 'no powershell.exe there: nothing run')
+		mock.files[POWERSHELL] = {is_file = true}
 		local args, parse = s.power_command('windows')
 		eq(args[1], 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'powershell')
 		eq(table.concat(args, '|', 2, 4), '-NoProfile|-NonInteractive|-Command', 'flags')
@@ -791,6 +799,7 @@ test('battery: Windows asks PowerShell asynchronously, one at a time; a failure 
 	local ok, err = pcall(function()
 		local s = load(opt('ca', 'hq'), SHADERS, {})
 		mock.props['platform'] = 'windows'
+		mock.files[POWERSHELL] = {is_file = true}
 		mock.advance(0)
 		eq(#mock.async, 1, 'one subprocess')
 		local call = mock.async[1].cmd
@@ -816,13 +825,154 @@ test('battery: Windows asks PowerShell asynchronously, one at a time; a failure 
 		-- No battery in a desktop.
 		s = load(opt('ca', 'hq'), SHADERS, {})
 		mock.props['platform'] = 'windows'
+		mock.files[POWERSHELL] = {is_file = true}
 		mock.advance(0)
 		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:0:\r\n'})
 		eq(s.get_power().gone, true, 'desktop: gone')
 		eq(#mock.osd, 0, 'desktop: nothing said')
+		-- Plugged in: every 180 s, not every minute.
+		s = load(opt('ca', 'hq'), SHADERS, {})
+		mock.props['platform'] = 'windows'
+		mock.files[POWERSHELL] = {is_file = true}
+		mock.advance(0)
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:2\r\n'})
+		mock.advance(179)
+		eq(#mock.async, 0, 'plugged in: not yet at 179 s')
+		mock.advance(1)
+		eq(#mock.async, 1, 'plugged in: at 180 s')
+		-- Readings that say nothing (BatteryStatus 10, 11, empty): 3 in a row stop.
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:11\r\n'})
+		mock.advance(180)
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:\r\n'})
+		eq(s.get_power().gone, false, 'two: still checking')
+		mock.advance(180)
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:10\r\n'})
+		eq(s.get_power().gone, true, 'three: gone')
+		mock.advance(600)
+		eq(#mock.async, 0, 'no more checks')
+		-- No powershell.exe where it should be: no check at all.
+		s = load(opt('ca', 'hq'), SHADERS, {})
+		mock.props['platform'] = 'windows'
+		mock.advance(0)
+		eq(#mock.async, 0, 'nothing run')
+		eq(s.get_power().gone, true, 'gone')
 	end)
 	os.getenv = getenv
 	assert(ok, err)
+end)
+
+test('battery: an old reading is not trusted when shaders come back (Windows)', function()
+	local getenv = os.getenv
+	os.getenv = function(name) if name == 'SystemRoot' then return 'C:\\Windows' end return getenv(name) end
+	local ok, err = pcall(function()
+		local path = tmp_path()
+		local s = load(opt('aa', 'hq'), SHADERS, {})
+		mock.expand[CONF] = path
+		mock.props['platform'] = 'windows'
+		mock.files[POWERSHELL] = {is_file = true}
+		mock.advance(0)
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:1\r\n'})
+		eq(joined(last_set()), OFFICIAL.fast[1], 'on battery: A Fast')
+		mock.messages['set-mode']('off')
+		eq(s.get_power().watching, false, 'off: not watching')
+		-- Plugged in meanwhile; ten minutes later A+A again.
+		mock.advance(600)
+		eq(#mock.async, 0, 'no checks while off')
+		local osd = #mock.osd
+		mock.messages['set-mode']('aa')
+		eq(joined(last_set()), OFFICIAL.hq[4], 'the chosen A+A HQ, not the old reading')
+		eq(#mock.osd, osd + 1, 'one OSD')
+		eq(mock.osd[#mock.osd], 'Anime4K: Modo A+A (Alta calidad)', 'it does not say on battery')
+		eq(#s.menu_data().items, 1 + 8 + 1 + 2, 'no battery line in the menu')
+		eq(#mock.async, 0, 'the check comes next')
+		mock.advance(0)
+		eq(#mock.async, 1, 'checked at once')
+		local sets = #shader_sets()
+		mock.finish_async(true, {status = 0, stdout = 'hikari-battery:1:2\r\n'})
+		eq(#shader_sets(), sets, 'plugged in: no rebuild')
+		eq(#mock.osd, osd + 1, 'and nothing said')
+		os.remove(path)
+	end)
+	os.getenv = getenv
+	assert(ok, err)
+end)
+
+test('battery: on battery, then Off, then plugged in: a new pick is not lightened (Linux)', function()
+	local path = tmp_path()
+	local s, root = load_linux(opt('aa', 'hq'), DISCHARGING)
+	mock.expand[CONF] = path
+	mock.advance(0)
+	eq(joined(last_set()), OFFICIAL.fast[1], 'on battery: A Fast')
+	mock.messages['set-mode']('off')
+	set_status(root, 'Charging', '1')
+	mock.messages['set-mode']('aa')
+	eq(joined(last_set()), OFFICIAL.hq[4], 'read at once: A+A HQ')
+	eq(mock.osd[#mock.osd], 'Anime4K: Modo A+A (Alta calidad)', 'it does not say on battery')
+	eq(#s.menu_data().items, 1 + 8 + 1 + 2, 'no battery line in the menu')
+	-- Unplugged again while off: the pick is lightened at once, without a stale wait.
+	mock.messages['set-mode']('off')
+	set_status(root, 'Discharging', '0')
+	mock.advance(600)
+	mock.messages['set-mode']('bb')
+	eq(joined(last_set()), OFFICIAL.fast[2], 'read at once: B Fast')
+	assert(mock.osd[#mock.osd]:find('En batería: Modo B, Rápido', 1, true), 'and it says so')
+	os.remove(path)
+	rm(root)
+end)
+
+test('battery: Linux reads it as a video comes and says it once, not again for every episode', function()
+	-- (A fixed mode at start-up does the same; tested by hand in mpv, as the
+	-- folder cannot be changed before the script loads.)
+	local _, root = load_linux(opt('auto', 'hq'), DISCHARGING)
+	mock.set('height', 1080)
+	eq(joined(last_set()), OFFICIAL.fast[1], '1080p on battery: A Fast at once')
+	eq(#mock.osd, 1, 'said once')
+	eq(mock.osd[1], 'Anime4K: en batería, más ligero (Modo A, Rápido)', 'what it says')
+	for _ = 1, 3 do
+		mock.set('height', nil)
+		mock.events['file-loaded']()
+		mock.set('height', 1080)
+		mock.advance(0)
+	end
+	eq(#mock.osd, 1, 'not again for the next episodes')
+	set_status(root, 'Charging', '1')
+	mock.advance(60)
+	eq(mock.osd[#mock.osd], 'Anime4K: conectado a la corriente (Modo A+A, Alta calidad)', 'plugged in')
+	set_status(root, 'Discharging', '0')
+	mock.advance(180)
+	eq(mock.osd[#mock.osd], 'Anime4K: en batería, más ligero (Modo A, Rápido)', 'unplugged again: said again')
+	rm(root)
+end)
+
+test('battery: no checks while mpv is idle', function()
+	local s, root = load_linux(opt('aa', 'hq'), DISCHARGING)
+	mock.set('idle-active', true)
+	mock.advance(600)
+	eq(s.get_power().watching, false, 'idle: not watching')
+	eq(s.get_power().on_battery, false, 'idle: never read by the checks')
+	mock.set('idle-active', false)
+	eq(s.get_power().watching, true, 'a file: watching')
+	mock.advance(0)
+	eq(joined(last_set()), OFFICIAL.fast[1], 'then on battery: A Fast')
+	rm(root)
+end)
+
+test('battery: Automático refreshes an open menu when the battery line comes or goes', function()
+	local s, root = load_linux(opt('auto', 'fast'), DISCHARGING)
+	mock.props['user-data/uosc/menu/type'] = 'hikari-upscale'
+	mock.set('height', 1080)
+	mock.advance(0)
+	eq(joined(last_set()), OFFICIAL.fast[1], '1080p on battery: A')
+	mock.commands = {}
+	mock.set('height', 720)
+	eq(joined(last_set()), OFFICIAL.fast[2], '720p: B, nothing lighter')
+	local menu = assert(last_menu('update-menu'), 'menu redrawn')
+	assert(not menu:find('En batería', 1, true), 'without the battery line')
+	mock.commands = {}
+	mock.set('height', 1080)
+	menu = assert(last_menu('update-menu'), 'menu redrawn again')
+	assert(menu:find('En batería: Modo A, Rápido', 1, true), 'with the battery line')
+	rm(root)
 end)
 
 test('battery: macOS reads pmset', function()

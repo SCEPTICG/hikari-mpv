@@ -53,13 +53,13 @@ On a laptop, Anime4K uses a lot of power. While the laptop runs on battery and A
 
 It only changes what runs, not your choice: the menu still marks the mode and quality you picked, with a line on top that says what runs on battery (*On battery: Mode A, Fast*), and `hikari-upscale.conf` keeps your choice. Whatever you pick on battery is saved as you picked it and runs lighter until the laptop is plugged in.
 
-hikari looks at the battery when shaders come on and with each new file, then once a minute while Anime4K is on (never with *Off*):
+hikari looks at the battery when shaders come on and with each new file, then every minute on battery and every three minutes plugged in, only while Anime4K shaders are on and a file is open (never with *Off*, nor on *Automatic* with a tall video, nor on the start screen). If shaders come back on after a while without looking, the old answer is not trusted: they start with your choice until the next look says otherwise (on Linux hikari looks again right then).
 
-- **Linux**: it reads `/sys/class/power_supply` directly. Batteries of other devices (a wireless mouse or a gamepad) do not count.
+- **Linux**: it reads `/sys/class/power_supply` directly. A charger counts whether it shows up as mains power or as a USB-C port; batteries of other devices (a wireless mouse or a gamepad) do not count.
 - **macOS**: `pmset -g batt`.
 - **Windows**: Windows PowerShell (`Win32_Battery`), started in the background, as it takes about a second to start: the video never waits for it.
 
-On a computer without a battery, or if the check cannot run, it stops looking for the rest of the session and nothing changes. To keep your choice on battery too, set `battery=no` in `script-opts/hikari-upscale.conf` (the line is there, commented out). Updating hikari keeps that file as you left it; an older copy without the line works as `battery=yes`.
+On a computer without a battery, if the check cannot run, or if it says nothing useful three times in a row, it stops looking for the rest of the session and nothing changes. To keep your choice on battery too, set `battery=no` in `script-opts/hikari-upscale.conf` (the line is there, commented out). Updating hikari keeps that file as you left it; an older copy without the line works as `battery=yes`.
 
 ## Turning it off
 
