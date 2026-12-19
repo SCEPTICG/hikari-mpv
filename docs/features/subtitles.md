@@ -7,6 +7,8 @@ description: "hikari adds a subtitle style menu to mpv: a Netflix-like dark box,
 
 The subtitle style button with the text icon (`text_fields`) in the controls bar, or `Alt+t`, opens a **Subtitle style** menu with three groups (in hikari's [language](language.md); *Subtítulos* in Spanish). Picking an option applies it straight away and the menu stays open, with the new choice marked, so several things can be adjusted in a row.
 
+While text subtitles are on, the menu starts with *Search subtitle lines*: every line of the subtitles, to find one and jump to it (also `Alt+f`; see [Subtitle search](subtitle-search.md)).
+
 - **Style**: *Original* (sets nothing: mpv's defaults or your own `sub-*` lines in `mpv.conf`), *Dark box* (white text on a translucent black box, Netflix-like), *Thick outline* (bold white text, thick black outline, soft shadow, Crunchyroll-like) and *Classic yellow* (yellow text, black outline and shadow).
 - **Size**: `sub-scale` 0.85, *Normal*, 1.2 or 1.4.
 - **Height**: `sub-pos` *Normal*, 95 or 90.

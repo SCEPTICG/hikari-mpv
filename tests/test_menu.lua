@@ -655,6 +655,7 @@ local SCRIPTS = {
 	{'hikari-resume', 'hikari_resume', 'HIKARI_RESUME_TEST'},
 	{'hikari-skip', 'hikari_skip', 'HIKARI_SKIP_TEST'},
 	{'hikari-speed', 'hikari_speed', 'HIKARI_SPEED_TEST'},
+	{'hikari-sublines', 'hikari_sublines', 'HIKARI_SUBLINES_TEST'},
 	{'hikari-subs', 'hikari_subs', 'HIKARI_SUBS_TEST'},
 	{'hikari-title', 'hikari_title', 'HIKARI_TITLE_TEST'},
 	{'hikari-update', 'hikari_update', 'HIKARI_UPDATE_TEST'},
@@ -682,11 +683,11 @@ test('every script starts without uosc (and without mp.input): no error, nothing
 	os.remove(resume_list)
 end)
 
-test('only suji, turned on: the eight menus go to suji with the JSON uosc gets (palettes: one line more)', function()
-	local eight = {
+test('only suji, turned on: the nine menus go to suji with the JSON uosc gets (palettes: one line more)', function()
+	local nine = {
 		{'hikari-language', 'hikari_language'}, {'hikari-palettes', 'hikari_palettes'},
 		{'hikari-resume', 'hikari_resume'}, {'hikari-skip', 'hikari_skip'}, {'hikari-speed', 'hikari_speed'},
-		{'hikari-subs', 'hikari_subs'}, {'hikari-update', 'hikari_update'}, {'hikari-upscale', 'hikari_upscale'},
+		{'hikari-sublines', 'hikari_sublines'}, {'hikari-subs', 'hikari_subs'}, {'hikari-update', 'hikari_update'}, {'hikari-upscale', 'hikari_upscale'},
 	}
 	-- Opens the script's menu with uosc only, or suji only, and gives back
 	-- where the open-menu went and its JSON.
@@ -704,6 +705,11 @@ test('only suji, turned on: the eight menus go to suji with the JSON uosc gets (
 		mock.expand['~~/hikari-installed.txt'] = record
 		mock.expand['~~/hikari-update.txt'] = state
 		mock.config_files['script-opts/uosc.conf'] = 'portable_config/script-opts/uosc.conf'
+		if s[1] == 'hikari-sublines' then
+			-- A text subtitle track with a line, so Alt+f has a menu to open.
+			mock.props['current-tracks/sub'] = {id = 1, image = false}
+			mock.props['sub-lines'] = {{start = 1, ['end'] = 2, text = 'Hola'}}
+		end
 		assert(loadfile('portable_config/scripts/' .. s[1] .. '.lua'))()
 		if s[1] == 'hikari-update' then
 			-- A newer version known, so Alt+u has a menu to open.
@@ -719,7 +725,7 @@ test('only suji, turned on: the eight menus go to suji with the JSON uosc gets (
 		eq(c[1] .. ' ' .. c[3], 'script-message-to open-menu', s[1])
 		return c[2], c[4]
 	end
-	for _, s in ipairs(eight) do
+	for _, s in ipairs(nine) do
 		local to_uosc, json_uosc = opened(s, false)
 		local to_suji, json_suji = opened(s, true)
 		eq(to_uosc, 'uosc', s[1])
@@ -736,10 +742,10 @@ test('only suji, turned on: the eight menus go to suji with the JSON uosc gets (
 	end
 end)
 
-test('the eight menu scripts load the module; nobody else talks to uosc directly', function()
+test('the nine menu scripts load the module; nobody else talks to uosc directly', function()
 	local with_menu = {
 		['hikari-language'] = true, ['hikari-palettes'] = true, ['hikari-resume'] = true, ['hikari-skip'] = true,
-		['hikari-speed'] = true, ['hikari-subs'] = true, ['hikari-update'] = true, ['hikari-upscale'] = true,
+		['hikari-speed'] = true, ['hikari-sublines'] = true, ['hikari-subs'] = true, ['hikari-update'] = true, ['hikari-upscale'] = true,
 	}
 	for _, s in ipairs(SCRIPTS) do
 		local src = read('portable_config/scripts/' .. s[1] .. '.lua')
@@ -760,6 +766,7 @@ local SWITCHES = {
 		sets = {'user-data/hikari_resume/available', 'user-data/hikari_resume/next'}},
 	{'hikari-skip', 'hikari_skip', 'HIKARI_SKIP_TEST', flag = 'user-data/hikari_skip/disabled'},
 	{'hikari-speed', 'hikari_speed', 'HIKARI_SPEED_TEST', flag = 'user-data/hikari_speed/disabled'},
+	{'hikari-sublines', 'hikari_sublines', 'HIKARI_SUBLINES_TEST', flag = 'user-data/hikari_sublines/disabled'},
 	{'hikari-subs', 'hikari_subs', 'HIKARI_SUBS_TEST', flag = 'user-data/hikari_subs/disabled'},
 	-- hikari-skip's AniSkip reads the release info, so it goes on without titles.
 	{'hikari-title', 'hikari_title', 'HIKARI_TITLE_TEST', events = {'start-file', 'end-file'}},

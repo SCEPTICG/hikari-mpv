@@ -442,6 +442,75 @@ local STRINGS = {
 		['zh-HK'] = '{speed}（正常）', ['zh-hans'] = '{speed}（正常）',
 	},
 
+	-- Subtitle lines (hikari-sublines.lua) -----------------------------------
+	sublines_title = {
+		en = 'Subtitle lines', es = 'Líneas de los subtítulos', de = 'Untertitelzeilen', fr = 'Répliques des sous-titres',
+		it = 'Battute dei sottotitoli', pl = 'Kwestie z napisów', pt = 'Falas das legendas', ro = 'Replicile subtitrării',
+		ru = 'Реплики субтитров', tr = 'Altyazı satırları', uk = 'Репліки субтитрів',
+		['zh-HK'] = '字幕對白', ['zh-hans'] = '字幕台词',
+	},
+	-- The entry of the subtitle menu (hikari-subs.lua) that opens the list above.
+	sublines_open = {
+		en = 'Search subtitle lines', es = 'Buscar en los subtítulos', de = 'In den Untertiteln suchen',
+		fr = 'Rechercher dans les sous-titres', it = 'Cerca nei sottotitoli', pl = 'Szukaj w napisach',
+		pt = 'Pesquisar nas legendas', ro = 'Caută în subtitrare', ru = 'Поиск по субтитрам', tr = 'Altyazılarda ara',
+		uk = 'Пошук у субтитрах', ['zh-HK'] = '搜尋字幕', ['zh-hans'] = '搜索字幕',
+	},
+	sublines_no_track = {
+		en = 'No subtitles to search', es = 'No hay subtítulos en los que buscar', de = 'Keine Untertitel zum Durchsuchen',
+		fr = 'Aucun sous-titre à parcourir', it = 'Nessun sottotitolo in cui cercare', pl = 'Brak napisów do przeszukania',
+		pt = 'Não há legendas para pesquisar', ro = 'Nu există subtitrări în care să cauți',
+		ru = 'Нет субтитров для поиска', tr = 'Aranacak altyazı yok', uk = 'Немає субтитрів для пошуку',
+		['zh-HK'] = '沒有可搜尋的字幕', ['zh-hans'] = '没有可搜索的字幕',
+	},
+	-- PGS, VobSub, DVB: pictures, with no text mpv can read.
+	sublines_image = {
+		en = 'These subtitles are pictures (PGS, VobSub): there is no text to search',
+		es = 'Estos subtítulos son imágenes (PGS, VobSub): no hay texto en el que buscar',
+		de = 'Diese Untertitel sind Bilder (PGS, VobSub): kein Text zum Durchsuchen',
+		fr = 'Ces sous-titres sont des images (PGS, VobSub) : aucun texte à rechercher',
+		it = 'Questi sottotitoli sono immagini (PGS, VobSub): non c’è testo in cui cercare',
+		pl = 'Te napisy są obrazami (PGS, VobSub): nie ma w nich tekstu do przeszukania',
+		pt = 'Estas legendas são imagens (PGS, VobSub): não há texto para pesquisar',
+		ro = 'Aceste subtitrări sunt imagini (PGS, VobSub): nu există text de căutat',
+		ru = 'Эти субтитры — картинки (PGS, VobSub): в них нет текста для поиска',
+		tr = 'Bu altyazılar görüntü (PGS, VobSub): aranacak metin yok',
+		uk = 'Ці субтитри — зображення (PGS, VobSub): у них немає тексту для пошуку',
+		['zh-HK'] = '這些字幕是圖像（PGS、VobSub），沒有可搜尋的文字',
+		['zh-hans'] = '这些字幕是图像（PGS、VobSub），没有可搜索的文字',
+	},
+	-- While ffmpeg reads the subtitles inside the video.
+	sublines_loading = {
+		en = 'Loading…', es = 'Cargando…', de = 'Wird geladen…', fr = 'Chargement…', it = 'Caricamento…',
+		pl = 'Wczytywanie…', pt = 'Carregando…', ro = 'Se încarcă…', ru = 'Загрузка…', tr = 'Yükleniyor…',
+		uk = 'Завантаження…', ['zh-HK'] = '載入中…', ['zh-hans'] = '加载中…',
+	},
+	-- First row of the list when it only has the lines mpv has read so far
+	-- (subtitles inside the video without ffmpeg, a stream).
+	sublines_partial = {
+		en = 'Only the lines read so far: some may be missing',
+		es = 'Solo las líneas leídas hasta ahora: puede faltar alguna',
+		de = 'Nur die bisher gelesenen Zeilen: einige können fehlen',
+		fr = 'Seules les répliques lues jusqu’ici : il peut en manquer',
+		it = 'Solo le battute lette finora: alcune potrebbero mancare',
+		pl = 'Tylko kwestie wczytane do tej pory: części może brakować',
+		pt = 'Só as falas lidas até agora: algumas podem faltar',
+		ro = 'Doar replicile citite până acum: unele pot lipsi',
+		ru = 'Только уже прочитанные реплики: некоторых может не быть',
+		tr = 'Yalnızca şimdiye kadar okunan satırlar: bazıları eksik olabilir',
+		uk = 'Лише вже прочитані репліки: деяких може бракувати',
+		['zh-HK'] = '只有目前已讀取的對白，可能有遺漏', ['zh-hans'] = '只有目前已读取的台词，可能有遗漏',
+	},
+	-- A stream, or subtitles mpv has not read yet.
+	sublines_empty = {
+		en = 'No subtitle lines loaded yet', es = 'Todavía no hay líneas de subtítulos cargadas',
+		de = 'Noch keine Untertitelzeilen geladen', fr = 'Aucune réplique de sous-titres chargée pour l’instant',
+		it = 'Nessuna battuta dei sottotitoli ancora caricata', pl = 'Nie wczytano jeszcze żadnych kwestii z napisów',
+		pt = 'Ainda não há falas das legendas carregadas', ro = 'Încă nu s-a încărcat nicio replică din subtitrare',
+		ru = 'Реплики субтитров ещё не загружены', tr = 'Henüz altyazı satırı yüklenmedi',
+		uk = 'Репліки субтитрів ще не завантажені', ['zh-HK'] = '尚未載入字幕對白', ['zh-hans'] = '尚未加载字幕台词',
+	},
+
 	-- Continue watching (hikari-resume.lua) ----------------------------------
 	resume_title = {
 		en = 'Continue watching', es = 'Seguir viendo', de = 'Weiterschauen', fr = 'Reprendre la lecture',

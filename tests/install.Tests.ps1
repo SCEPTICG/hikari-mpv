@@ -623,7 +623,7 @@ Test-Case 'mpv.conf: on update the block moves to the end, after the user lines'
 Test-Case 'input.conf: taken keys are reported and left alone' {
     $text = "Alt+p cycle pause`nALT+s script-binding hikari_skip/skip  # mine`n# Alt+t commented`nctrl+right no-osd sub-seek 1`n"
     $b = Get-HikariInputBlock $text
-    Assert-Equal ([string]::Join('|', $b.Lines)) 'Alt+S  script-binding hikari_skip/open-menu|Alt+t  script-binding hikari_subs/open-menu|Alt+r  script-binding hikari_resume/open-menu|Alt+u  script-binding hikari_update/open-menu|Alt+l  script-binding hikari_language/open-menu|Ctrl+LEFT  seek -85 exact' 'only Alt+S, Alt+t, Alt+r, Alt+u, Alt+l and Ctrl+LEFT added'
+    Assert-Equal ([string]::Join('|', $b.Lines)) 'Alt+S  script-binding hikari_skip/open-menu|Alt+t  script-binding hikari_subs/open-menu|Alt+f  script-binding hikari_sublines/open-menu|Alt+r  script-binding hikari_resume/open-menu|Alt+u  script-binding hikari_update/open-menu|Alt+l  script-binding hikari_language/open-menu|Ctrl+LEFT  seek -85 exact' 'only Alt+S, Alt+t, Alt+f, Alt+r, Alt+u, Alt+l and Ctrl+LEFT added'
     Assert-Equal @($b.Taken).Count 2 'taken'
     Assert-Equal $b.Taken[0].Key 'Alt+p' 'taken key'
     Assert-Equal $b.Taken[1].Key 'Ctrl+RIGHT' 'ctrl+right of the user: taken'
@@ -1269,6 +1269,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True ($inputAfter.Contains("Ctrl+RIGHT  seek 85 exact`nCtrl+LEFT  seek -85 exact`n")) 'Ctrl+RIGHT and Ctrl+LEFT jump 1:25'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-screenshots.lua')) -PathType Leaf) 'screenshots script'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-screenshots.conf')) -PathType Leaf) 'screenshots options'
+    Assert-True ($inputAfter.Contains("Alt+f  script-binding hikari_sublines/open-menu`n")) 'Alt+f for the subtitle lines'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-resume.lua')) -PathType Leaf) 'continue watching script'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-resume.conf')) -PathType Leaf) 'continue watching options'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-chapters.lua')) -PathType Leaf) 'chapters module'
@@ -1286,7 +1287,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-Equal $rec.Values['player_exe'] $exe 'record exe'
     Assert-Equal $rec.Values['hikari_commit'] $Source.Commit 'record commit'
     Assert-True (@($rec.Files) -contains 'scripts/hikari-skip.lua') 'record files'
-    foreach ($f in @('scripts/hikari-resume.lua', 'script-opts/hikari-resume.conf', 'script-modules/hikari-chapters.lua', 'script-modules/hikari-release.lua', 'script-modules/hikari-menu.lua', 'scripts/hikari-screenshots.lua', 'script-opts/hikari-screenshots.conf')) {
+    foreach ($f in @('scripts/hikari-resume.lua', 'script-opts/hikari-resume.conf', 'script-modules/hikari-chapters.lua', 'script-modules/hikari-release.lua', 'script-modules/hikari-menu.lua', 'scripts/hikari-screenshots.lua', 'script-opts/hikari-screenshots.conf', 'scripts/hikari-sublines.lua', 'script-opts/hikari-sublines.conf')) {
         Assert-True (@($rec.Files) -contains $f) ('record has ' + $f)
     }
     Assert-Equal @($rec.Disabled).Count 3 'record disabled'
@@ -1311,6 +1312,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Set-TestFile (P @($cfg, 'script-opts', 'hikari-resume.conf')) $resumeConf
     $screenshotsConf = "enabled=yes`nfolder=~/Capturas`n"
     Set-TestFile (P @($cfg, 'script-opts', 'hikari-screenshots.conf')) $screenshotsConf
+    Set-TestFile (P @($cfg, 'script-opts', 'hikari-sublines.conf')) "enabled=no`n"
     # Modules turned off by hand, and a module conf missing (an install from before it existed).
     $moduleConfs = @{ 'hikari-title.conf' = "enabled=no`n"; 'hikari-skip.conf' = "enabled=yes`naniskip=no`n" }
     foreach ($n in @('subs', 'upscale', 'palettes', 'media-language', 'update')) { $moduleConfs['hikari-' + $n + '.conf'] = "enabled=no`n# mine`n" }
@@ -1323,6 +1325,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True (@((Read-HikariRecord $cfg).Files) -contains 'script-opts/hikari-resume.conf') 'kept hikari-resume.conf still in the record'
     Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-screenshots.conf'))) $screenshotsConf 'your hikari-screenshots.conf kept on update'
     Assert-True (@((Read-HikariRecord $cfg).Files) -contains 'script-opts/hikari-screenshots.conf') 'kept hikari-screenshots.conf still in the record'
+    Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'hikari-sublines.conf'))) "enabled=no`n" 'your hikari-sublines.conf kept on update'
     foreach ($name in $moduleConfs.Keys) {
         Assert-Equal (Get-TestText (P @($cfg, 'script-opts', $name))) $moduleConfs[$name] ('your ' + $name + ' kept on update')
     }
@@ -1366,6 +1369,8 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-resume.conf')))) 'continue watching options gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-screenshots.lua')))) 'screenshots script gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-screenshots.conf')))) 'screenshots options gone'
+    Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'scripts', 'hikari-sublines.lua')))) 'subtitle lines script gone'
+    Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'hikari-sublines.conf')))) 'subtitle lines options gone'
     Assert-Equal @(Get-ChildItem -LiteralPath (P @($cfg, 'script-opts')) -Filter 'hikari-*.conf' -ErrorAction SilentlyContinue).Count 0 'every module conf gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-chapters.lua')))) 'chapters module gone'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'script-modules', 'hikari-release.lua')))) 'release names module gone'

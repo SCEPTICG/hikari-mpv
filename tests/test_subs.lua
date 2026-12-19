@@ -534,5 +534,53 @@ test('without uosc: mpv\'s selector stays open; each pick moves the mark', funct
 	os.remove(path)
 end)
 
+-- The entry that opens hikari-sublines' list ------------------------------------
+
+test('a text track on: the menu starts with the entry for the subtitle lines; not otherwise', function()
+	local s = load()
+	eq(s.menu_data().items[1].title, 'Estilo', 'no track: no entry')
+	mock.props['current-tracks/sub'] = {id = 1, codec = 'ass', image = false}
+	local data = s.menu_data()
+	eq(data.items[1].title, 'Buscar en los subtítulos')
+	eq(table.concat(data.items[1].value, ' '), 'script-message-to hikari_subs open-sublines')
+	eq(data.items[1].separator, true, 'apart from the styles')
+	eq(data.items[2].title, 'Estilo')
+	eq(#data.items, 11 + 4 + 1)
+	mock.props['current-tracks/sub'] = {id = 2, codec = 'hdmv_pgs_subtitle', image = true}
+	eq(s.menu_data().items[1].title, 'Estilo', 'pictures: no entry')
+	mock.props['current-tracks/sub'] = {id = 1, codec = 'ass', image = false}
+	mock.props['user-data/hikari_sublines/disabled'] = true
+	eq(s.menu_data().items[1].title, 'Estilo', 'hikari-sublines off: no entry')
+end)
+
+test('the entry closes this menu and opens the subtitle lines', function()
+	load()
+	mock.messages['open-sublines']()
+	local n = #mock.commands
+	eq(table.concat(mock.commands[n - 1], ' '), 'script-message-to uosc close-menu hikari-subs')
+	eq(table.concat(mock.commands[n], ' '), 'script-binding hikari_sublines/open-menu')
+end)
+
+test('without uosc: the entry does not bring this menu back over the subtitle lines', function()
+	local path = tmp_path()
+	load()
+	mock.uosc = false
+	mock.enable_input()
+	mock.expand['~~/hikari-subs.conf'] = path
+	mock.props['current-tracks/sub'] = {id = 1, codec = 'subrip', image = false}
+	mock.bindings['open-menu']()
+	mock.console()
+	eq(mock.on_screen.items[1], 'Buscar en los subtítulos')
+	mock.choose(1)
+	eq(table.concat(mock.commands[#mock.commands], ' '), 'script-message-to hikari_subs open-sublines')
+	mock.messages['open-sublines']()
+	eq(table.concat(mock.commands[#mock.commands], ' '), 'script-binding hikari_sublines/open-menu')
+	mock.advance(1)
+	mock.console()
+	eq(#mock.selects, 1, 'not opened again')
+	eq(mock.on_screen, nil)
+	os.remove(path)
+end)
+
 print(string.format('\n%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)
