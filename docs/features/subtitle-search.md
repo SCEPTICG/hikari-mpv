@@ -7,7 +7,7 @@ description: "hikari lists every line of the subtitle track in mpv with its time
 
 `Alt+f` opens a menu with every line of the subtitles that are on, each with the time it starts. Type a few words to find a line, then pick it: the video jumps there and the menu closes. The line on screen (or the last one before it) is marked when the menu opens, so you can also scroll back to a sentence you missed. While text subtitles are on, the [subtitle menu](subtitles.md) (`Alt+t`) has the same list as its first entry, *Search subtitle lines*.
 
-The jump lands half a second before the line, so you hear the whole sentence: voices often start a moment before their subtitle. If you changed the subtitle delay (`z` and `Z` in mpv), the times and the jump follow it.
+The jump lands half a second before the line, so you hear the whole sentence: voices often start a moment before their subtitle. If you changed the subtitle delay (`z` and `Z` in mpv), the times and the jump follow it. A changed subtitle speed (`sub-speed`, `sub-fps`) is not taken into account: with it, the times and the jump are off.
 
 Each line is one row: a line of two rows shows as one, and a line repeated right after itself (a song, a sign drawn in several layers) is listed once. Very long lines are cut, and a menu holds at most 5,000 lines.
 
