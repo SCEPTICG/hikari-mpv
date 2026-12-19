@@ -18,7 +18,8 @@ M.clock = 0          -- what mp.get_time returns; move it with M.advance
 M.timers = {}        -- pending mp.add_timeout timers
 M.periodic = {}      -- every mp.add_periodic_timer timer (fired by M.advance)
 M.native_sets = {}   -- every mp.set_property_native call, as {name, value}
-M.async = {}         -- pending mp.command_native_async calls, as {cmd, cb}; see M.finish_async
+M.async = {}         -- pending mp.command_native_async calls, as {cmd, cb, id}; see M.finish_async
+M.aborted = {}       -- ids given to mp.abort_async_command, in order
 M.set_fails = {}     -- property name -> true: mp.set_property fails for it
 M.files = {}        -- path -> mp.utils.file_info answer (nil: the file does not exist)
 M.dirs = {}         -- dir -> mp.utils.readdir answer (nil: cannot be read)
@@ -252,6 +253,7 @@ function M.install(script_name)
 	M.clock, M.timers, M.periodic = 0, {}, {}
 	M.native_sets = {}
 	M.async, M.set_fails, M.files, M.dirs = {}, {}, {}, {}
+	M.aborted, M.async_ids = {}, 0
 	M.config_files = {}
 	M.sets = {}
 	M.tracks, M.pick = nil, nil
@@ -291,8 +293,12 @@ function M.install(script_name)
 		-- Kept until the test answers it with M.finish_async.
 		command_native_async = function(cmd, cb)
 			table.insert(M.async, {cmd = cmd, cb = cb or function() end})
-			return #M.async
+			M.async_ids = (M.async_ids or 0) + 1
+			M.async[#M.async].id = M.async_ids
+			return M.async_ids
 		end,
+		-- Recorded only: the test answers the command (or not) as it likes.
+		abort_async_command = function(id) table.insert(M.aborted, id) end,
 		osd_message = function(text) table.insert(M.osd, text) end,
 		add_key_binding = function(key, name, fn) M.bindings[name] = fn end,
 		register_script_message = function(name, fn) M.messages[name] = fn end,

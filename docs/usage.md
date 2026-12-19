@@ -37,7 +37,8 @@ Everything lives in the player's config folder (the one the installer showed you
 | `script-opts/hikari-update.conf` | Update check: on/off and hours between checks. Kept on update. |
 | `script-opts/hikari-resume.conf` | Continue watching: on/off, whether to ask, how many rows, playing the next episode on its own. Kept on update. |
 | `script-opts/hikari-screenshots.conf` | [Screenshots by series](features/screenshots.md): on/off and the folder. Kept on update. |
-| `script-opts/hikari-speed.conf`, `hikari-subs.conf`, `hikari-sublines.conf`, `hikari-upscale.conf`, `hikari-palettes.conf`, `hikari-media-language.conf` | On/off for the speed menu, subtitle styles, subtitle search, Anime4K upscaling, palettes and audio and subtitles by language (see [Turn off what you don't use](#turn-off-what-you-dont-use)). Kept on update. |
+| `script-opts/hikari-sublines.conf` | [Subtitle search](features/subtitle-search.md): on/off and the ffmpeg that reads subtitles inside the video. Kept on update. |
+| `script-opts/hikari-speed.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-palettes.conf`, `hikari-media-language.conf` | On/off for the speed menu, subtitle styles, Anime4K upscaling, palettes and audio and subtitles by language (see [Turn off what you don't use](#turn-off-what-you-dont-use)). Kept on update. |
 | `hikari-palette.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-language.conf` | Your chosen palette, subtitle style, Anime4K mode and quality, and language, saved by the menus. Kept on update. |
 | `hikari-skip.txt` | The automatic skip picked with `Alt+S`. Wins over `hikari-skip.conf` while it exists; kept on update, deleted on uninstall. |
 | `hikari-resume.json` | The continue watching list: where you left each file and series. Not in the installer's backups; deleted on uninstall. |

@@ -479,6 +479,28 @@ local STRINGS = {
 		['zh-HK'] = '這些字幕是圖像（PGS、VobSub），沒有可搜尋的文字',
 		['zh-hans'] = '这些字幕是图像（PGS、VobSub），没有可搜索的文字',
 	},
+	-- While ffmpeg reads the subtitles inside the video.
+	sublines_loading = {
+		en = 'Loading…', es = 'Cargando…', de = 'Wird geladen…', fr = 'Chargement…', it = 'Caricamento…',
+		pl = 'Wczytywanie…', pt = 'Carregando…', ro = 'Se încarcă…', ru = 'Загрузка…', tr = 'Yükleniyor…',
+		uk = 'Завантаження…', ['zh-HK'] = '載入中…', ['zh-hans'] = '加载中…',
+	},
+	-- First row of the list when it only has the lines mpv has read so far
+	-- (subtitles inside the video without ffmpeg, a stream).
+	sublines_partial = {
+		en = 'Only the lines read so far: some may be missing',
+		es = 'Solo las líneas leídas hasta ahora: puede faltar alguna',
+		de = 'Nur die bisher gelesenen Zeilen: einige können fehlen',
+		fr = 'Seules les répliques lues jusqu’ici : il peut en manquer',
+		it = 'Solo le battute lette finora: alcune potrebbero mancare',
+		pl = 'Tylko kwestie wczytane do tej pory: części może brakować',
+		pt = 'Só as falas lidas até agora: algumas podem faltar',
+		ro = 'Doar replicile citite până acum: unele pot lipsi',
+		ru = 'Только уже прочитанные реплики: некоторых может не быть',
+		tr = 'Yalnızca şimdiye kadar okunan satırlar: bazıları eksik olabilir',
+		uk = 'Лише вже прочитані репліки: деяких може бракувати',
+		['zh-HK'] = '只有目前已讀取的對白，可能有遺漏', ['zh-hans'] = '只有目前已读取的台词，可能有遗漏',
+	},
 	-- A stream, or subtitles mpv has not read yet.
 	sublines_empty = {
 		en = 'No subtitle lines loaded yet', es = 'Todavía no hay líneas de subtítulos cargadas',

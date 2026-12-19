@@ -13,15 +13,32 @@ Each line is one row: a line of two rows shows as one, and a line repeated right
 
 With uosc, the search box is open as soon as the menu opens. Without it, the list opens in mpv's own selector (mpv 0.39 or newer), where typing also filters (see [hikari without uosc](../compatibility.md#hikari-without-uosc)).
 
-## What can be listed
-
-mpv can only list the lines it has already read:
+## When the list is complete
 
 - **Subtitle files** (`.srt`, `.ass` next to the video, or loaded by hand): every line, from the start.
-- **Subtitles inside the video** (most `.mkv` files) and **streams** (Seanime and similar apps, links): mpv reads them as the video plays, so only the lines up to where you have watched (and a little beyond) are there. Open the menu again later to see more.
+- **Subtitles inside the video** (most `.mkv` files), **with ffmpeg installed**: every line. The first time, the menu says *Loading…* while ffmpeg reads the file in the background (a second or so for a local episode, longer from a NAS); after that, `Alt+f` opens at once until you change file. Closing the menu while it loads stops ffmpeg. If ffmpeg fails or takes more than two minutes, you get the list below instead.
+- **Subtitles inside the video without ffmpeg, and streams** (Seanime and similar apps, links): mpv reads subtitles as the video plays, so only the lines up to where you have watched (and a little beyond) are there. The menu says so in its first row. Open it again later to see more. ffmpeg does not help with streams: hikari only hands it files on your computer or on a mounted network drive.
 - **Picture subtitles** (PGS from Blu-rays, VobSub from DVDs) have no text, so there is nothing to search: hikari says so on screen. The same goes when no subtitles are on.
 
-On mpv 0.42 and newer, hikari reads the lines straight from mpv. On older versions (0.40 of Debian, the 0.41 development builds of mpv.net and AnimeJaNai) it walks through them with mpv's `sub-step` command, with the subtitles hidden for that instant, and then puts back your subtitle delay and visibility. With subtitles that show several lines at once (a sign at the top while people talk), a row on those versions holds only the text that is new at that moment.
+### ffmpeg
+
+ffmpeg is optional. Install it once and hikari finds it on its own:
+
+- **Windows**: `winget install Gyan.FFmpeg`, then restart mpv.
+- **macOS**: `brew install ffmpeg`.
+- **Linux**: your distribution's package, e.g. `sudo apt install ffmpeg`.
+
+hikari looks for it in the folders of your `PATH` and, on macOS, in Homebrew's folders (`/opt/homebrew/bin`, `/usr/local/bin`), which a player opened from the Finder does not have in its `PATH`; on Linux also in `/usr/bin`. It never runs an `ffmpeg` that sits next to the video or in the current folder. To use another one, write its full path in `script-opts/hikari-sublines.conf`:
+
+```
+ffmpeg_path=C:\ffmpeg\bin\ffmpeg.exe
+```
+
+A path that is not absolute, or where there is no file, turns ffmpeg off (the log says why).
+
+### Without ffmpeg
+
+On mpv 0.42 and newer, hikari reads the lines mpv has straight from it. On older versions (0.40 of Debian, the 0.41 development builds of mpv.net and AnimeJaNai) it walks through them with mpv's `sub-step` command, with the subtitles hidden for that instant, and then puts back your subtitle delay and visibility. With subtitles that show several lines at once (a sign at the top while people talk), a row on those versions holds only the text that is new at that moment.
 
 ## Another key, or turning it off
 
