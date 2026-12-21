@@ -39,7 +39,7 @@
 # processor is downloaded (/usr/bin/curl, HTTPS only), checked against its
 # SHA256, its mpv.tar.gz checked entry by entry (only plain files and folders
 # inside mpv.app, no links, no .., no special or group/other-writable modes, no
-# ACL or file flag records, extended attributes only for the code signature),
+# ACL or file flag records, pax extended attributes only for the code signature),
 # and mpv.app unpacked into ~/Applications/mpv.app (replacing the one this
 # installer put there before, which mpv-app.txt recognises by the SHA256 of
 # its code signature); only that copy loses the quarantine attribute. If the

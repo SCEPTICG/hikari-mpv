@@ -2,8 +2,9 @@ hikari for macOS: third-party notices
 =====================================
 
 This disk image holds "Install hikari.app", which installs hikari and, on a
-Mac without mpv, downloads mpv.app. Everything in the disk image is hikari's
-and MIT licensed: the app, its scripts and texts, hikari itself (its scripts
+Mac without mpv, downloads mpv.app. Everything hikari wrote in the disk image
+is MIT licensed (the app's launcher is the one osacompile puts in every
+AppleScript app): the app's script, its scripts and texts, hikari itself (its scripts
 and their settings) and its icon. License: licenses/hikari-LICENSE.txt.
 Source: https://github.com/SCEPTICG/hikari-mpv
 
