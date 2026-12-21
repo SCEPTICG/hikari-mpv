@@ -1,7 +1,8 @@
 # Runs every test of hikari on the systems it is for: the Lua scripts (Lua 5.1
 # and LuaJIT, as mpv), install/hikari.sh on Linux (bash 5) and macOS (its own
 # /bin/bash 3.2), install/hikari.ps1 on Windows (PowerShell 7 and Windows
-# PowerShell 5.1) and Linux, tools/make-release.sh, and the website build.
+# PowerShell 5.1) and Linux, tools/make-release.sh, the website build and the
+# AUR package (packaging/aur) on Arch Linux.
 # Read-only: no secret, no publishing. Every third-party action is pinned to a
 # full commit SHA (its version in the comment).
 name: CI
@@ -113,6 +114,8 @@ jobs:
         run: |
           shellcheck --version
           shellcheck install/hikari.sh tools/make-release.sh
+      - name: ShellCheck (AUR package)
+        run: shellcheck packaging/aur/hikari tools/update-aur.sh tests/aur.test.sh
 
   install-ps1:
     name: hikari.ps1 (${{ matrix.name }})
@@ -189,3 +192,23 @@ jobs:
           "$RUNNER_TEMP/mkdocs-venv/bin/python" -m pip install --disable-pip-version-check -r docs/requirements.txt
       - name: Build (strict)
         run: '"$RUNNER_TEMP/mkdocs-venv/bin/mkdocs" build --strict -d "$RUNNER_TEMP/site"'
+
+  aur:
+    name: AUR package (Arch Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A throw-away Arch Linux, as root: tests/aur.test.sh builds the package
+    # from this commit as a normal user, checks it with namcap, installs it
+    # and runs the hikari command in a temporary home.
+    container: archlinux:latest
+    steps:
+      # git before checking out: without it actions/checkout fetches the files
+      # without .git, and the test makes its tarball with git archive.
+      - name: Install git
+        run: pacman -Syu --noconfirm --needed git
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: AUR package tests
+        run: bash tests/aur.test.sh

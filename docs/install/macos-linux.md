@@ -49,3 +49,26 @@ Options go after `bash -s --`, as above. In a terminal the installer shows a sho
  With no terminal at all (a script, `ssh` without `-t`...) it runs as with `--yes`, and when an answer is really needed (several folders and no `--target`) it stops with a clear message. Exit codes: 0 done or cancelled, 1 a folder failed, 2 wrong usage or nothing to do. The whole script is inside one function that its last line calls, so a download cut short runs nothing.
 
 To check it before running it, download `hikari.sh` and `SHA256SUMS` from the [release page](https://github.com/SCEPTICG/hikari-mpv/releases/latest), compare `shasum -a 256 hikari.sh` (`sha256sum hikari.sh` on Linux) with the line for `hikari.sh` in `SHA256SUMS`, and run `bash hikari.sh` (the options above work after it). The same caveat as for `hikari.ps1` applies (see [Checking the installer first](../install/windows.md#checking-the-installer-first)). From a copy of this repository, `bash install/hikari.sh` installs the hikari files of that copy.
+
+<!-- Arch Linux (AUR): not published yet. Take this comment out once hikari-mpv is on the AUR.
+
+## Arch Linux (AUR)
+
+On Arch Linux and the distributions based on it, hikari is also on the [AUR](https://aur.archlinux.org/packages/hikari-mpv) as `hikari-mpv`. Install it with an AUR helper such as `yay` or `paru`, then run `hikari` as your own user (not with `sudo`):
+
+```
+yay -S hikari-mpv
+hikari
+```
+
+A package cannot write in your home folder, so the package puts hikari in `/usr/share/hikari-mpv` and adds the `hikari` command, which runs the same installer from there into your mpv config folder. `hikari` takes the options above (`hikari --yes`, `hikari --version`, `hikari --uninstall`...). uosc and thumbfast are not separate packages: `hikari` downloads them at the pinned versions and checks their SHA256, as the `curl` line does.
+
+To update, update the package and run `hikari` again: the package only updates its copy in `/usr/share/hikari-mpv`, and `hikari` brings it to your mpv folder, keeping your choices.
+
+```
+yay -Syu
+hikari
+```
+
+When a new version is out, the [update check](../features/update-check.md) says to update this way instead of copying the `curl` line. To remove hikari, run `hikari --uninstall` first and then remove the package (`sudo pacman -R hikari-mpv`): removing the package alone leaves hikari in your mpv folder.
+-->

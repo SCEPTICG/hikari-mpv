@@ -26,6 +26,9 @@
 --   installers). No record, or a version that is not X.Y.Z (a copy of the
 --   repository says `dev`, an old preview build `preview-<commit>`): nothing
 --   is checked and nothing is shown.
+-- - An install of the AUR package (the record says `hikari_install=aur`, see
+--   packaging/aur) is updated by the package manager, then the `hikari`
+--   command: its menu says so instead of copying the curl line.
 -- - A test build says `X.Y.Z+dev.<commit>` (7 to 40 lower-case hex digits),
 --   X.Y.Z being the release it is built on (tools/make-release.sh preview).
 --   As in semver build metadata, it counts as X.Y.Z: a newer release than
@@ -238,15 +241,17 @@ local function parse_key_values(content)
 	return values
 end
 
--- The installed hikari version ("X.Y.Z", the base release for a test build)
--- and how to name it (the record's text for a test build); nil without a
--- record, for `dev` or an old preview-<commit>.
+-- The installed hikari version ("X.Y.Z", the base release for a test build),
+-- how to name it (the record's text for a test build) and whether the AUR
+-- package installed it; nil without a record, for `dev` or an old
+-- preview-<commit>.
 local function installed_version()
 	local values = parse_key_values(read_small(expand(RECORD_PATH)))
+	local aur = values.hikari_install == 'aur'
 	local release = normalize(values.hikari_version)
-	if release then return release, release end
+	if release then return release, release, aur end
 	local base = dev_base(values.hikari_version)
-	if base then return base, values.hikari_version end
+	if base then return base, values.hikari_version, aur end
 	return nil
 end
 
@@ -376,6 +381,7 @@ end
 
 local installed = nil   -- installed version, read on the first file
 local installed_name = nil -- the same, as the record says it (X.Y.Z+dev.<commit>)
+local installed_aur = false -- installed by the AUR package (hikari_install=aur)
 local state = {}        -- what read_state returned, kept up to date
 local checked = false   -- the first file-loaded has been handled
 local notified = nil    -- version the notice was shown for this session
@@ -517,7 +523,7 @@ local function on_file_loaded()
 	checked = true
 	loaded_at = mp.get_time()
 	if not opts.enabled then return end
-	installed, installed_name = installed_version()
+	installed, installed_name, installed_aur = installed_version()
 	if not installed then
 		msg.verbose('No released hikari version in ' .. RECORD_PATH .. ': not checking for updates')
 		return
@@ -547,7 +553,11 @@ local function menu_data()
 				hint = i18n.t('update_notes_hint'),
 				value = {'script-message-to', script_name, 'open-notes'},
 			},
-			{
+			installed_aur and {
+				title = i18n.t('update_aur'),
+				hint = 'yay -Syu · paru',
+				value = {'script-message-to', script_name, 'aur-help'},
+			} or {
 				title = i18n.t('update_copy'),
 				hint = p == 'windows' and 'PowerShell' or i18n.t('update_copy_hint_terminal'),
 				value = {'script-message-to', script_name, 'copy-command'},
@@ -564,7 +574,7 @@ local function menu_data()
 end
 
 local function open_menu()
-	if not installed then installed, installed_name = installed_version() end
+	if not installed then installed, installed_name, installed_aur = installed_version() end
 	if not installed then
 		mp.osd_message(i18n.t('update_unknown'), 3)
 		return
@@ -636,6 +646,11 @@ local function copy_command()
 	copy_with_tools(command, clipboard_tools(p), 1, done)
 end
 
+-- An AUR install: how to update it, on screen (nothing to copy).
+local function aur_help()
+	mp.osd_message(i18n.t('update_aur_help'), 10)
+end
+
 local function dismiss()
 	local v = pending_version()
 	if not v then return end
@@ -653,6 +668,7 @@ if opts.enabled then
 	mp.add_key_binding(nil, 'open-menu', open_menu)
 	mp.register_script_message('open-notes', open_notes)
 	mp.register_script_message('copy-command', copy_command)
+	mp.register_script_message('aur-help', aur_help)
 	mp.register_script_message('dismiss', dismiss)
 	mp.register_event('file-loaded', on_file_loaded)
 	-- Another language: an open update menu is redrawn in it.
@@ -671,7 +687,7 @@ if HIKARI_UPDATE_TEST then
 		interval_seconds = interval_seconds, curl_args = curl_args, curl_program = curl_program, in_path = in_path,
 		system32 = system32, menu_data = menu_data,
 		on_file_loaded = on_file_loaded, open_menu = open_menu, open_notes = open_notes,
-		copy_command = copy_command, dismiss = dismiss,
+		copy_command = copy_command, aur_help = aur_help, dismiss = dismiss,
 		set_now = function(fn) now = fn end,
 		get_state = function() return state end,
 		UPDATE_COMMANDS = UPDATE_COMMANDS, AVAILABLE_PROP = AVAILABLE_PROP,

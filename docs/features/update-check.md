@@ -22,3 +22,8 @@ script-opts-append=hikari-update-enabled=no
 ```
 
 `interval_hours` in the same file sets the hours between checks (24 by default, at least 1; remove the `#` in front of `#interval_hours=24` to change it). To use another key, bind `script-binding hikari_update/open-menu` in `input.conf`.
+
+<!-- AUR: not published yet. Take this comment out once hikari-mpv is on the AUR (as in install/macos-linux.md).
+
+Installed from the AUR package `hikari-mpv` (Arch Linux), the menu has **Update with the package manager** instead of *Copy the update command*: it shows on screen how to update, first the package with your AUR helper (`yay -Syu` or `paru`), then `hikari` in a terminal to bring the new version to your mpv folder. The check itself is the same. The package may reach the AUR a little after the release is out on GitHub.
+-->

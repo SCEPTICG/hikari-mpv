@@ -1,0 +1,19 @@
+pkgbase = hikari-mpv
+	pkgdesc = A modern theme for the mpv video player, built on uosc
+	pkgver = 0.15.0
+	pkgrel = 1
+	url = https://github.com/SCEPTICG/hikari-mpv
+	install = hikari-mpv.install
+	arch = any
+	license = MIT
+	depends = bash
+	depends = curl
+	depends = mpv
+	depends = unzip
+	optdepends = pciutils: pick the Anime4K quality from the graphics card
+	source = hikari-mpv-0.15.0.tar.gz::https://github.com/SCEPTICG/hikari-mpv/archive/refs/tags/v0.15.0.tar.gz
+	source = hikari
+	sha256sums = 8bc5f42e63167015c26237892c42b1e6de123cc73da008372de46f5f3a761139
+	sha256sums = eab37b1220242c6b2dbf73532ab6fc3a7de437c98c5fc32451f1786d288fdd8b
+
+pkgname = hikari-mpv

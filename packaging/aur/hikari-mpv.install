@@ -1,0 +1,12 @@
+post_install() {
+    echo ':: Run "hikari" as your own user (not with sudo) to install hikari in your mpv config folder.'
+}
+
+post_upgrade() {
+    echo ':: Run "hikari" as your own user to update hikari in your mpv config folder.'
+}
+
+post_remove() {
+    echo ':: hikari is still in the mpv config folders it was installed in: the package only removed the'
+    echo '   hikari command. To take it out of them, install hikari-mpv again and run "hikari --uninstall".'
+}

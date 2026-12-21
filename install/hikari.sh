@@ -15,6 +15,9 @@
 #     curl -fsSL https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.sh | bash -s -- --version
 # From a copy of the repository (the hikari files then come from that copy):
 #     bash install/hikari.sh
+# From a package (the hikari command of the AUR package runs its copy in
+# /usr/share/hikari-mpv with HIKARI_PACKAGE=aur and HIKARI_PACKAGE_VERSION=X.Y.Z,
+# see package_setup).
 #
 # Options:
 #     --install, --uninstall   skip the first menu
@@ -392,6 +395,7 @@ hikari_text_en() {
         osc_left) s='Left as it is: remove that line or install an on-screen controller to get controls back.' ;;
         unsupported_os) s='This installer is for macOS and Linux (this system is %s). On Windows use hikari.ps1: see the README.' ;;
         missing_tool) s='%s is needed and was not found.' ;;
+        package_bad) s='Not a package this installer knows: HIKARI_PACKAGE=%s, HIKARI_PACKAGE_VERSION=%s.' ;;
         bad_option) s='Unknown option: %s (see --help).' ;;
         no_input) s='No terminal to ask on: every question takes its default answer.' ;;
         usage) s='Usage: hikari.sh [--install | --uninstall | --version] [--target <folder>]... [--yes] [--no-menu] [--anime4k yes|no] [--interface uosc|suji] [--verbose]' ;;
@@ -589,6 +593,7 @@ hikari_text_es() {
         osc_left) s='Se deja como está: quita esa línea o instala otra interfaz para recuperar los controles.' ;;
         unsupported_os) s='Este instalador es para macOS y Linux (este sistema es %s). En Windows usa hikari.ps1: mira el README.' ;;
         missing_tool) s='Hace falta %s y no se encuentra.' ;;
+        package_bad) s='No es un paquete que este instalador conozca: HIKARI_PACKAGE=%s, HIKARI_PACKAGE_VERSION=%s.' ;;
         bad_option) s='Opción desconocida: %s (mira --help).' ;;
         no_input) s='No hay terminal en el que preguntar: cada pregunta toma su respuesta por defecto.' ;;
         usage) s='Uso: hikari.sh [--install | --uninstall | --version] [--target <carpeta>]... [--yes] [--no-menu] [--anime4k yes|no] [--interface uosc|suji] [--verbose]' ;;
@@ -2168,6 +2173,27 @@ get_source() {
     fi
     HIKARI_ERR=$(T release_unpublished)
     return 1
+}
+
+# A packaged copy (INSTALL_KIND). The hikari command of the AUR package
+# (packaging/aur/hikari) runs the copy of this file in /usr/share/hikari-mpv,
+# next to its portable_config, with HIKARI_PACKAGE=aur and
+# HIKARI_PACKAGE_VERSION=<the package's X.Y.Z>. That version is then this
+# installer's (shown, compared and recorded as hikari_version) and the record
+# says hikari_install=aur, so hikari-update.lua checks for new releases and
+# tells to update through the package manager. Only a copy of the repository
+# (release markers as in the repository: dev, no URL) takes them; a release or
+# preview build ignores them. Anything but aur with a plain X.Y.Z fails (exit 2).
+package_setup() {
+    INSTALL_KIND=''
+    if [ -z "${HIKARI_PACKAGE:-}" ] || [ "$HIKARI_VERSION" != dev ] || [ -n "$HIKARI_RELEASE_URL" ]; then return 0; fi
+    if [ "$HIKARI_PACKAGE" != aur ] ||
+        ! [[ ${HIKARI_PACKAGE_VERSION:-} =~ ^[0123456789]{1,9}\.[0123456789]{1,9}\.[0123456789]{1,9}$ ]]; then
+        error "$(T package_bad "$(clean_text "$(shorten "$HIKARI_PACKAGE" 40)")" "$(clean_text "$(shorten "${HIKARI_PACKAGE_VERSION:-}" 40)")")"
+        return 1
+    fi
+    HIKARI_VERSION=$HIKARI_PACKAGE_VERSION
+    INSTALL_KIND=aur
 }
 
 # Downloads and verifies uosc, suji and thumbfast (once for every folder),
@@ -3864,6 +3890,7 @@ install_steps() {
         printf '%s\n' "$RECORD_HEADER"
         printf 'hikari_version=%s\n' "$SRC_VERSION"
         printf 'hikari_commit=%s\n' "$SRC_COMMIT"
+        [ -z "$INSTALL_KIND" ] || printf 'hikari_install=%s\n' "$INSTALL_KIND"
         printf 'interface=%s\n' "$IFACE"
         printf 'uosc_version=%s\n' "$UOSC_REC_VERSION"
         printf 'uosc_sha256=%s\n' "$UOSC_REC_SHA"
@@ -4602,6 +4629,7 @@ main() {
     rc=$?
     case $rc in 0) ;; 1) return 0 ;; *) usage >&2; return 2 ;; esac
     VERBOSE=$OPT_VERBOSE
+    package_setup || return 2
 
     trap 'hikari_cleanup' EXIT
     trap 'hikari_cleanup; trap - EXIT; exit 130' INT
