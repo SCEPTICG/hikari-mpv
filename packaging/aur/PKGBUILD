@@ -23,10 +23,14 @@ install=hikari-mpv.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         'hikari')
 sha256sums=('8bc5f42e63167015c26237892c42b1e6de123cc73da008372de46f5f3a761139'
-            'd64ff4f7ddef419bc009272c0bc8f2dbc628921ab241768ec96eb9b1a2f4ce9a')
+            'a45d351756f6648f8d1a9dbdeb68e4e1f0d46c4516ca08e56facd64da287d889')
 
 package() {
     cd "$pkgname-$pkgver"
+    # Packaged installs (HIKARI_PACKAGE_VERSION) came after 0.15.0: an older
+    # hikari.sh would record its version as dev, with no update check.
+    grep -q 'HIKARI_PACKAGE_VERSION' install/hikari.sh ||
+        { echo "hikari $pkgver does not support packaged installs" >&2; return 1; }
     local share="$pkgdir/usr/share/$pkgname" file
     install -Dm644 install/hikari.sh "$share/install/hikari.sh"
     while IFS= read -r -d '' file; do

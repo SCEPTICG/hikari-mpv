@@ -7,17 +7,19 @@ The files of the [AUR](https://aur.archlinux.org) package `hikari-mpv`:
 - `hikari-mpv.install`: the messages pacman shows after installing, updating and removing.
 - `.SRCINFO`: what `makepkg --printsrcinfo` writes for the `PKGBUILD`, which the AUR reads.
 
+The `hikari` command and packaged installs came after 0.15.0: the first release that has them is the first one that can go to the AUR (0.15.1 or 0.16.0). `pkgver=0.15.0` here is only the starting point; the `PKGBUILD` refuses to build a version without them, and so does `tools/update-aur.sh`.
+
 uosc and thumbfast (and suji and Anime4K, when chosen) are not packaged: `hikari` downloads them into the mpv config folder at the versions pinned in `install/hikari.sh`, each checked against its SHA256, as the other ways of installing do.
 
 ## After each release
 
-Once the tag `vX.Y.Z` is on GitHub (see "Making a release" in `docs/development.md`):
+Update the AUR right after each release: hikari tells AUR users about a new version as soon as it is out on GitHub, and they can only follow once the package has it. Once the tag `vX.Y.Z` is on GitHub (see "Making a release" in `docs/development.md`):
 
 ```
 tools/update-aur.sh vX.Y.Z
 ```
 
-It downloads the tarball of the tag, checks it and writes the version and the SHA256 in `PKGBUILD` and `.SRCINFO` (`pkgrel` back to 1). Commit the change. The CI (`tests/aur.test.sh`, in an Arch Linux container) checks that `.SRCINFO` matches the `PKGBUILD`, that the SHA256 match, and builds, installs and runs the package. When only the package changes (this folder, same version), raise `pkgrel` by hand in `PKGBUILD` and `.SRCINFO`.
+It downloads the tarball of the tag, checks that it holds the same files as the tag in your clone (so fetch the tags first) and that its installer supports packaged installs, and writes the version and the SHA256 in `PKGBUILD` and `.SRCINFO` (`pkgrel` back to 1). Commit the change. The CI (`tests/aur.test.sh`, in an Arch Linux container) checks that `.SRCINFO` matches the `PKGBUILD`, that the SHA256 match, and builds, installs and runs the package. When only the package changes (this folder, same version), raise `pkgrel` by hand in `PKGBUILD` and `.SRCINFO`.
 
 ## Publishing
 

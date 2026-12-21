@@ -7,14 +7,16 @@
 # Run it once the tag vX.Y.Z is on GitHub (after "Making a release" in
 # docs/development.md): it downloads the tarball GitHub serves for that tag
 # (https://github.com/SCEPTICG/hikari-mpv/archive/refs/tags/vX.Y.Z.tar.gz),
-# checks that it holds what the PKGBUILD installs, and writes in both files
+# checks that it holds exactly the files of the local tag vX.Y.Z (git archive)
+# and what the PKGBUILD installs, with packaged installs supported (after
+# 0.15.0), and writes in both files
 # the version, the SHA256 of that tarball and the SHA256 of packaging/aur/hikari.
 # pkgrel goes back to 1 for a new version and stays as it is for the same one
 # (raise it by hand when only the package changes). Then commit, and publish
 # as packaging/aur/README.md says. The CI checks that .SRCINFO is what
 # makepkg --printsrcinfo writes for the PKGBUILD.
 #
-# Needs: bash, curl, tar, awk, and sha256sum or shasum.
+# Needs: git (with the tag), bash, curl, tar, diff, awk, and sha256sum or shasum.
 set -euo pipefail
 
 die() { printf 'update-aur: %s\n' "$*" >&2; exit 1; }
@@ -36,6 +38,9 @@ sha256() {
     else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
+git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null ||
+    die "tag $tag is not in this repository (git fetch --tags): the tarball is checked against it"
+
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/hikari-aur.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -48,6 +53,16 @@ listing="$(tar -tzf "$tarball")" || die "$tag.tar.gz is not a tar.gz"
 for f in install/hikari.sh portable_config/scripts/hikari-palettes.lua LICENSE; do
     grep -qxF "hikari-mpv-$version/$f" <<<"$listing" || die "$tag.tar.gz has no hikari-mpv-$version/$f"
 done
+# The same files as the tag here: what GitHub serves is what was released.
+mkdir "$tmp/github" "$tmp/local"
+tar -xzf "$tarball" -C "$tmp/github" || die "could not unpack $tag.tar.gz"
+git -C "$root" archive --format=tar --prefix="hikari-mpv-$version/" "refs/tags/$tag" | tar -xf - -C "$tmp/local" ||
+    die "git archive of $tag failed"
+diff -r "$tmp/local" "$tmp/github" >"$tmp/diff" 2>&1 ||
+    die "$tag.tar.gz from GitHub is not the same as the local tag $tag:$(printf '\n'; head -n 20 "$tmp/diff")"
+# The PKGBUILD refuses an installer without packaged installs; so does this.
+grep -q 'HIKARI_PACKAGE_VERSION' "$tmp/local/hikari-mpv-$version/install/hikari.sh" ||
+    die "hikari $version does not support packaged installs (HIKARI_PACKAGE_VERSION): the first release with them can go to the AUR"
 tar_sum="$(sha256 "$tarball")"
 cmd_sum="$(sha256 "$aur/hikari")"
 [[ "$tar_sum" =~ ^[0-9a-f]{64}$ && "$cmd_sum" =~ ^[0-9a-f]{64}$ ]] || die "no SHA256 tool gave a hash"

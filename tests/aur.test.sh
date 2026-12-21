@@ -13,7 +13,8 @@
 #
 # Only for a throw-away Arch Linux system, as root: it updates the system,
 # installs packages, adds a user and installs hikari-mpv. The CI runs it in an
-# archlinux container; by hand, from the repository root:
+# archlinux container; by hand, from the root of a normal clone (not a git
+# worktree: its .git is a file that points outside the mounted folder):
 #   docker run --rm -v "$PWD":/src:ro archlinux:latest bash /src/tests/aur.test.sh
 # Needs network: pacman, the published tarball, and the hikari command
 # downloads uosc and thumbfast (and Anime4K) as a normal install does.
@@ -63,8 +64,9 @@ if cmp -s "$work/srcinfo" "$aur/.SRCINFO"; then ok '.SRCINFO is what makepkg --p
 else fail '.SRCINFO is what makepkg --printsrcinfo writes'; diff "$aur/.SRCINFO" "$work/srcinfo" | show /dev/stdin; fi
 step "the SHA256 of the PKGBUILD match v$pkgver.tar.gz and the hikari command" \
     in_dir "$work/published" as_builder makepkg --verifysource
+# A clean PKGBUILD gives no output at all, so only its exit code and errors count.
 namcap "$work/published/PKGBUILD" >"$out" 2>&1
-check 'namcap: no error in the PKGBUILD' test -z "$(grep ' E: ' "$out")"
+check 'namcap: no error in the PKGBUILD' test $? = 0 -a -z "$(grep ' E: ' "$out")"
 show "$out"
 
 # --- built from this commit -------------------------------------------------------
@@ -81,8 +83,10 @@ build() { in_dir "$work/build" as_builder updpkgsums && in_dir "$work/build" as_
 step 'makepkg builds the package from this commit' build
 pkg="$(find "$work/build" -maxdepth 1 -name "hikari-mpv-$pkgver-*-any.pkg.tar.*" | head -n 1)"
 [ -n "$pkg" ] || die 'no package built'
-namcap "$pkg" >"$out" 2>&1
-check 'namcap: no error in the package' test -z "$(grep ' E: ' "$out")"
+# With -i namcap always says something about a package (its dependencies, at
+# least): no output means it did not look at it.
+namcap -i "$pkg" >"$out" 2>&1
+check 'namcap: no error in the package' test $? = 0 -a -s "$out" -a -z "$(grep ' E: ' "$out")"
 show "$out"
 bsdtar -tf "$pkg" >"$work/contents"
 for f in usr/bin/hikari usr/share/hikari-mpv/install/hikari.sh usr/share/hikari-mpv/portable_config/scripts/hikari-update.lua \
@@ -117,7 +121,13 @@ step 'hikari --version: exit 0' hikari_as_builder --version
 check 'hikari --version: the package version, the same as the folder' \
     test "$(sed -n 1p "$out")|$(grep -F "($cfg)" "$out")" = "This installer: hikari $pkgver|mpv ($cfg): hikari $pkgver (the same as this installer)"
 (cd / && env HOME="$work/root-home" hikari --yes) >"$out" 2>&1
-check 'hikari --yes as root: refused (exit 2), nothing written' test $? = 2 -a ! -e "$work/root-home"
+check 'hikari --yes as root: refused (exit 2) by the command, nothing written' \
+    test $? = 2 -a ! -e "$work/root-home" -a -n "$(grep -F 'not as root or with sudo' "$out")"
+(cd / && env HOME="$work/root-home" hikari --uninstall --yes --target "$cfg") >"$out" 2>&1
+check 'hikari --uninstall as root: refused too, the folder untouched' test $? = 2 -a -f "$cfg/hikari-installed.txt"
+(cd / && env HOME="$work/root-home" hikari --version --target "$cfg") >"$out" 2>&1
+check 'hikari --version as root: allowed (it only reads)' \
+    test $? = 0 -a -n "$(grep -F "hikari $pkgver" "$out")" -a ! -e "$work/root-home/.config"
 step 'hikari --uninstall --yes: exit 0' hikari_as_builder --uninstall --yes
 check 'hikari --uninstall --yes: no record and no hikari script left' \
     test ! -e "$cfg/hikari-installed.txt" -a -z "$(find "$cfg" -name 'hikari-*.lua')"
