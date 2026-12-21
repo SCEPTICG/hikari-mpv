@@ -367,7 +367,10 @@ chmod 755 "$tmp/root/opt/homebrew/bin/mpv"
 launcher "$tmp/root/Applications/mpv.app"
 chmod 644 "$tmp/root/Applications/mpv.app/Contents/MacOS/droplet"
 inst install uosc yes
+check 'Homebrew and a broken launcher: exit 0' test "$CODE" == 0
 check 'Homebrew and a broken launcher: osascript not run' test "$(calls | grep -c '^osascript')" == 0
+check 'Homebrew and a broken launcher: the "no app" note' test "$OUT" == \
+    "$(sed -n 's/^done=//p' "$texts" | head -n 1)"$'\n\n'"$(sed -n 's/^done_videos_no_app=//p' "$texts" | head -n 1)"
 
 # Homebrew's mpv with our old copy: the copy is left as it is (and used for videos).
 fresh

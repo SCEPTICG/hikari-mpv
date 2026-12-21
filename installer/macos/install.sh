@@ -43,7 +43,9 @@
 # and mpv.app unpacked into ~/Applications/mpv.app (replacing the one this
 # installer put there before, which mpv-app.txt recognises by the SHA256 of
 # its code signature); only that copy loses the quarantine attribute. If the
-# download or a check fails, nothing is changed.
+# download or a check fails, nothing is changed. With an mpv but no mpv.app,
+# an app of the user's own called /Applications/mpv.app (a launcher) is the
+# one for video files.
 #
 # hikari: hikari.sh --install --yes --interface <choice>, as from the Terminal,
 # so the config folder, backups, record, Anime4K choice and language are
