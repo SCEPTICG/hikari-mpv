@@ -550,6 +550,28 @@ check 'profile: already back in [default]: no extra header' test "$(count_of "$c
 # --- hikari-video.conf: what the user's mpv.conf sets is turned off -----------
 
 off='# off, your mpv.conf sets it: '
+# conf_option alone, as Get-HikariConfOption in hikari.ps1.
+sed -n '/^lower() /p; /^conf_option() {/,/^}/p' "$repo/install/hikari.sh" >"$tmp/conf-option.sh"
+conf_opt() { "$under" -c '. "$1"; conf_option "$2" && printf "%s" "$CONF_OPTION" || printf -' _ "$tmp/conf-option.sh" "$1"; }
+conf_ok=true
+while IFS='|' read -r line want; do
+    got=$(conf_opt "$line")
+    [ "$got" = "$want" ] || { conf_ok=false; echo "     conf_option '$line': $got, not $want"; }
+done <<'EOF'
+hwdec=no|hwdec
+  --HWDEC = vaapi # mine|hwdec
+no-deband|deband
+deband|deband
+hwdec-append=vaapi|hwdec
+sub-file-paths-append=subs|sub-file-paths
+sub-file-paths-clr|sub-file-paths
+deband-threshold=20|deband-threshold
+# hwdec=no|-
+[anime]|-
+   |-
+EOF
+check 'video: conf_option reads an option as hikari.ps1 does' $conf_ok
+check 'video: conf_option of a line with a BOM is nothing (update_video_conf takes it away first)' test "$(conf_opt $'ï»¿hwdec=no')" = -
 h=$(newhome video)
 cfg="$h/.config/mpv"
 mkdir -p "$cfg"
@@ -558,15 +580,16 @@ cp "$cfg/mpv.conf" "$tmp/v-mpv"
 run "$h" --yes --anime4k no --verbose
 check 'video: install exit 0' test "$rc" = 0
 video_off=true
-for line in hwdec=auto-safe sub-auto=fuzzy sub-file-paths-append=subs sub-file-paths-append=subtitles; do
+for line in hwdec=auto-safe sub-auto=fuzzy; do
     test "$(grep -cxF -- "$off$line" "$cfg/hikari-video.conf")" = 1 || { video_off=false; echo "     not off: $line"; }
 done
 check 'video: what the user'"'"'s mpv.conf sets at the top level is turned off' $video_off
 video_on=true
-for line in deband=yes deband-threshold=32 deband-grain=16 demuxer-mkv-subtitle-preroll=yes demuxer-mkv-subtitle-preroll-secs=2; do
+for line in deband=yes deband-threshold=32 deband-grain=16 demuxer-mkv-subtitle-preroll=yes demuxer-mkv-subtitle-preroll-secs=2 \
+    sub-file-paths-append=subs sub-file-paths-append=subtitles; do
     test "$(grep -cxF -- "$line" "$cfg/hikari-video.conf")" = 1 || { video_on=false; echo "     not on: $line"; }
 done
-check 'video: what is only set in a [profile], or not at all, stays on' $video_on
+check 'video: what is only set in a [profile], or not at all, stays on, and so do the appends' $video_on
 check 'video: only the prefix added' test "$(sed "s/^$off//" "$cfg/hikari-video.conf" | cksum)" = "$(cksum <"$repo/portable_config/hikari-video.conf")"
 check 'video: said so' has "$out" "hikari-video.conf: turned off hwdec=auto-safe, as your mpv.conf sets it."
 check 'video: the include comes after the user'"'"'s lines' \
@@ -587,6 +610,20 @@ check 'video: nothing turned off twice' same "$tmp/v-after" "$cfg/hikari-video.c
 rm "$cfg/hikari-video.conf"
 run "$h" --yes --anime4k no
 check 'video: copied again when missing' test -f "$cfg/hikari-video.conf" -a "$(grep -cxF -- "${off}hwdec=auto-safe" "$cfg/hikari-video.conf")" = 1
+# The user no longer sets hwdec: on again (only hikari's prefix goes, a # of the user's stays).
+sed '/^hwdec=no/d' "$cfg/mpv.conf" >"$tmp/v-mpv3" && cp "$tmp/v-mpv3" "$cfg/mpv.conf"
+printf '# hwdec=no\n' >>"$cfg/hikari-video.conf"
+run "$h" --yes --anime4k no --verbose
+check 'video: turned back on when mpv.conf no longer sets it, and said so' \
+    test "$(grep -cxF -- hwdec=auto-safe "$cfg/hikari-video.conf")/$(grep -cxF -- "${off}hwdec=auto-safe" "$cfg/hikari-video.conf")/$(tail -n 1 "$cfg/hikari-video.conf")" = '1/0/# hwdec=no' \
+    -a -n "$(grep -F 'hikari-video.conf: turned hwdec=auto-safe back on, as your mpv.conf no longer sets it.' "$out")"
+# mpv.conf with a BOM: its first line counts, as mpv reads it; the BOM of hikari-video.conf is kept.
+{ printf '\357\273\277hwdec=no\r\n'; cat "$tmp/v-mpv3"; } >"$cfg/mpv.conf"
+{ printf '\357\273\277'; cat "$cfg/hikari-video.conf"; } >"$tmp/v-bom" && cp "$tmp/v-bom" "$cfg/hikari-video.conf"
+run "$h" --yes --anime4k no
+check 'video: the first line of an mpv.conf with a BOM counts' test "$(grep -cxF -- "${off}hwdec=auto-safe" "$cfg/hikari-video.conf")" = 1
+check 'video: the BOM of hikari-video.conf kept' test "$(head -c 3 "$cfg/hikari-video.conf" | od -An -tx1 | tr -d ' ')" = efbbbf
+check 'video: no temporary file left' test -z "$(find "$cfg" -name '*.hikari-tmp.*')"
 run "$h" --uninstall --yes
 check 'video: kept on uninstall by default, the include gone with the block' \
     test -f "$cfg/hikari-video.conf" -a "$(count_of "$cfg/mpv.conf" 'hikari-video.conf')" = 0

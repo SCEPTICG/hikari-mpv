@@ -7,6 +7,7 @@
 --   local kinds = chapters.kinds()            -- a fresh copy, free to extend
 --   chapters.classify(kinds, 'Ending')        -> the `endings` kind
 --   chapters.classify(kinds, 'Intro', true)   -> `intros`, even if turned off
+--   chapters.classify(kinds, '主題歌', false, 0.9) -> `endings` (late in the file)
 --
 -- Decisions:
 -- - The patterns are the ones uosc uses for its chapter ranges (lib/utils.lua,
@@ -41,12 +42,17 @@
 --   like オープニング): アバン and アバンタイトル (the avant, the scene before
 --   the opening) are intros; 予告 and 次回予告 (the preview of the next
 --   episode; 次回予告 also followed by a space, a full-width space or 「 and
---   the episode title) are outros; 主題歌 (theme song) is an opening. Never
---   inside a title: 予告状 (a notice, as a phantom thief's) and 予告編 (a
---   trailer) are content, アバン is also a name (Dragon Quest's teacher), and
---   エンディング主題歌 must stay an ending (endings come after openings in
---   KINDS). NCOP and NCED are left out on purpose: in a creditless file that
---   is the whole video.
+--   the episode title) are outros. Never inside a title: 予告状 (a notice, as
+--   a phantom thief's) and 予告編 (a trailer) are content, アバン is also a
+--   name (Dragon Quest's teacher). NCOP and NCED are left out on purpose: in
+--   a creditless file that is the whole video.
+-- - 主題歌 (theme song, as the whole title) depends on where the chapter is:
+--   an opening when it starts in the first EARLY_SHARE (30 %) of the file, as
+--   hikari-skip counts recaps, an ending after that (a film's theme song
+--   plays over its credits). Only when the caller passes `share`, the
+--   chapter's start as a share of the file: with the duration unknown it is
+--   nothing yet. A title with another word wins first (エンディング主題歌 is
+--   an ending, オープニング主題歌 an opening, wherever they are).
 -- - kinds() hands out a new table each time: hikari-skip adds the user's
 --   extra patterns and its on/off options to its copy, and nobody else sees
 --   them.
@@ -64,7 +70,7 @@ local KINDS = {
 		name = 'openings', label = 'skip_opening', requires_next = true,
 		patterns = {'^op ', '^op$', ' op$', '^opening$', ' opening$',
 			'^opening %- ', '^opening – ', '^opening — ', '^opening:', '^opening %(', '^opening %[',
-			'^opening theme', '^opening song', '^主題歌$'},
+			'^opening theme', '^opening song'},
 		words = {'オープニング'},
 	},
 	{
@@ -92,6 +98,10 @@ local KINDS = {
 	},
 }
 
+-- Opening early in the file, ending later (see the header).
+M.EARLY_SHARE = 0.3
+local THEME_SONGS = {'^主題歌$'}
+
 local function copy(list)
 	local out = {}
 	for i, value in ipairs(list) do out[i] = value end
@@ -111,8 +121,10 @@ function M.kinds()
 end
 
 -- Kind for a chapter title, or nil. Lower-case, trimmed, cut to MAX_TITLE.
--- With `all`, kinds turned off (enabled = false) count too.
-function M.classify(kinds, title, all)
+-- With `all`, kinds turned off (enabled = false) count too. `share`: where
+-- the chapter starts, as a share of the file (0 to 1), or nil when not known;
+-- only a theme song needs it.
+function M.classify(kinds, title, all, share)
 	if type(title) ~= 'string' then return nil end
 	local text = title:sub(1, M.MAX_TITLE):lower():gsub('^%s+', ''):gsub('%s+$', '')
 	for _, kind in ipairs(kinds) do
@@ -124,6 +136,16 @@ function M.classify(kinds, title, all)
 			for _, word in ipairs(kind.words) do
 				if text:find(word, 1, true) then return kind end
 			end
+		end
+	end
+	if type(share) ~= 'number' or share ~= share then return nil end
+	for _, pattern in ipairs(THEME_SONGS) do
+		if text:find(pattern) then
+			local name = share < M.EARLY_SHARE and 'openings' or 'endings'
+			for _, kind in ipairs(kinds) do
+				if kind.name == name and (kind.enabled or all) then return kind end
+			end
+			return nil
 		end
 	end
 	return nil

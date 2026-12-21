@@ -615,7 +615,7 @@ local function ending_start(chapters, duration)
 	local start = nil
 	for _, chapter in ipairs(chapters) do
 		if type(chapter) == 'table' and finite(chapter.time) and chapter.time >= duration * ENDING_SHARE then
-			local kind = chapter_kinds.classify(KINDS, chapter.title)
+			local kind = chapter_kinds.classify(KINDS, chapter.title, false, chapter.time / duration)
 			if kind and kind.name == 'endings' and (not start or chapter.time > start) then start = chapter.time end
 		end
 	end

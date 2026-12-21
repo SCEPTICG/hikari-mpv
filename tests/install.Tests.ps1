@@ -1629,6 +1629,7 @@ Test-Case 'hikari-video.conf: copied when missing, kept, and what the user''s mp
     Assert-Equal (Get-HikariConfOption 'deband') 'deband' 'flag alone'
     Assert-Equal (Get-HikariConfOption 'sub-file-paths-append=subs') 'sub-file-paths' 'list suffix'
     Assert-Equal (Get-HikariConfOption 'sub-file-paths-clr') 'sub-file-paths' 'list action alone'
+    Assert-Equal (Get-HikariConfOption 'hwdec-append=vaapi') 'hwdec' 'append of a list option'
     Assert-Equal (Get-HikariConfOption 'deband-threshold=20') 'deband-threshold' 'not deband'
     Assert-Equal (Get-HikariConfOption '# hwdec=no') $null 'comment'
     Assert-Equal (Get-HikariConfOption '[anime]') $null 'profile header'
@@ -1647,11 +1648,15 @@ Test-Case 'hikari-video.conf: copied when missing, kept, and what the user''s mp
     $cand = New-HikariCandidate -Env (New-FakeEnv $d) -Kind 'folder' -Exe '' -ConfigDir $cfg -Portable $false
     [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261221-120000')
     $t = Get-TestText $video
-    foreach ($line in @('hwdec=auto-safe', 'sub-auto=fuzzy', 'sub-file-paths-append=subs', 'sub-file-paths-append=subtitles')) {
+    foreach ($line in @('hwdec=auto-safe', 'sub-auto=fuzzy')) {
         Assert-True ($t.Contains("`n" + $prefix + $line + "`n")) ('turned off: ' + $line)
     }
     foreach ($line in @('deband=yes', 'deband-threshold=32', 'deband-grain=16', 'demuxer-mkv-subtitle-preroll=yes', 'demuxer-mkv-subtitle-preroll-secs=2')) {
         Assert-True ($t.Contains("`n" + $line + "`n")) ('kept on (only set in a profile, or not at all): ' + $line)
+    }
+    # An append adds to the user's sub-file-paths: never turned off.
+    foreach ($line in @('sub-file-paths-append=subs', 'sub-file-paths-append=subtitles')) {
+        Assert-True ($t.Contains("`n" + $line + "`n")) ('append kept on: ' + $line)
     }
     Assert-Equal $t.Replace($prefix, '') $repoVideo 'only the prefix added, line breaks kept'
     $mpvAfter = Get-TestText (P @($cfg, 'mpv.conf'))
@@ -1673,6 +1678,21 @@ Test-Case 'hikari-video.conf: copied when missing, kept, and what the user''s mp
     Copy-Item -LiteralPath (P @($RepoRoot, 'portable_config', 'hikari-video.conf')) -Destination $video -Force
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 0 'blocks'
     Assert-True ((Get-TestText $video).Contains("`n" + $prefix + "hwdec=auto-safe`n")) 'blocks: hwdec turned off'
+
+    # The user no longer sets hwdec: on again (only hikari's prefix goes).
+    Set-TestFile (P @($cfg, 'mpv.conf')) ("volume=50`r`n" + $BlockB + "`r`n" + $BlockE + "`r`n")
+    $before = Get-TestText $video
+    Set-TestFile $video ($before + "# hwdec=no`n")
+    Update-HikariVideoConf -ConfigDir $cfg
+    $t3 = Get-TestText $video
+    Assert-True ($t3.Contains("`nhwdec=auto-safe`n")) 'turned back on'
+    Assert-True (-not $t3.Contains($prefix)) 'no prefix left'
+    Assert-True ($t3.EndsWith("`n# hwdec=no`n")) 'a # of the user''s stays'
+    Assert-Equal @(Get-ChildItem -LiteralPath $cfg -Force -Filter '*.hikari-tmp.*').Count 0 'no temporary file left'
+    # mpv.conf with a BOM: its first line counts, as mpv reads it.
+    [System.IO.File]::WriteAllBytes((P @($cfg, 'mpv.conf')), ([byte[]](0xEF, 0xBB, 0xBF) + [System.Text.Encoding]::UTF8.GetBytes("hwdec=no`r`n")))
+    Update-HikariVideoConf -ConfigDir $cfg
+    Assert-True ((Get-TestText $video).Contains("`n" + $prefix + "hwdec=auto-safe`n")) 'BOM line of mpv.conf counts'
 
     # CRLF and a BOM kept; a missing file is not created.
     [System.IO.File]::WriteAllBytes($video, ([byte[]](0xEF, 0xBB, 0xBF) + [System.Text.Encoding]::UTF8.GetBytes("# x`r`nhwdec=auto-safe`r`ndeband=yes")))

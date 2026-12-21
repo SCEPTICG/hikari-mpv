@@ -315,10 +315,15 @@ FunctionEnd
 ;   gets the Windows display language, byte for byte as hikari.ps1 writes it
 ;   (hikari's Lua scripts only read LC_ALL, LC_MESSAGES and LANG, which
 ;   Windows does not set). A choice of the user's is kept.
+; - hikari-video.conf (files.nsh installs it when missing): each setting that
+;   the user's own mpv.conf sets is turned off in it, and one it no longer
+;   sets is turned back on, as hikari.ps1 does on an install.
 ; It finds the record files.nsh has just written. No network, no questions,
-; no backup: -Action blocks only rewrites those three files. If it fails,
-; hikari.ps1 puts mpv.conf and input.conf back as they were, and the install
-; goes on (hikari then speaks English until a language is chosen in it).
+; no backup: -Action blocks only rewrites those four files (hikari-language.conf
+; and hikari-video.conf each whole or not at all). If it fails, hikari.ps1 puts
+; mpv.conf and input.conf back as they were (hikari-language.conf and
+; hikari-video.conf are not put back), and the install goes on (hikari then
+; speaks English until a language is chosen in it).
 ; $WINDIR\System32 is SysWOW64 for this 32-bit installer: the 32-bit Windows
 ; PowerShell 5.1, which runs hikari.ps1 the same.
 Function HikariFinishConfig

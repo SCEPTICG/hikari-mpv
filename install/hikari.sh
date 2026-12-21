@@ -315,6 +315,7 @@ hikari_text_en() {
         replaced_old_conf) s='%s replaced: hikari %s wrote it and replaced it on every update. From now on it is kept.' ;;
         language_set) s='hikari language in mpv: %s (the system'"'"'s; change it in mpv with Alt+l).' ;;
         video_setting_off) s='%s: turned off %s, as your mpv.conf sets it.' ;;
+        video_setting_on) s='%s: turned %s back on, as your mpv.conf no longer sets it.' ;;
         removed_stale) s='Removed old hikari file %s.' ;;
         mpvpath_set) s='thumbfast.conf: mpv_path=%s' ;;
         block_updated) s='%s: hikari block written.' ;;
@@ -514,6 +515,7 @@ hikari_text_es() {
         replaced_old_conf) s='%s sustituido: lo escribió hikari %s, que lo sustituía en cada actualización. A partir de ahora se conserva.' ;;
         language_set) s='Idioma de hikari en mpv: %s (el del sistema; cámbialo en mpv con Alt+l).' ;;
         video_setting_off) s='%s: se desactiva %s, porque tu mpv.conf ya lo fija.' ;;
+        video_setting_on) s='%s: se vuelve a activar %s, porque tu mpv.conf ya no lo fija.' ;;
         removed_stale) s='Borrado el fichero antiguo de hikari %s.' ;;
         mpvpath_set) s='thumbfast.conf: mpv_path=%s' ;;
         block_updated) s='%s: bloque de hikari escrito.' ;;
@@ -3002,38 +3004,54 @@ conf_option() {
 # but [default]): the hikari block, with the include of hikari-video.conf, is
 # the last thing in mpv.conf, and in mpv the last line for an option wins, so
 # without this the user's own line would lose. Such a line gets
-# VIDEO_OFF_PREFIX in front; nothing is deleted and nothing is turned back on.
-# Runs on every install and update (a later line of the user's is found on
-# the next one).
+# VIDEO_OFF_PREFIX in front (nothing is deleted); one with that prefix whose
+# option the user no longer sets gets it back without the prefix (only hikari
+# writes that prefix). A list append of hikari's (sub-file-paths-append) is
+# never turned off: it adds to the user's list, it does not replace it. The
+# first line of either file is read without its BOM, as mpv reads it (and the
+# BOM is kept). As Update-HikariVideoConf in hikari.ps1. Runs on every install
+# and update (a later line of the user's is found on the next one).
 update_video_conf() {
-    local path="$CFG/$VIDEO_CONF" own=' ' in_profile=0 changed=0 i=0
-    [ -f "$path" ] && [ -f "$CFG/mpv.conf" ] || return 0
+    local path="$CFG/$VIDEO_CONF" own=' ' in_profile=0 changed=0 i=0 line bom setting off mine
+    [ -f "$path" ] || return 0
     load_file "$CFG/mpv.conf"
     find_block mpv.conf || return 1
     while [ "$i" -lt "$F_COUNT" ]; do
         if outside_block "$i"; then
-            if profile_header "${F_LINE[i]}"; then
+            line=${F_LINE[i]}
+            [ "$i" != 0 ] || line=${line#$'\357\273\277'}
+            if profile_header "$line"; then
                 in_profile=1
                 if [ "$PROFILE_NAME" = default ] || [ -z "$PROFILE_NAME" ]; then in_profile=0; fi
-            elif [ "$in_profile" = 0 ] && conf_option "${F_LINE[i]}"; then
+            elif [ "$in_profile" = 0 ] && conf_option "$line"; then
                 own="$own$CONF_OPTION "
             fi
         fi
         i=$((i + 1))
     done
-    [ "$own" != ' ' ] || return 0
     load_file "$path"
     i=0
     while [ "$i" -lt "$F_COUNT" ]; do
-        if conf_option "${F_LINE[i]}"; then
-            case $own in
-                *" $CONF_OPTION "*)
-                    trim "${F_LINE[i]}"
-                    detail "$(T video_setting_off "$VIDEO_CONF" "$TRIMMED")"
-                    F_LINE[i]=$VIDEO_OFF_PREFIX$TRIMMED
-                    changed=1
-                    ;;
-            esac
+        line=${F_LINE[i]}
+        bom=''
+        if [ "$i" = 0 ] && [ "${line#$'\357\273\277'}" != "$line" ]; then bom=$'\357\273\277'; line=${line#"$bom"}; fi
+        trim "$line"
+        setting=$TRIMMED
+        off=0
+        case $setting in "$VIDEO_OFF_PREFIX"*) off=1; setting=${setting#"$VIDEO_OFF_PREFIX"} ;; esac
+        if conf_option "$setting"; then
+            mine=0
+            case $own in *" $CONF_OPTION "*) mine=1 ;; esac
+            [[ $setting =~ ^[[:space:]]*(--)?[A-Za-z0-9_-]+-[Aa][Pp][Pp][Ee][Nn][Dd][[:space:]]*= ]] && mine=0
+            if [ "$mine" = 1 ] && [ "$off" = 0 ]; then
+                detail "$(T video_setting_off "$VIDEO_CONF" "$setting")"
+                F_LINE[i]=$bom$VIDEO_OFF_PREFIX$setting
+                changed=1
+            elif [ "$off" = 1 ] && [ "$mine" = 0 ]; then
+                detail "$(T video_setting_on "$VIDEO_CONF" "$setting")"
+                F_LINE[i]=$bom$setting
+                changed=1
+            fi
         fi
         i=$((i + 1))
     done

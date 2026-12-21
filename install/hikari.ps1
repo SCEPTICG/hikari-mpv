@@ -473,6 +473,7 @@ $script:HikariStringsEn = @{
     replaced_old_conf     = '{0} replaced: hikari {1} wrote it and replaced it on every update. From now on it is kept.'
     language_set          = 'hikari language in mpv: {0} (the system''s; change it in mpv with Alt+l).'
     video_setting_off     = '{0}: turned off {1}, as your mpv.conf sets it.'
+    video_setting_on      = '{0}: turned {1} back on, as your mpv.conf no longer sets it.'
     removed_stale         = 'Removed old hikari file {0}.'
     mpvpath_set           = 'thumbfast.conf: mpv_path={0}'
     block_updated         = '{0}: hikari block written.'
@@ -672,6 +673,7 @@ $script:HikariStringsEs = @{
     replaced_old_conf     = '{0} sustituido: lo escribi\u00f3 hikari {1}, que lo sustitu\u00eda en cada actualizaci\u00f3n. A partir de ahora se conserva.'
     language_set          = 'Idioma de hikari en mpv: {0} (el del sistema; c\u00e1mbialo en mpv con Alt+l).'
     video_setting_off     = '{0}: se desactiva {1}, porque tu mpv.conf ya lo fija.'
+    video_setting_on      = '{0}: se vuelve a activar {1}, porque tu mpv.conf ya no lo fija.'
     removed_stale         = 'Borrado el fichero antiguo de hikari {0}.'
     mpvpath_set           = 'thumbfast.conf: mpv_path={0}'
     block_updated         = '{0}: bloque de hikari escrito.'
@@ -1890,6 +1892,28 @@ function Write-HikariText {
     }
     else {
         [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($Bom)))
+    }
+}
+
+# Writes like Write-HikariText, but whole or not at all: to a temporary file
+# in the same folder first, then in place of the file (File.Replace keeps its
+# attributes), as hikari.sh's write_file does. A link is written through, as
+# there.
+function Write-HikariTextAtomic {
+    param([string]$Path, [string]$Text, [string]$Encoding = 'utf8', [bool]$Bom = $false)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($null -ne $item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        Write-HikariText -Path $Path -Text $Text -Encoding $Encoding -Bom $Bom
+        return
+    }
+    $tmp = $Path + '.hikari-tmp.' + [guid]::NewGuid().ToString('N')
+    try {
+        Write-HikariText -Path $tmp -Text $Text -Encoding $Encoding -Bom $Bom
+        if ($null -ne $item) { [System.IO.File]::Replace($tmp, $Path, [NullString]::Value) }
+        else { [System.IO.File]::Move($tmp, $Path) }
+    }
+    finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -3363,7 +3387,7 @@ function Initialize-HikariLanguageConf {
         }
     }
     $code = Get-HikariMpvLanguage
-    Write-HikariText -Path $path -Text (Get-HikariLanguageConfText -Code $code)
+    Write-HikariTextAtomic -Path $path -Text (Get-HikariLanguageConfText -Code $code)
     Write-HikariDetail (T 'language_set' @($code))
 }
 
@@ -3385,38 +3409,55 @@ function Get-HikariConfOption {
 # but [default]): the hikari block, with the include of hikari-video.conf, is
 # the last thing in mpv.conf, and in mpv the last line for an option wins, so
 # without this the user's own line would lose. Such a line gets
-# $script:VideoOffPrefix in front; nothing is deleted and nothing is turned
-# back on. Runs on every install and update (a later line of the user's is
-# found on the next one), and with -Action blocks (the Windows installer).
+# $script:VideoOffPrefix in front (nothing is deleted); one with that prefix
+# whose option the user no longer sets gets it back without the prefix (only
+# hikari writes that prefix). A list append of hikari's (sub-file-paths-append)
+# is never turned off: it adds to the user's list, it does not replace it.
+# The first line of mpv.conf is read without its BOM, as mpv reads it
+# (Read-HikariText leaves it out). Runs on every install and update (a later
+# line of the user's is found on the next one), and with -Action blocks (the
+# Windows installer).
 function Update-HikariVideoConf {
     param([string]$ConfigDir)
     $path = Join-HikariPath $ConfigDir $script:VideoConf
     $mpvConf = Join-HikariPath $ConfigDir 'mpv.conf'
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or -not (Test-Path -LiteralPath $mpvConf -PathType Leaf)) { return }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
     $own = @{}
-    $section = $null
-    foreach ($line in @(Get-HikariOutsideLines -Text (Read-HikariText $mpvConf).Text -Name 'mpv.conf')) {
-        $header = Get-HikariProfileHeader $line.Content
-        if ($null -ne $header) { $section = $header; continue }
-        if ($null -ne $section -and $section -cne 'default' -and $section -ne '') { continue }
-        $option = Get-HikariConfOption $line.Content
-        if ($null -ne $option) { $own[$option] = $true }
+    if (Test-Path -LiteralPath $mpvConf -PathType Leaf) {
+        $section = $null
+        foreach ($line in @(Get-HikariOutsideLines -Text (Read-HikariText $mpvConf).Text -Name 'mpv.conf')) {
+            $header = Get-HikariProfileHeader $line.Content
+            if ($null -ne $header) { $section = $header; continue }
+            if ($null -ne $section -and $section -cne 'default' -and $section -ne '') { continue }
+            $option = Get-HikariConfOption $line.Content
+            if ($null -ne $option) { $own[$option] = $true }
+        }
     }
-    if ($own.Count -eq 0) { return }
     $file = Read-HikariText $path
     $out = New-Object System.Text.StringBuilder
     $changed = $false
     foreach ($line in @(Split-HikariLines $file.Text)) {
         $content = $line.Content
-        $option = Get-HikariConfOption $content
-        if ($null -ne $option -and $own.ContainsKey($option)) {
-            $content = $script:VideoOffPrefix + $content.Trim()
-            $changed = $true
-            Write-HikariDetail (T 'video_setting_off' @($script:VideoConf, $line.Content.Trim()))
+        $setting = $content.Trim()
+        $off = $setting.StartsWith($script:VideoOffPrefix, [System.StringComparison]::Ordinal)
+        if ($off) { $setting = $setting.Substring($script:VideoOffPrefix.Length) }
+        $option = Get-HikariConfOption $setting
+        if ($null -ne $option) {
+            $mine = $own.ContainsKey($option) -and $setting -notmatch '^\s*(--)?[A-Za-z0-9_-]+-append\s*='
+            if ($mine -and -not $off) {
+                $content = $script:VideoOffPrefix + $setting
+                $changed = $true
+                Write-HikariDetail (T 'video_setting_off' @($script:VideoConf, $setting))
+            }
+            elseif ($off -and -not $mine) {
+                $content = $setting
+                $changed = $true
+                Write-HikariDetail (T 'video_setting_on' @($script:VideoConf, $setting))
+            }
         }
         [void]$out.Append($content).Append($line.Eol)
     }
-    if ($changed) { Write-HikariText -Path $path -Text $out.ToString() -Encoding $file.Encoding -Bom $file.Bom }
+    if ($changed) { Write-HikariTextAtomic -Path $path -Text $out.ToString() -Encoding $file.Encoding -Bom $file.Bom }
 }
 
 # AnimeJaNai brings its own AI upscaling (and uses Ctrl+1..9 for it).

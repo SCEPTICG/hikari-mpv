@@ -29,12 +29,18 @@ Updating hikari keeps the file as you left it: it is only copied when it is miss
 
 ## Your own mpv.conf comes first
 
-`mpv.conf` loads `hikari-video.conf` from the hikari block at its end, and in mpv the last line for an option wins. So that a line of your own `mpv.conf` is not overridden, the installer turns off in `hikari-video.conf` every setting your `mpv.conf` already has at the top level (not inside a `[profile]`): the line stays, with `# off, your mpv.conf sets it:` in front. With `hwdec=no` in your `mpv.conf`, for example, mpv keeps decoding on the processor. It does this on every install and update, and the Windows installer too.
+`mpv.conf` loads `hikari-video.conf` from the hikari block at its end, and in mpv the last line for an option wins. So that a line of your own `mpv.conf` is not overridden, the installer turns off in `hikari-video.conf` every setting your `mpv.conf` already has at the top level (not inside a `[profile]`): the line stays, with `# off, your mpv.conf sets it:` in front. With `hwdec=no` in your `mpv.conf`, for example, mpv keeps decoding on the processor. It does this on every install and update, and the Windows installer too. When your `mpv.conf` no longer sets that option, the next run takes the mark away and the line is on again; only hikari writes that mark, so a `#` of your own stays. The `sub-file-paths-append` lines are never turned off: they add `subs` and `subtitles` to your own `sub-file-paths` instead of replacing it.
 
-A line you add to `mpv.conf` later only counts from the next update. Until then, put a `#` in front of that setting in `hikari-video.conf`, or change it there instead. The same goes for settings in files your `mpv.conf` includes, which the installer does not read.
+A line you add to `mpv.conf` later only counts from the next update. Until then, put a `#` in front of that setting in `hikari-video.conf`, or change it there instead. The installer does not see these either, so do the same for them:
+
+- settings in files your `mpv.conf` includes;
+- settings inside a profile of your own that your `mpv.conf` turns on at the top level with `profile=<name>` (only the `profile` line is seen, not what the profile sets).
+
+To turn a setting back on by hand, delete the `# off, your mpv.conf sets it: ` in front of it (or the `#` you put there).
 
 ## Notes
 
 - `sub-file-paths` names folders in lower case only: Windows and macOS do not tell `Subs` from `subs`, and naming both would load every subtitle twice. On Linux, where they are different folders, add `sub-file-paths-append=Subs` (the file has that line ready, with a `#` in front) if your folders are named so.
 - Thumbnails on the timeline (thumbfast) decode with their own setting in `script-opts/thumbfast.conf` (`hwdec=yes`), not with this one.
+- Not a setting of this file, but of the same release: chapters named `アバン` or `アバンタイトル` (the scene before the opening, like `Avant`) count as an intro, so the [automatic skip](skip.md#automatic-skip) skips them with *Openings* on. Turn intros off with `intros=no` in `script-opts/hikari-skip.conf` to watch them.
 - [Anime4K](anime4k.md) works the same with hardware decoding on, and on battery it still switches to its lighter shaders.

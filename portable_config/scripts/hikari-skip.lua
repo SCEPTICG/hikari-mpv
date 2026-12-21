@@ -441,9 +441,17 @@ local KIND_RANK = {[NEXT_KIND] = #KINDS + 1}
 for i, kind in ipairs(KINDS) do KIND_RANK[kind] = i end
 
 -- Kind for a chapter title, or nil (see hikari-chapters.lua). With `all`,
--- kinds turned off in the options count too.
-local function classify(title, all)
-	return chapter_kinds.classify(KINDS, title, all)
+-- kinds turned off in the options count too. `share`: where the chapter
+-- starts as a share of the file, for a theme song (nil: not known).
+local function classify(title, all, share)
+	return chapter_kinds.classify(KINDS, title, all, share)
+end
+
+-- Where a chapter at `time` starts, as a share of a file of `duration`
+-- seconds, or nil while the duration is unknown.
+local function share_of(time, duration)
+	if type(duration) == 'number' and duration > 0 and duration < math.huge then return time / duration end
+	return nil
 end
 
 -- Does a recap chapter at `time` count? Only at the start of the file: a
@@ -473,7 +481,7 @@ local function build_ranges(chapters, duration)
 	end)
 	local ranges = {}
 	for i, chapter in ipairs(list) do
-		local kind = classify(chapter.title)
+		local kind = classify(chapter.title, false, share_of(chapter.time, duration))
 		local nxt = list[i + 1]
 		if kind and kind.name == 'recaps' and not recap_counts(chapter.time, duration) then kind = nil end
 		if kind and (nxt or not kind.requires_next) then
@@ -491,10 +499,11 @@ end
 -- opening song) or its ending with chapters, whatever the options say? Then
 -- AniSkip is not asked. Outros and recaps do not count: a file with only a
 -- Recap chapter still gets AniSkip's opening and ending (as before recaps).
+-- A theme song counts wherever it is (an opening or an ending: share 0).
 local function has_skip_chapters(chapters)
 	if type(chapters) ~= 'table' then return false end
 	for _, chapter in ipairs(chapters) do
-		local kind = type(chapter) == 'table' and classify(chapter.title, true)
+		local kind = type(chapter) == 'table' and classify(chapter.title, true, 0)
 		if kind and kind.name ~= 'outros' and kind.name ~= 'recaps' then return true end
 	end
 	return false
