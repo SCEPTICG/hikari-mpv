@@ -40,6 +40,7 @@ Everything lives in the player's config folder (the one the installer showed you
 | `script-opts/hikari-sublines.conf` | [Subtitle search](features/subtitle-search.md): on/off and the ffmpeg that reads subtitles inside the video. Kept on update. |
 | `script-opts/hikari-speed.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-palettes.conf`, `hikari-media-language.conf` | On/off for the speed menu, subtitle styles, Anime4K upscaling, palettes and audio and subtitles by language (see [Turn off what you don't use](#turn-off-what-you-dont-use)). Kept on update. |
 | `hikari-palette.conf`, `hikari-subs.conf`, `hikari-upscale.conf`, `hikari-language.conf` | Your chosen palette, subtitle style, Anime4K mode and quality, and language, saved by the menus. Kept on update. |
+| `hikari-video.conf` | [Video and subtitle settings](features/video.md): hardware decoding, debanding, subtitles after a seek and in subtitle folders. Yours to edit; kept on update. |
 | `hikari-skip.txt` | The automatic skip picked with `Alt+S`. Wins over `hikari-skip.conf` while it exists; kept on update, deleted on uninstall. |
 | `hikari-resume.json` | The continue watching list: where you left each file and series. Not in the installer's backups; deleted on uninstall. |
 | `hikari-tracks.json` | The audio and subtitles you picked by hand for each series (see [Languages](features/language.md#the-same-tracks-for-the-whole-series)). Not in the installer's backups; deleted on uninstall. |

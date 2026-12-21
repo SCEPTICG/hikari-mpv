@@ -215,6 +215,12 @@ $script:ShadersDir = 'shaders'
 $script:ShadersDisabledDir = 'shaders-desactivados'
 $script:UpscaleConf = 'hikari-upscale.conf'
 $script:LanguageConf = 'hikari-language.conf'
+# Video and subtitle settings (hwdec, deband, subtitles), copied when missing
+# like the choice files. What hikari puts in front of a setting of it that the
+# user's own mpv.conf also sets (Update-HikariVideoConf): the include comes
+# last in mpv.conf, and in mpv the last line for an option wins.
+$script:VideoConf = 'hikari-video.conf'
+$script:VideoOffPrefix = '# off, your mpv.conf sets it: '
 # The languages of hikari in mpv: those of uosc 5.13 (script-modules/hikari-i18n.lua).
 $script:MpvLanguages = @('en', 'es-ES', 'es-419', 'de', 'fr', 'it', 'pl', 'pt-BR', 'pt-PT', 'ro', 'ru', 'tr', 'uk', 'zh-HK', 'zh-hans')
 # What hikari puts in front of a line of the user's it turns off (never deleted).
@@ -247,6 +253,7 @@ $script:BlockEnd = '# <<< hikari <<<'
 $script:MpvConfLines = @(
     'osc=no',
     'osd-bar=no',
+    'include="~~/hikari-video.conf"',
     'include="~~/hikari-palette.conf"',
     'include="~~/hikari-subs.conf"',
     'include="~~/hikari-upscale.conf"',
@@ -270,7 +277,7 @@ $script:InputBindings = @(
 # hikari-upscale.conf (with the quality that suits the graphics card) and
 # hikari-language.conf (with the system language) are written by the installer
 # itself, the others are copied from the hikari files.
-$script:UserChoiceFiles = @('hikari-palette.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-language.conf')
+$script:UserChoiceFiles = @('hikari-palette.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-language.conf', 'hikari-video.conf')
 
 # script-opts that are not named hikari-*: removed on uninstall only if hikari put them there.
 $script:SharedConfs = @('uosc.conf', 'thumbfast.conf')
@@ -339,13 +346,13 @@ $script:SoscConfFiles = @('skip', 'title', 'update')
 # shaders-desactivados, which is copied.
 $script:BackupItems = @(
     'mpv.conf', 'input.conf', 'scripts', 'script-opts', 'script-modules', 'fonts',
-    'hikari-palette.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-language.conf', 'hikari-installed.txt',
+    'hikari-palette.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-language.conf', 'hikari-video.conf', 'hikari-installed.txt',
     'scripts-desactivados', 'hikari-originales', 'shaders-desactivados',
     'sosc-palette.conf', 'sosc-subs.conf', 'sosc-upscale.conf', 'sosc-installed.txt', 'sosc-originales', 'sosc-update.txt'
 )
 
 # Signs that a folder belongs to mpv (any of them is enough).
-$script:MpvConfigFiles = @('mpv.conf', 'input.conf', 'hikari-installed.txt', 'hikari-palette.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-language.conf')
+$script:MpvConfigFiles = @('mpv.conf', 'input.conf', 'hikari-installed.txt', 'hikari-palette.conf', 'hikari-subs.conf', 'hikari-upscale.conf', 'hikari-language.conf', 'hikari-video.conf')
 $script:MpvConfigDirs = @('scripts', 'script-opts')
 $script:PlayerExes = @('mpvnet.exe', 'mpv.exe')
 
@@ -465,6 +472,7 @@ $script:HikariStringsEn = @{
     kept_user_file        = '{0} already exists: kept (it holds your choice).'
     replaced_old_conf     = '{0} replaced: hikari {1} wrote it and replaced it on every update. From now on it is kept.'
     language_set          = 'hikari language in mpv: {0} (the system''s; change it in mpv with Alt+l).'
+    video_setting_off     = '{0}: turned off {1}, as your mpv.conf sets it.'
     removed_stale         = 'Removed old hikari file {0}.'
     mpvpath_set           = 'thumbfast.conf: mpv_path={0}'
     block_updated         = '{0}: hikari block written.'
@@ -481,7 +489,7 @@ $script:HikariStringsEn = @{
     ask_remove_uosc       = 'Remove uosc too?'
     ask_remove_thumbfast  = 'Remove thumbfast too?'
     ask_restore           = 'Move back the interfaces hikari set aside ({0})?'
-    ask_delete_choices    = 'Delete your saved palette, subtitle, upscaling and language choices (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf)?'
+    ask_delete_choices    = 'Delete your saved palette, subtitle, upscaling and language choices and your video settings (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf, hikari-video.conf)?'
     restore_skipped       = '{0} not moved back: {1} already exists.'
     conf_restored         = '{0}: your version from before hikari was put back.'
     conf_left             = '{0} was there before hikari and is left as it is now. Your earlier version is in {1}.'
@@ -663,6 +671,7 @@ $script:HikariStringsEs = @{
     kept_user_file        = '{0} ya existe: se conserva (guarda tu elecci\u00f3n).'
     replaced_old_conf     = '{0} sustituido: lo escribi\u00f3 hikari {1}, que lo sustitu\u00eda en cada actualizaci\u00f3n. A partir de ahora se conserva.'
     language_set          = 'Idioma de hikari en mpv: {0} (el del sistema; c\u00e1mbialo en mpv con Alt+l).'
+    video_setting_off     = '{0}: se desactiva {1}, porque tu mpv.conf ya lo fija.'
     removed_stale         = 'Borrado el fichero antiguo de hikari {0}.'
     mpvpath_set           = 'thumbfast.conf: mpv_path={0}'
     block_updated         = '{0}: bloque de hikari escrito.'
@@ -679,7 +688,7 @@ $script:HikariStringsEs = @{
     ask_remove_uosc       = '\u00bfQuitar tambi\u00e9n uosc?'
     ask_remove_thumbfast  = '\u00bfQuitar tambi\u00e9n thumbfast?'
     ask_restore           = '\u00bfDevolver a su sitio las interfaces que hikari apart\u00f3 ({0})?'
-    ask_delete_choices    = '\u00bfBorrar tus elecciones guardadas de paleta, subt\u00edtulos, escalado e idioma (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf)?'
+    ask_delete_choices    = '\u00bfBorrar tus elecciones guardadas de paleta, subt\u00edtulos, escalado e idioma y tus ajustes de v\u00eddeo (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf, hikari-video.conf)?'
     restore_skipped       = '{0} no se devuelve: ya existe {1}.'
     conf_restored         = '{0}: se ha devuelto tu versi\u00f3n de antes de hikari.'
     conf_left             = '{0} ya exist\u00eda antes de hikari y se deja como est\u00e1 ahora. Tu versi\u00f3n anterior est\u00e1 en {1}.'
@@ -3358,6 +3367,58 @@ function Initialize-HikariLanguageConf {
     Write-HikariDetail (T 'language_set' @($code))
 }
 
+# The option a line of mpv.conf sets, in the form Update-HikariVideoConf
+# compares: lower case, without a leading '--' or 'no-' or a list suffix
+# (sub-file-paths-append is sub-file-paths). $null for an empty line, a
+# comment or a [profile] header.
+function Get-HikariConfOption {
+    param([string]$Line)
+    $m = [regex]::Match($Line, '^\s*(?:--)?([A-Za-z0-9][A-Za-z0-9_-]*)\s*(?:[=#]|\s|$)')
+    if (-not $m.Success) { return $null }
+    $name = $m.Groups[1].Value.ToLowerInvariant()
+    if ($name.StartsWith('no-', [System.StringComparison]::Ordinal)) { $name = $name.Substring(3) }
+    return ($name -replace '-(append|add|set|pre|clr|remove|del|toggle)\z', '')
+}
+
+# Turns off, in hikari-video.conf, each setting that the user's mpv.conf also
+# sets at the top level (outside the hikari block, and outside any [profile]
+# but [default]): the hikari block, with the include of hikari-video.conf, is
+# the last thing in mpv.conf, and in mpv the last line for an option wins, so
+# without this the user's own line would lose. Such a line gets
+# $script:VideoOffPrefix in front; nothing is deleted and nothing is turned
+# back on. Runs on every install and update (a later line of the user's is
+# found on the next one), and with -Action blocks (the Windows installer).
+function Update-HikariVideoConf {
+    param([string]$ConfigDir)
+    $path = Join-HikariPath $ConfigDir $script:VideoConf
+    $mpvConf = Join-HikariPath $ConfigDir 'mpv.conf'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or -not (Test-Path -LiteralPath $mpvConf -PathType Leaf)) { return }
+    $own = @{}
+    $section = $null
+    foreach ($line in @(Get-HikariOutsideLines -Text (Read-HikariText $mpvConf).Text -Name 'mpv.conf')) {
+        $header = Get-HikariProfileHeader $line.Content
+        if ($null -ne $header) { $section = $header; continue }
+        if ($null -ne $section -and $section -cne 'default' -and $section -ne '') { continue }
+        $option = Get-HikariConfOption $line.Content
+        if ($null -ne $option) { $own[$option] = $true }
+    }
+    if ($own.Count -eq 0) { return }
+    $file = Read-HikariText $path
+    $out = New-Object System.Text.StringBuilder
+    $changed = $false
+    foreach ($line in @(Split-HikariLines $file.Text)) {
+        $content = $line.Content
+        $option = Get-HikariConfOption $content
+        if ($null -ne $option -and $own.ContainsKey($option)) {
+            $content = $script:VideoOffPrefix + $content.Trim()
+            $changed = $true
+            Write-HikariDetail (T 'video_setting_off' @($script:VideoConf, $line.Content.Trim()))
+        }
+        [void]$out.Append($content).Append($line.Eol)
+    }
+    if ($changed) { Write-HikariText -Path $path -Text $out.ToString() -Encoding $file.Encoding -Bom $file.Bom }
+}
+
 # AnimeJaNai brings its own AI upscaling (and uses Ctrl+1..9 for it).
 function Test-HikariAnimeJaNai {
     param($Candidate, [string]$ConfigDir)
@@ -4593,6 +4654,7 @@ function Install-HikariTarget {
             }
         }
         Initialize-HikariLanguageConf -ConfigDir $config
+        Update-HikariVideoConf -ConfigDir $config
         foreach ($oldFile in $oldFiles) {
             if ($installed -contains $oldFile -or
                 $oldFile -notmatch '^scripts/hikari-[^/\\]+\.lua\z|^script-opts/hikari-[^/\\]+\.conf\z|^script-modules/hikari-[^/\\]+\.lua\z') { continue }
@@ -5550,6 +5612,14 @@ function Invoke-HikariMain {
         # the blocks failed, but only where hikari is installed.
         if ($installed) {
             try { Initialize-HikariLanguageConf -ConfigDir $dir }
+            catch {
+                Write-HikariError (T 'target_failed' @($folders[0], $_.Exception.Message))
+                $code = 1
+            }
+            # The installer copies hikari-video.conf when missing (as on an
+            # update from a version without it): what the user's mpv.conf
+            # sets is turned off in it, as an install does.
+            try { Update-HikariVideoConf -ConfigDir $dir }
             catch {
                 Write-HikariError (T 'target_failed' @($folders[0], $_.Exception.Message))
                 $code = 1

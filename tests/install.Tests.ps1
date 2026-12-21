@@ -563,7 +563,7 @@ Test-Case 'incomplete or repeated block is refused' {
 
 Test-Case 'mpv.conf block: options, includes last, [default] after a profile' {
     $b = Get-HikariMpvConfBlock "sub-font=Arial`n"
-    Assert-Equal ([string]::Join('|', $b.Lines)) 'osc=no|osd-bar=no|include="~~/hikari-palette.conf"|include="~~/hikari-subs.conf"|include="~~/hikari-upscale.conf"|include="~~/hikari-language.conf"' 'lines'
+    Assert-Equal ([string]::Join('|', $b.Lines)) 'osc=no|osd-bar=no|include="~~/hikari-video.conf"|include="~~/hikari-palette.conf"|include="~~/hikari-subs.conf"|include="~~/hikari-upscale.conf"|include="~~/hikari-language.conf"' 'lines'
     Assert-True (-not ($b.Lines -contains 'border=no')) 'no border=no'
     $b = Get-HikariMpvConfBlock "vo=gpu`n[anime]`nprofile-cond=1`n"
     Assert-Equal $b.Lines[0] '[default]' 'default section'
@@ -1252,6 +1252,7 @@ Test-Case 'install, update and uninstall on an AnimeJaNai-like folder' {
     Assert-Equal (Get-TestText (P @($cfg, 'script-opts', 'uosc.conf'))) (Get-TestText (P @($RepoRoot, 'portable_config', 'script-opts', 'uosc.conf'))) 'uosc.conf from hikari'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-palette.conf'))) "# my palette`n" 'palette choice kept'
     Assert-Equal (Get-TestText (P @($cfg, 'hikari-subs.conf'))) (Get-TestText (P @($RepoRoot, 'portable_config', 'hikari-subs.conf'))) 'subs default copied'
+    Assert-Equal (Get-TestText (P @($cfg, 'hikari-video.conf'))) (Get-TestText (P @($RepoRoot, 'portable_config', 'hikari-video.conf'))) 'video settings copied whole (the user''s mpv.conf sets none of them)'
     $thumbConf = Get-TestText (P @($cfg, 'script-opts', 'thumbfast.conf'))
     Assert-True ($thumbConf.Contains('network=yes')) 'thumbfast.conf from hikari'
     Assert-True ($thumbConf.Contains('mpv_path=' + $exe)) 'mpv_path'
@@ -1515,6 +1516,7 @@ Test-Case 'uninstall answers can remove the saved choices and warn about include
     finally { Remove-Item Function:\Read-HikariLine; $script:NonInteractive = $true }
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'hikari-palette.conf')))) 'palette deleted'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'hikari-language.conf')))) 'language deleted'
+    Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'hikari-video.conf')))) 'video settings deleted'
     Assert-True (@($script:HikariWarnings | Where-Object { $_ -like '*hikari-palette.conf*' }).Count -ge 1) 'include warning'
     Assert-Equal (Get-TestText (P @($cfg, 'mpv.conf'))) "include=`"~~/hikari-palette.conf`"`n" 'user line untouched'
 }
@@ -1618,6 +1620,75 @@ Test-Case '-Action blocks: only the blocks of mpv.conf and input.conf (put back 
     Remove-Item -LiteralPath (P @($cfg, 'mpv.conf'))
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 1 'broken input.conf, no mpv.conf'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'mpv.conf')))) 'mpv.conf not left behind'
+}
+
+Test-Case 'hikari-video.conf: copied when missing, kept, and what the user''s mpv.conf sets is turned off' {
+    Assert-Equal (Get-HikariConfOption 'hwdec=no') 'hwdec' 'plain'
+    Assert-Equal (Get-HikariConfOption "  --HWDEC = vaapi # mine") 'hwdec' 'dashes, case, blanks, comment'
+    Assert-Equal (Get-HikariConfOption 'no-deband') 'deband' 'no- flag'
+    Assert-Equal (Get-HikariConfOption 'deband') 'deband' 'flag alone'
+    Assert-Equal (Get-HikariConfOption 'sub-file-paths-append=subs') 'sub-file-paths' 'list suffix'
+    Assert-Equal (Get-HikariConfOption 'sub-file-paths-clr') 'sub-file-paths' 'list action alone'
+    Assert-Equal (Get-HikariConfOption 'deband-threshold=20') 'deband-threshold' 'not deband'
+    Assert-Equal (Get-HikariConfOption '# hwdec=no') $null 'comment'
+    Assert-Equal (Get-HikariConfOption '[anime]') $null 'profile header'
+    Assert-Equal (Get-HikariConfOption '   ') $null 'blank'
+    $prefix = $script:VideoOffPrefix
+    $repoVideo = Get-TestText (P @($RepoRoot, 'portable_config', 'hikari-video.conf'))
+    Assert-True (-not $repoVideo.Contains($prefix)) 'the shipped copy has nothing turned off'
+
+    # Install: the copy, with what the user's mpv.conf sets at the top level turned off.
+    $d = New-TestDir 'videoconf'
+    $art = New-FakeArtifacts (P @($d, 'dl'))
+    $cfg = P @($d, 'mpv')
+    $video = P @($cfg, 'hikari-video.conf')
+    $userConf = "hwdec=no`r`n--sub-file-paths=mine`r`n[anime]`r`ndeband=no`r`ndemuxer-mkv-subtitle-preroll=no`r`n[default]`r`nsub-auto=exact`r`n"
+    Set-TestFile (P @($cfg, 'mpv.conf')) $userConf
+    $cand = New-HikariCandidate -Env (New-FakeEnv $d) -Kind 'folder' -Exe '' -ConfigDir $cfg -Portable $false
+    [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261221-120000')
+    $t = Get-TestText $video
+    foreach ($line in @('hwdec=auto-safe', 'sub-auto=fuzzy', 'sub-file-paths-append=subs', 'sub-file-paths-append=subtitles')) {
+        Assert-True ($t.Contains("`n" + $prefix + $line + "`n")) ('turned off: ' + $line)
+    }
+    foreach ($line in @('deband=yes', 'deband-threshold=32', 'deband-grain=16', 'demuxer-mkv-subtitle-preroll=yes', 'demuxer-mkv-subtitle-preroll-secs=2')) {
+        Assert-True ($t.Contains("`n" + $line + "`n")) ('kept on (only set in a profile, or not at all): ' + $line)
+    }
+    Assert-Equal $t.Replace($prefix, '') $repoVideo 'only the prefix added, line breaks kept'
+    $mpvAfter = Get-TestText (P @($cfg, 'mpv.conf'))
+    Assert-True ($mpvAfter.StartsWith($userConf)) 'the user''s mpv.conf lines untouched'
+    Assert-True ($mpvAfter.Contains('include="~~/hikari-video.conf"')) 'include in the block'
+    Assert-True ($mpvAfter.IndexOf('include="~~/hikari-video.conf"') -gt $mpvAfter.IndexOf('sub-auto=exact')) 'the include comes after the user''s lines'
+
+    # Update: the user's own changes kept; a line added to mpv.conf since is turned off too.
+    $mine = $t.Replace("`ndeband-threshold=32`n", "`ndeband-threshold=20`n# mine`n")
+    Set-TestFile $video $mine
+    Set-TestFile (P @($cfg, 'mpv.conf')) ("deband-threshold=40`r`n" + $mpvAfter)
+    [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261221-120100')
+    $t2 = Get-TestText $video
+    Assert-Equal $t2 $mine.Replace("`ndeband-threshold=20`n", "`n" + $prefix + "deband-threshold=20`n") 'kept, with the new line of mpv.conf turned off'
+    Update-HikariVideoConf -ConfigDir $cfg
+    Assert-Equal (Get-TestText $video) $t2 'nothing turned off twice'
+
+    # -Action blocks (the Windows installer, which copies the file when missing).
+    Copy-Item -LiteralPath (P @($RepoRoot, 'portable_config', 'hikari-video.conf')) -Destination $video -Force
+    Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 0 'blocks'
+    Assert-True ((Get-TestText $video).Contains("`n" + $prefix + "hwdec=auto-safe`n")) 'blocks: hwdec turned off'
+
+    # CRLF and a BOM kept; a missing file is not created.
+    [System.IO.File]::WriteAllBytes($video, ([byte[]](0xEF, 0xBB, 0xBF) + [System.Text.Encoding]::UTF8.GetBytes("# x`r`nhwdec=auto-safe`r`ndeband=yes")))
+    Update-HikariVideoConf -ConfigDir $cfg
+    Assert-True (Test-HasBom $video) 'BOM kept'
+    Assert-Equal (Get-TestText $video) ("# x`r`n" + $prefix + "hwdec=auto-safe`r`ndeband=yes") 'CRLF and no final line break kept'
+    Remove-Item -LiteralPath $video
+    Update-HikariVideoConf -ConfigDir $cfg
+    Assert-True (-not (Test-Path -LiteralPath $video)) 'not created by Update-HikariVideoConf'
+
+    # Uninstall with the default answers keeps it, like the other choices.
+    [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261221-120200')
+    Assert-True (Test-Path -LiteralPath $video -PathType Leaf) 'copied again when missing'
+    [void](Uninstall-HikariTarget -Candidate $cand -Stamp '20261221-120300')
+    Assert-True (Test-Path -LiteralPath $video -PathType Leaf) 'kept on uninstall by default'
+    Assert-True (-not (Get-TestText (P @($cfg, 'mpv.conf'))).Contains('hikari-video.conf')) 'include gone with the block'
 }
 
 Test-Case 'interactive: menu, no player found, typed folder, then uninstall from the list' {
@@ -1753,7 +1824,7 @@ Test-Case 'uninstall finishes when hikari-originales was deleted by hand' {
     Assert-Equal @(Get-ChildItem -LiteralPath (P @($cfg, 'script-opts')) -Filter 'hikari-*').Count 0 'hikari options gone'
     Assert-True (Test-Path -LiteralPath (P @($cfg, 'script-opts', 'uosc.conf'))) 'uosc.conf left (the earlier one is in the backup)'
     $left = @(Get-ChildItem -LiteralPath $cfg -Recurse -Force -File | ForEach-Object { Get-HikariRelativePath -Path $_.FullName -Root $cfg } | Sort-Object)
-    Assert-Equal ([string]::Join(',', $left)) 'hikari-language.conf,hikari-palette.conf,hikari-subs.conf,hikari-upscale.conf,mpv.conf,script-opts/uosc.conf' 'only the user files and the saved choices are left'
+    Assert-Equal ([string]::Join(',', $left)) 'hikari-language.conf,hikari-palette.conf,hikari-subs.conf,hikari-upscale.conf,hikari-video.conf,mpv.conf,script-opts/uosc.conf' 'only the user files and the saved choices are left'
     Assert-Equal (Get-TestText (P @($cfg, 'mpv.conf'))) "volume=50`n" 'mpv.conf as before'
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'input.conf')))) 'input.conf created by hikari removed'
 }

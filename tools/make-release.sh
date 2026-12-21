@@ -118,6 +118,7 @@ for f in portable_config/scripts/hikari-palettes.lua portable_config/script-modu
     portable_config/script-modules/hikari-chapters.lua portable_config/script-modules/hikari-release.lua \
     portable_config/script-modules/hikari-menu.lua portable_config/script-modules/hikari-files.lua \
     portable_config/hikari-palette.conf portable_config/hikari-subs.conf portable_config/hikari-language.conf \
+    portable_config/hikari-video.conf \
     portable_config/script-opts portable_config/script-opts/suji.conf LICENSE README.md install/hikari.ps1 install/hikari.sh; do
     git cat-file -e "HEAD:$f" 2>/dev/null || die "$f is not in the commit"
 done
