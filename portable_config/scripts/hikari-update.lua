@@ -1,13 +1,16 @@
--- hikari-update: tells you when a new hikari release is out. It only tells you:
--- it never downloads or installs anything.
+-- hikari-update: tells you when a new hikari release is out. It only tells you,
+-- except in the hikari of the Windows installer (mpv and hikari in one
+-- package), where the menu can also download and install it when asked
+-- ("Update now"); never on its own.
 --
 -- When there is a newer release than the installed one, the first file opened
 -- shows "hikari X.Y.Z is out · Alt+u" for a few seconds, and a button
 -- appears in uosc's controls bar (uosc.conf shows it while
 -- user-data/hikari_update/available is true, mpv 0.36+). The button, or Alt+u,
 -- opens a menu with: the release notes in the browser, copying the update
--- command (PowerShell on Windows, a terminal elsewhere) and "Don't remind me of
--- this version", which stops the notice for that version only. Without uosc
+-- command (PowerShell on Windows, a terminal elsewhere; "Update now" instead in
+-- the Windows installer's package) and "Don't remind me of this version",
+-- which stops the notice for that version only. Without uosc
 -- there is no button, and the menu opens in mpv's own selector
 -- (script-modules/hikari-menu.lua). Texts follow hikari's language
 -- (hikari-i18n).
@@ -19,6 +22,27 @@
 --                (enabled=yes|no, interval_hours=<hours, at least 1>)
 --   enabled=no:  no request at all, no notice, no button, and nothing
 --                registered (Alt+u does nothing).
+--
+-- "Update now" (Windows, and only when the record says hikari_install=bundle,
+-- which tools/build-installer.sh writes; installs made by hikari.ps1 or
+-- hikari.sh keep copying the command):
+--   1. Downloads hikari-setup-X.Y.Z.exe and its .minisig from the release of
+--      the newer version found (X.Y.Z checked as everywhere here), with
+--      System32\curl.exe, its arguments in a list (no shell), https only, also
+--      for redirects, into %LOCALAPPDATA%\hikari\update\X.Y.Z\ (made by curl;
+--      never the video's folder or the current one). The files of an earlier
+--      try are removed first.
+--   2. Checks the signature with the minisign.exe of the package
+--      (<mpv folder>\minisign\minisign.exe, from ~~exe_dir/) and the public
+--      key below, which is also on the website. The trusted comment, which the
+--      signature covers, must be exactly the file name: an older installer,
+--      validly signed, cannot pass for a newer one. Anything else and nothing
+--      is run.
+--   3. Starts the installer, detached, with /S /RELAUNCH (silent, and hikari
+--      opens again when it is done; it waits for mpv to close), then quits
+--      with quit-watch-later, so the file opens again where it was left.
+--   SystemRoot, LOCALAPPDATA and the mpv folder must be plain drive paths
+--   (as SystemRoot below); otherwise nothing is downloaded or run.
 --
 -- Decisions:
 -- - Installed version: the `hikari_version=X.Y.Z` line of ~~/hikari-installed.txt,
@@ -123,6 +147,11 @@ local MENU_TYPE = 'hikari-update'
 local AVAILABLE_PROP = 'user-data/hikari_update/available'
 
 local LATEST_URL = 'https://github.com/SCEPTICG/hikari-mpv/releases/latest'
+local DOWNLOAD_URL_PREFIX = 'https://github.com/SCEPTICG/hikari-mpv/releases/download/'
+-- minisign public key of the Windows installers (docs/install/windows.md has
+-- the same one). The secret key never leaves the machine that signs them.
+local INSTALLER_PUBLIC_KEY = 'RWRQrNbFHRyNvAR3dM9cFqikZ9CoRPMvftRcgS3pbzTazidB5V3xjf49'
+local DOWNLOAD_TIMEOUT = 600   -- seconds, --max-time of each installer download
 local TAG_URL_PREFIX = 'https://github.com/SCEPTICG/hikari-mpv/releases/tag/'
 local UPDATE_COMMANDS = {
 	windows = 'irm https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.ps1 | iex',
@@ -238,15 +267,17 @@ local function parse_key_values(content)
 	return values
 end
 
--- The installed hikari version ("X.Y.Z", the base release for a test build)
--- and how to name it (the record's text for a test build); nil without a
--- record, for `dev` or an old preview-<commit>.
+-- The installed hikari version ("X.Y.Z", the base release for a test build),
+-- how to name it (the record's text for a test build) and whether it is the
+-- Windows installer's package (hikari_install=bundle); nil without a record,
+-- for `dev` or an old preview-<commit>.
 local function installed_version()
 	local values = parse_key_values(read_small(expand(RECORD_PATH)))
+	local bundle = values.hikari_install == 'bundle'
 	local release = normalize(values.hikari_version)
-	if release then return release, release end
+	if release then return release, release, bundle end
 	local base = dev_base(values.hikari_version)
-	if base then return base, values.hikari_version end
+	if base then return base, values.hikari_version, bundle end
 	return nil
 end
 
@@ -292,13 +323,20 @@ local function platform()
 	return 'linux'
 end
 
+-- A plain drive path such as C:\Windows (one trailing backslash dropped), nil
+-- for anything else: no quotes, no UNC or relative path, no %, no empty part.
+local function plain_drive_path(path)
+	if type(path) ~= 'string' then return nil end
+	path = path:gsub('\\$', '')
+	if not path:match('^%a:\\[^%c"/:*?<>|%%]+$') or path:match('\\\\') or path:match('\\$') then return nil end
+	return path
+end
+
 -- Windows: the System32 folder from SystemRoot, nil unless SystemRoot is a
 -- plain drive path such as C:\Windows (one trailing backslash is dropped).
 local function system32()
-	local root = os.getenv('SystemRoot')
-	if type(root) ~= 'string' then return nil end
-	root = root:gsub('\\$', '')
-	if not root:match('^%a:\\[^%c"/:*?<>|%%]+$') or root:match('\\\\') or root:match('\\$') then return nil end
+	local root = plain_drive_path(os.getenv('SystemRoot'))
+	if not root then return nil end
 	return root .. '\\System32'
 end
 
@@ -371,11 +409,72 @@ local function clipboard_tools(p)
 end
 
 -- ---------------------------------------------------------------------------
+-- Update now (the Windows installer's package)
+-- ---------------------------------------------------------------------------
+
+-- The installer of a version and its download address, nil when `version`
+-- is not one. Only [0-9.] come from the version.
+local function setup_name(version)
+	version = normalize(version)
+	if not version then return nil end
+	return 'hikari-setup-' .. version .. '.exe'
+end
+
+local function setup_url(version)
+	local name = setup_name(version)
+	if not name then return nil end
+	return DOWNLOAD_URL_PREFIX .. 'v' .. normalize(version) .. '/' .. name
+end
+
+-- Where the installer of `version` and its signature go, and the minisign.exe
+-- that checks them: {dir, exe, sig, minisign}. nil when LOCALAPPDATA or the
+-- mpv folder is not a plain drive path, or the version is not one.
+local function update_paths(version)
+	local name = setup_name(version)
+	local local_app_data = plain_drive_path(os.getenv('LOCALAPPDATA'))
+	local exe_dir = expand('~~exe_dir/')
+	if exe_dir then exe_dir = plain_drive_path((exe_dir:gsub('/', '\\'))) end
+	if not name or not local_app_data or not exe_dir then return nil end
+	local dir = local_app_data .. '\\hikari\\update\\' .. normalize(version)
+	return {
+		dir = dir,
+		exe = dir .. '\\' .. name,
+		sig = dir .. '\\' .. name .. '.minisig',
+		minisign = exe_dir .. '\\minisign\\minisign.exe',
+	}
+end
+
+-- curl downloading `url` to `out`: https only (redirects too: GitHub sends the
+-- file from another host), fails on an HTTP error, makes the folder.
+local function download_args(curl, url, out)
+	return {
+		curl, '-q', '--fail', '--silent', '--show-error', '--location', '--proto', '=https', '--proto-redir', '=https',
+		'--max-time', tostring(DOWNLOAD_TIMEOUT), '--create-dirs', '--output', out, url,
+	}
+end
+
+-- minisign checking `paths.exe` against `paths.sig` with hikari's key; -Q
+-- prints only the trusted comment.
+local function verify_args(paths)
+	return {paths.minisign, '-V', '-Q', '-P', INSTALLER_PUBLIC_KEY, '-m', paths.exe, '-x', paths.sig}
+end
+
+-- Did minisign accept the signature of the installer of `version`? Its exit
+-- code is 0 and the trusted comment is exactly the installer's name.
+local function signature_ok(success, result, version)
+	if not success or type(result) ~= 'table' or result.status ~= 0 then return false end
+	local comment = type(result.stdout) == 'string' and result.stdout:gsub('[\r\n]+$', '') or nil
+	return comment ~= nil and comment == setup_name(version)
+end
+
+-- ---------------------------------------------------------------------------
 -- State of this session
 -- ---------------------------------------------------------------------------
 
 local installed = nil   -- installed version, read on the first file
 local installed_name = nil -- the same, as the record says it (X.Y.Z+dev.<commit>)
+local installed_bundle = false -- the Windows installer's package (hikari_install=bundle)
+local updating = false  -- "Update now" is downloading, checking or starting
 local state = {}        -- what read_state returned, kept up to date
 local checked = false   -- the first file-loaded has been handled
 local notified = nil    -- version the notice was shown for this session
@@ -517,7 +616,7 @@ local function on_file_loaded()
 	checked = true
 	loaded_at = mp.get_time()
 	if not opts.enabled then return end
-	installed, installed_name = installed_version()
+	installed, installed_name, installed_bundle = installed_version()
 	if not installed then
 		msg.verbose('No released hikari version in ' .. RECORD_PATH .. ': not checking for updates')
 		return
@@ -534,10 +633,29 @@ end
 -- Menu and actions
 -- ---------------------------------------------------------------------------
 
+-- Can this hikari install the new version by itself? Only the Windows
+-- installer's package.
+local function can_update_now(p)
+	return installed_bundle and (p or platform()) == 'windows'
+end
+
 local function menu_data()
 	local v = pending_version()
 	local p = platform()
 	local dismissed = v ~= nil and v == state.dismissed
+	-- The package installs it; a script install copies the command that does.
+	local action = {
+		title = i18n.t('update_copy'),
+		hint = p == 'windows' and 'PowerShell' or i18n.t('update_copy_hint_terminal'),
+		value = {'script-message-to', script_name, 'copy-command'},
+	}
+	if can_update_now(p) then
+		action = {
+			title = i18n.t('update_now'),
+			hint = i18n.t('update_now_hint'),
+			value = {'script-message-to', script_name, 'update-now'},
+		}
+	end
 	return {
 		type = MENU_TYPE,
 		title = i18n.t('update_title', {version = tostring(v)}),
@@ -547,11 +665,7 @@ local function menu_data()
 				hint = i18n.t('update_notes_hint'),
 				value = {'script-message-to', script_name, 'open-notes'},
 			},
-			{
-				title = i18n.t('update_copy'),
-				hint = p == 'windows' and 'PowerShell' or i18n.t('update_copy_hint_terminal'),
-				value = {'script-message-to', script_name, 'copy-command'},
-			},
+			action,
 			{
 				title = i18n.t('update_dismiss'),
 				hint = dismissed and i18n.t('update_dismissed_hint') or nil,
@@ -564,7 +678,7 @@ local function menu_data()
 end
 
 local function open_menu()
-	if not installed then installed, installed_name = installed_version() end
+	if not installed then installed, installed_name, installed_bundle = installed_version() end
 	if not installed then
 		mp.osd_message(i18n.t('update_unknown'), 3)
 		return
@@ -648,12 +762,83 @@ local function dismiss()
 	mp.osd_message(i18n.t('update_dismissed', {version = v}), 3)
 end
 
+-- Downloads the installer of the newer version and its signature, checks the
+-- signature and, only if it is good, starts the installer and quits (see the
+-- header). Every failure says so and runs nothing.
+local function update_now()
+	local v = pending_version()
+	if updating or not v or not can_update_now() then return end
+	local function fail(key)
+		updating = false
+		mp.osd_message(i18n.t(key, {version = v}), 8)
+	end
+	local paths = update_paths(v)
+	local curl = curl_program('windows')
+	local minisign_info = paths and utils.file_info(paths.minisign)
+	if not paths or not curl or not minisign_info or not minisign_info.is_file then
+		msg.warn('Update now: no usable LOCALAPPDATA, mpv folder, curl.exe or minisign.exe')
+		return fail('update_install_failed')
+	end
+	updating = true
+	menu.close(MENU_TYPE)
+	mp.osd_message(i18n.t('update_downloading', {version = v}), DOWNLOAD_TIMEOUT)
+	-- Never a file of an earlier try.
+	os.remove(paths.exe)
+	os.remove(paths.sig)
+
+	local function run(args, capture, done)
+		mp.command_native_async({
+			name = 'subprocess', args = args, playback_only = false,
+			capture_stdout = capture, capture_stderr = true,
+		}, done)
+	end
+	local function downloaded(success, result)
+		return success and type(result) == 'table' and result.status == 0
+	end
+
+	local function start_installer()
+		mp.osd_message(i18n.t('update_installing', {version = v}), 5)
+		mp.command_native_async({
+			name = 'subprocess', args = {paths.exe, '/S', '/RELAUNCH'}, playback_only = false, detach = true,
+		}, function(success, result)
+			if not success or type(result) ~= 'table' or result.error_string == 'init' then
+				msg.warn('Update now: could not start ' .. paths.exe)
+				return fail('update_install_failed')
+			end
+			-- The installer waits for mpv to close before it replaces anything.
+			mp.command('quit-watch-later')
+		end)
+	end
+
+	run(download_args(curl, setup_url(v), paths.exe), false, function(success, result)
+		if not downloaded(success, result) then
+			msg.warn('Update now: could not download ' .. setup_url(v) .. ': ' .. tostring(result and result.stderr))
+			return fail('update_download_failed')
+		end
+		run(download_args(curl, setup_url(v) .. '.minisig', paths.sig), false, function(success2, result2)
+			if not downloaded(success2, result2) then
+				msg.warn('Update now: could not download the signature: ' .. tostring(result2 and result2.stderr))
+				return fail('update_download_failed')
+			end
+			run(verify_args(paths), true, function(success3, result3)
+				if not signature_ok(success3, result3, v) then
+					msg.warn('Update now: bad signature for ' .. paths.exe .. ': ' .. tostring(result3 and result3.stderr))
+					os.remove(paths.exe)
+					return fail('update_bad_signature')
+				end
+				start_installer()
+			end)
+		end)
+	end)
+end
+
 set_button(false)
 if opts.enabled then
 	mp.add_key_binding(nil, 'open-menu', open_menu)
 	mp.register_script_message('open-notes', open_notes)
 	mp.register_script_message('copy-command', copy_command)
 	mp.register_script_message('dismiss', dismiss)
+	mp.register_script_message('update-now', update_now)
 	mp.register_event('file-loaded', on_file_loaded)
 	-- Another language: an open update menu is redrawn in it.
 	i18n.on_change(function()
@@ -669,11 +854,13 @@ if HIKARI_UPDATE_TEST then
 		write_file_atomic = write_file_atomic, platform = platform, update_command = update_command,
 		release_url = release_url, open_url_args = open_url_args, clipboard_tools = clipboard_tools,
 		interval_seconds = interval_seconds, curl_args = curl_args, curl_program = curl_program, in_path = in_path,
-		system32 = system32, menu_data = menu_data,
+		system32 = system32, menu_data = menu_data, plain_drive_path = plain_drive_path,
+		setup_name = setup_name, setup_url = setup_url, update_paths = update_paths, download_args = download_args,
+		verify_args = verify_args, signature_ok = signature_ok, can_update_now = can_update_now, update_now = update_now,
 		on_file_loaded = on_file_loaded, open_menu = open_menu, open_notes = open_notes,
 		copy_command = copy_command, dismiss = dismiss,
 		set_now = function(fn) now = fn end,
 		get_state = function() return state end,
-		UPDATE_COMMANDS = UPDATE_COMMANDS, AVAILABLE_PROP = AVAILABLE_PROP,
+		UPDATE_COMMANDS = UPDATE_COMMANDS, AVAILABLE_PROP = AVAILABLE_PROP, INSTALLER_PUBLIC_KEY = INSTALLER_PUBLIC_KEY,
 	}
 end
