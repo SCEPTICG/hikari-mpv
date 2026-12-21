@@ -112,7 +112,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck install/hikari.sh tools/make-release.sh
+          shellcheck install/hikari.sh tools/*.sh
 
   install-ps1:
     name: hikari.ps1 (${{ matrix.name }})

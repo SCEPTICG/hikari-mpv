@@ -1,0 +1,174 @@
+# Tests the Windows installer built by tools/build-installer.sh, on Windows
+# (the "Windows installer" workflow runs it on a GitHub runner):
+#   pwsh -File tests/installer.windows.ps1 -Setup <hikari-setup-*.exe> -Folder <empty folder to install to>
+# It installs silently into -Folder, checks the files and the HKCU keys,
+# plays a one-second test clip (lavfi, no file) in that mpv with hikari's
+# scripts and checks the log, installs again over it (an update: the user's
+# files stay, the leftovers of an older version go), uninstalls silently and
+# checks that only the user's files are left. It changes the HKCU keys of the
+# user that runs it (only hikari's) and its Start menu: run it on a throw-away
+# machine or account, not on your own. Exit code 0 when everything passes.
+param(
+    [Parameter(Mandatory = $true)][string]$Setup,
+    [Parameter(Mandatory = $true)][string]$Folder
+)
+Set-StrictMode -Version 2
+$ErrorActionPreference = 'Stop'
+
+$script:Passed = 0
+$script:Failed = 0
+function Check {
+    param([string]$Name, [bool]$Condition)
+    if ($Condition) { $script:Passed++; Write-Host ('ok   ' + $Name) }
+    else { $script:Failed++; Write-Host ('FAIL ' + $Name) }
+}
+
+# The installer and the uninstaller, silent. The uninstaller copies itself to
+# %TEMP% and runs from there, so the first process ends at once: wait until
+# its uninstall.exe is gone.
+function Invoke-Setup {
+    param([string[]]$Arguments)
+    $p = Start-Process -FilePath $Setup -ArgumentList $Arguments -PassThru -Wait
+    return $p.ExitCode
+}
+function Invoke-Uninstall {
+    $exe = Join-Path $Folder 'uninstall.exe'
+    $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
+    for ($i = 0; $i -lt 120 -and (Test-Path -LiteralPath $exe); $i++) { Start-Sleep -Milliseconds 500 }
+    return $p.ExitCode
+}
+function Get-RegValue {
+    param([string]$Key, [string]$Name)
+    $item = Get-ItemProperty -LiteralPath $Key -Name $Name -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return $null }
+    return $item.$Name
+}
+
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\hikari'
+$hikariKey = 'HKCU:\Software\hikari'
+$progId = 'HKCU:\Software\Classes\hikari.video'
+$mkvKey = 'HKCU:\Software\Classes\.mkv\OpenWithProgids'
+$registered = 'HKCU:\Software\RegisteredApplications'
+$startLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'hikari.lnk'
+$desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'hikari.lnk'
+$config = Join-Path $Folder 'portable_config'
+$mkvBefore = Test-Path -LiteralPath 'HKCU:\Software\Classes\.mkv'
+
+if (Test-Path -LiteralPath $Folder) { throw "$Folder must not exist yet" }
+if (Test-Path -LiteralPath $uninstallKey) { throw 'hikari is already installed for this user' }
+
+# --- Install ----------------------------------------------------------------
+# /D= is the last argument, without quotes (NSIS reads the rest of the line).
+Check 'install: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
+foreach ($rel in @('mpv.exe', 'mpv.com', 'uninstall.exe', 'minisign\minisign.exe', 'THIRD-PARTY-NOTICES.txt',
+        'licenses\GPL-3.0.txt', 'licenses\hikari-LICENSE.txt', 'portable_config\mpv.conf', 'portable_config\input.conf',
+        'portable_config\scripts\hikari-update.lua', 'portable_config\scripts\uosc\main.lua',
+        'portable_config\scripts\thumbfast.lua', 'portable_config\script-modules\hikari-i18n.lua',
+        'portable_config\script-opts\hikari-update.conf', 'portable_config\fonts\uosc_icons.otf',
+        'portable_config\shaders\Anime4K_Clamp_Highlights.glsl', 'portable_config\hikari-installed.txt')) {
+    Check "install: $rel" (Test-Path -LiteralPath (Join-Path $Folder $rel) -PathType Leaf)
+}
+Check 'install: no mpv installer or updater of the build' (-not (Test-Path -LiteralPath (Join-Path $Folder 'updater.bat')) -and
+    -not (Test-Path -LiteralPath (Join-Path $Folder 'installer')))
+$record = [System.IO.File]::ReadAllText((Join-Path $config 'hikari-installed.txt'))
+Check 'record: hikari_install=bundle' ($record -match '(?m)^hikari_install=bundle\r?$')
+Check 'record: a release version' ($record -match '(?m)^hikari_version=[0-9]+\.[0-9]+\.[0-9]+(\+dev\.[0-9a-f]{7,40})?\r?$')
+Check 'record: no path of the build machine' ($record -notmatch '(?m)^(player_exe|first_backup|last_backup)=.')
+Check 'language: none chosen (follows Windows)' (([System.IO.File]::ReadAllText((Join-Path $config 'hikari-language.conf'))) -notmatch 'hikari-language=')
+
+Check 'registry: uninstall entry' ((Get-RegValue $uninstallKey 'DisplayName') -eq 'hikari')
+Check 'registry: quiet uninstall' ((Get-RegValue $uninstallKey 'QuietUninstallString') -eq ('"' + (Join-Path $Folder 'uninstall.exe') + '" /S'))
+Check 'registry: install folder' ((Get-RegValue $hikariKey 'InstallDir') -eq $Folder)
+Check 'registry: open command' ((Get-RegValue "$progId\shell\open\command" '(default)') -eq ('"' + (Join-Path $Folder 'mpv.exe') + '" "%1"'))
+Check 'registry: .mkv open with hikari' ($null -ne (Get-RegValue $mkvKey 'hikari.video'))
+Check 'registry: registered application' ((Get-RegValue $registered 'hikari') -eq 'Software\hikari\Capabilities')
+Check 'registry: no default changed' ($null -eq (Get-RegValue 'HKCU:\Software\Classes\.mkv' '(default)') -or
+    (Get-RegValue 'HKCU:\Software\Classes\.mkv' '(default)') -ne 'hikari.video')
+Check 'Start menu shortcut' (Test-Path -LiteralPath $startLink)
+Check 'no desktop shortcut by default' (-not (Test-Path -LiteralPath $desktopLink))
+
+# minisign.exe runs (it checks the installers of "Update now").
+$minisignOut = & (Join-Path $Folder 'minisign\minisign.exe') -v 2>&1 | Out-String
+Check 'minisign.exe runs' ($LASTEXITCODE -eq 0 -and $minisignOut -match 'minisign')
+
+# --- Play a one-second clip with hikari -------------------------------------
+$log = Join-Path $env:TEMP ('hikari-test-' + [guid]::NewGuid().ToString('N') + '.log')
+$mpv = Start-Process -FilePath (Join-Path $Folder 'mpv.com') -PassThru -NoNewWindow -ArgumentList @(
+    '--vo=null', '--ao=null', '--idle=no', '--log-file="' + $log + '"', 'av://lavfi:testsrc=duration=1:size=320x240:rate=10')
+if (-not $mpv.WaitForExit(120000)) { $mpv.Kill(); Check 'mpv ends on its own' $false }
+else { Check 'mpv: exit code 0' ($mpv.ExitCode -eq 0) }
+$text = ''
+if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log) }
+Check 'mpv: log written' ($text -ne '')
+# mpv joins its paths with / on Windows too.
+Check 'mpv: reads the portable_config next to it' ($text -match ('Reading config file .*' + [regex]::Escape((Split-Path -Path $Folder -Leaf)) + '[\\/]portable_config[\\/]mpv\.conf'))
+foreach ($s in @(Get-ChildItem -LiteralPath (Join-Path $config 'scripts') -Filter 'hikari-*.lua')) {
+    Check ('mpv: loads ' + $s.Name) ($text -match ('Loading lua script .*' + [regex]::Escape($s.Name)))
+}
+Check 'mpv: loads uosc' ($text -match 'Loading lua script .*uosc')
+$errors = @($text -split "`r?`n" | Where-Object { $_ -match '^\[\s*[0-9.]+\]\[[ef]\]\[(hikari|uosc|thumbfast)' })
+foreach ($e in $errors) { Write-Host ('     ' + $e) }
+Check 'mpv: no error from hikari, uosc or thumbfast' ($errors.Count -eq 0)
+Check 'mpv: played the clip' ($text -match '\[cplayer\] (EOF code|Exiting)')
+Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+
+# --- Update over it -----------------------------------------------------------
+# A setting the user changed, a choice, a line in mpv.conf, and what an older
+# version could have left.
+$updateConf = Join-Path $config 'script-opts\hikari-update.conf'
+[System.IO.File]::AppendAllText($updateConf, "interval_hours=48`n")
+[System.IO.File]::WriteAllText((Join-Path $config 'hikari-palette.conf'), "# my palette`n")
+[System.IO.File]::AppendAllText((Join-Path $config 'mpv.conf'), "`nvolume=50`n")
+[System.IO.File]::WriteAllText((Join-Path $config 'scripts\hikari-gone.lua'), "-- old`n")
+[System.IO.File]::WriteAllText((Join-Path $config 'script-opts\hikari-gone.conf'), "enabled=yes`n")
+[System.IO.File]::WriteAllText((Join-Path $config 'scripts\uosc\gone.lua'), "-- old`n")
+[System.IO.File]::WriteAllText((Join-Path $config 'scripts\my-own.lua'), "-- mine`n")
+New-Item -ItemType Directory -Path (Join-Path $config 'watch_later') | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $config 'watch_later\ABC'), "start=12`n")
+# The choices of the first install are kept: with videos unticked now, a
+# silent update must leave them off.
+Set-ItemProperty -LiteralPath $hikariKey -Name 'Videos' -Value 0 -Type DWord
+
+Check 'update: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
+Check 'update: changed setting kept' (([System.IO.File]::ReadAllText($updateConf)) -match 'interval_hours=48')
+Check 'update: palette choice kept' (([System.IO.File]::ReadAllText((Join-Path $config 'hikari-palette.conf'))) -eq "# my palette`n")
+Check 'update: mpv.conf kept' (([System.IO.File]::ReadAllText((Join-Path $config 'mpv.conf'))) -match 'volume=50')
+Check 'update: old hikari script removed' (-not (Test-Path -LiteralPath (Join-Path $config 'scripts\hikari-gone.lua')))
+Check 'update: old hikari settings removed' (-not (Test-Path -LiteralPath (Join-Path $config 'script-opts\hikari-gone.conf')))
+Check 'update: old uosc file removed' (-not (Test-Path -LiteralPath (Join-Path $config 'scripts\uosc\gone.lua')))
+Check 'update: uosc there again' (Test-Path -LiteralPath (Join-Path $config 'scripts\uosc\main.lua'))
+Check 'update: own script kept' (Test-Path -LiteralPath (Join-Path $config 'scripts\my-own.lua'))
+Check 'update: saved positions kept' (Test-Path -LiteralPath (Join-Path $config 'watch_later\ABC'))
+Check 'update: videos left off' ($null -eq (Get-RegValue $mkvKey 'hikari.video') -and -not (Test-Path -LiteralPath $progId))
+Set-ItemProperty -LiteralPath $hikariKey -Name 'Videos' -Value 1 -Type DWord
+Check 'update again: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
+Check 'update again: videos back on' ($null -ne (Get-RegValue $mkvKey 'hikari.video'))
+
+# --- Uninstall ----------------------------------------------------------------
+Check 'uninstall: exit code 0' ((Invoke-Uninstall) -eq 0)
+foreach ($rel in @('mpv.exe', 'mpv.com', 'uninstall.exe', 'minisign', 'licenses', 'doc', 'mpv',
+        'portable_config\scripts\hikari-update.lua', 'portable_config\scripts\uosc', 'portable_config\scripts\thumbfast.lua',
+        'portable_config\script-modules', 'portable_config\fonts', 'portable_config\shaders', 'portable_config\hikari-installed.txt')) {
+    Check "uninstall: $rel removed" (-not (Test-Path -LiteralPath (Join-Path $Folder $rel)))
+}
+Check 'uninstall: settings kept (not ticked)' (Test-Path -LiteralPath $updateConf)
+Check 'uninstall: saved positions kept' (Test-Path -LiteralPath (Join-Path $config 'watch_later\ABC'))
+Check 'uninstall: own script kept' (Test-Path -LiteralPath (Join-Path $config 'scripts\my-own.lua'))
+Check 'uninstall: nothing but portable_config left' (@(Get-ChildItem -LiteralPath $Folder -Force | Where-Object { $_.Name -ne 'portable_config' }).Count -eq 0)
+Check 'uninstall: uninstall entry gone' (-not (Test-Path -LiteralPath $uninstallKey))
+Check 'uninstall: Software\hikari gone' (-not (Test-Path -LiteralPath $hikariKey))
+Check 'uninstall: ProgID gone' (-not (Test-Path -LiteralPath $progId))
+Check 'uninstall: .mkv open with gone' ($null -eq (Get-RegValue $mkvKey 'hikari.video'))
+Check 'uninstall: .mkv key as before' ((Test-Path -LiteralPath 'HKCU:\Software\Classes\.mkv') -eq $mkvBefore)
+Check 'uninstall: registered application gone' ($null -eq (Get-RegValue $registered 'hikari'))
+Check 'uninstall: Start menu shortcut gone' (-not (Test-Path -LiteralPath $startLink))
+
+# Installing again finds the user's files where they were.
+Check 'reinstall: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
+Check 'reinstall: settings still the user''s' (([System.IO.File]::ReadAllText($updateConf)) -match 'interval_hours=48')
+Check 'reinstall: uninstall exit code 0' ((Invoke-Uninstall) -eq 0)
+
+Write-Host ''
+Write-Host ("{0} passed, {1} failed" -f $script:Passed, $script:Failed)
+if ($script:Failed -gt 0) { exit 1 }
+exit 0

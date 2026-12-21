@@ -202,13 +202,19 @@ hikari.ps1 and hikari.sh install from $url
 EOF
 if [[ $preview == 1 ]]; then
     cat <<EOF
-Nothing was uploaded. Next: $push_cmd, wait until GitHub has the moved tag,
-delete the old preview release, create it again from that tag, attach the four
-files with these names and publish it as a pre-release (never as Latest).
+Nothing was uploaded. Next: $push_cmd, wait until GitHub has the moved tag
+and its "Windows installer" run has passed, then tools/fetch-installer.sh $tag
+and tools/sign-installer.sh $tag. Delete the old preview release, create it
+again from that tag, attach the four files with these names and
+dist/hikari-setup-preview.exe with its .minisig, and publish it as a
+pre-release (never as Latest).
 EOF
 else
     cat <<EOF
-Nothing was uploaded. Next: $push_cmd, create the GitHub release
-from that tag, attach the four files with these names, publish it as Latest.
+Nothing was uploaded. Next: $push_cmd, wait until its "Windows installer" run
+has passed, then tools/fetch-installer.sh $tag and tools/sign-installer.sh $tag.
+Create the GitHub release from that tag, attach the four files with these names
+and dist/hikari-setup-$version.exe with its .minisig, publish it as Latest.
+Attach the installer first: "Update now" looks for it as soon as it is Latest.
 EOF
 fi
