@@ -33,7 +33,10 @@
 
 .PARAMETER HikariAction
     Use it as -Action (alias). install or uninstall. Without it a menu is
-    shown.
+    shown. blocks (with one -Target, no network, no questions, no backup)
+    only writes hikari's blocks into mpv.conf and input.conf of a folder
+    where hikari is installed: the Windows installer uses it when it updates
+    over an earlier version.
 
 .PARAMETER HikariTarget
     Use it as -Target (alias). mpv config folder(s) to work on (the folder that
@@ -91,7 +94,7 @@
 [CmdletBinding()]
 param(
     [Alias('Action')]
-    [ValidateSet('', 'install', 'uninstall')]
+    [ValidateSet('', 'install', 'uninstall', 'blocks')]
     [string]$HikariAction = '',
     [Alias('Target')]
     [string[]]$HikariTarget = @(),
@@ -489,6 +492,8 @@ $script:HikariStringsEn = @{
     usage_yes_action      = '-Yes needs -Action install or -Action uninstall.'
     usage_many            = 'Several folders found; with -Yes, choose with -Target:'
     usage_none            = 'Nothing to work on.'
+    usage_blocks          = '-Action blocks needs exactly one -Target: the mpv config folder where hikari is installed.'
+    blocks_not_installed  = 'hikari is not installed in {0} (no hikari-installed.txt there).'
     error_generic         = 'Error: {0}'
     malformed_block       = '{0} has an incomplete or repeated hikari block (a start or end marker is missing). Fix it by hand and run the installer again.'
     outside_target        = 'Refusing to delete {0}: it is outside {1}.'
@@ -685,6 +690,8 @@ $script:HikariStringsEs = @{
     usage_yes_action      = '-Yes necesita -Action install o -Action uninstall.'
     usage_many            = 'Hay varias carpetas; con -Yes, elige con -Target:'
     usage_none            = 'No hay nada sobre lo que trabajar.'
+    usage_blocks          = '-Action blocks necesita un solo -Target: la carpeta de configuraci\u00f3n de mpv donde est\u00e1 instalado hikari.'
+    blocks_not_installed  = 'hikari no est\u00e1 instalado en {0} (no hay hikari-installed.txt).'
     error_generic         = 'Error: {0}'
     malformed_block       = '{0} tiene un bloque de hikari incompleto o repetido (falta una marca de inicio o de fin). Arr\u00e9glalo a mano y vuelve a ejecutar el instalador.'
     outside_target        = 'No se borra {0}: est\u00e1 fuera de {1}.'
@@ -2435,6 +2442,38 @@ function Update-HikariManagedFile {
     }
     Write-HikariDetail (T 'block_updated' @($name))
     return $existed
+}
+
+# -Action blocks: writes hikari's blocks into mpv.conf and input.conf of a
+# folder where hikari is installed, exactly as an install does (with the
+# Anime4K keys when the record says hikari installed Anime4K), and nothing
+# else: no network, no backup, no record. The Windows installer never
+# replaces those two files on an update (they may hold the user's own lines),
+# so it runs this to bring them the blocks of the new version. If either file
+# fails, both are put back as they were.
+function Update-HikariBlocks {
+    param([string]$ConfigDir)
+    $record = Read-HikariRecord $ConfigDir -NoWarn
+    if ($null -eq $record) { throw (T 'blocks_not_installed' @($ConfigDir)) }
+    $extra = @()
+    if ([string]$record.Values['anime4k'] -eq 'hikari') { $extra = $script:Anime4KBindings }
+    $mpvConf = Join-HikariPath $ConfigDir 'mpv.conf'
+    $inputConf = Join-HikariPath $ConfigDir 'input.conf'
+    $saved = @{}
+    foreach ($p in @($mpvConf, $inputConf)) {
+        if (Test-Path -LiteralPath $p -PathType Leaf) { $saved[$p] = [System.IO.File]::ReadAllBytes($p) }
+    }
+    try {
+        [void](Update-HikariManagedFile -Path $mpvConf -Kind 'mpv')
+        [void](Update-HikariManagedFile -Path $inputConf -Kind 'input' -ExtraBindings $extra)
+    }
+    catch {
+        foreach ($p in @($mpvConf, $inputConf)) {
+            if ($saved.ContainsKey($p)) { [System.IO.File]::WriteAllBytes($p, $saved[$p]) }
+            elseif (Test-Path -LiteralPath $p -PathType Leaf) { Remove-Item -LiteralPath $p -Force }
+        }
+        throw
+    }
 }
 
 # Removes the block. A file that only held the block and was created by hikari is deleted.
@@ -5485,6 +5524,15 @@ function Invoke-HikariMain {
     $paths = @($Target | ForEach-Object { $_ -split ';' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
     if ($ShowVersion) {
         Show-HikariVersions -Env (New-HikariEnvironment) -Paths $paths
+        return 0
+    }
+    if ($Action -eq 'blocks') {
+        if (@($paths).Count -ne 1) { Write-HikariError (T 'usage_blocks'); return 2 }
+        try { Update-HikariBlocks -ConfigDir (Get-HikariFullPath $paths[0]) }
+        catch {
+            Write-HikariError (T 'target_failed' @($paths[0], $_.Exception.Message))
+            return 1
+        }
         return 0
     }
     if ($PSVersionTable.PSVersion.Major -lt 6) {

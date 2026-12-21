@@ -21,7 +21,8 @@
 ; Updating: run a newer installer over the same folder (hikari-update.lua does
 ; it with /S /RELAUNCH, after checking its minisign signature). Files that a
 ; user may have changed are only installed when missing: the script-opts and
-; choice files that hikari.ps1 keeps on update, mpv.conf and input.conf. The
+; choice files that hikari.ps1 keeps on update, mpv.conf and input.conf (whose
+; hikari blocks hikari.ps1 -Action blocks brings up to date). The
 ; hikari files an older version had and this one does not are removed first,
 ; as hikari.ps1 does. The choices of the components page are remembered.
 ;
@@ -266,6 +267,28 @@ Function HikariRemoveStaleConfs
   FindClose $0
 FunctionEnd
 
+; An update over an earlier version keeps the user's mpv.conf and input.conf
+; (files.nsh only installs them when missing), so the hikari.ps1 of this
+; version (not installed, only in $PLUGINSDIR) writes its blocks into them,
+; as an install with hikari.ps1 does: new key bindings reach the user's file
+; and the user's own lines stay. No network: -Action blocks only rewrites
+; those two files. If it fails, hikari.ps1 puts both back as they were and
+; the update goes on with them as they were.
+; $WINDIR\System32 is SysWOW64 for this 32-bit installer: the 32-bit Windows
+; PowerShell 5.1, which runs hikari.ps1 the same.
+Var HikariUpdating
+Function HikariUpdateBlocks
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\hikari.ps1" "${HIKARI_WORK}\src\install\hikari.ps1"
+  DetailPrint "Updating the hikari blocks of mpv.conf and input.conf"
+  nsExec::ExecToLog '"$WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\hikari.ps1" -Action blocks -Target "$INSTDIR\portable_config"'
+  Pop $0
+  ${If} $0 != 0
+    DetailPrint "hikari.ps1 -Action blocks failed ($0): mpv.conf and input.conf left as they were"
+  ${EndIf}
+  Delete "$PLUGINSDIR\hikari.ps1"
+FunctionEnd
+
 Section "!$(SecMainName)" SecMain
   SectionIn RO
   Call HikariOtherMpv
@@ -274,6 +297,10 @@ Section "!$(SecMainName)" SecMain
     Abort "$(HikariOtherMpv)"
   ${EndIf}
   Call HikariWaitForMpv
+  StrCpy $HikariUpdating 0
+  ${If} ${FileExists} "$INSTDIR\portable_config\hikari-installed.txt"
+    StrCpy $HikariUpdating 1
+  ${EndIf}
 
   ; What an older version left: hikari's scripts and modules, uosc and the
   ; Anime4K shaders are all installed again below; the user's own files in
@@ -285,6 +312,9 @@ Section "!$(SecMainName)" SecMain
   Call HikariRemoveStaleConfs
 
   !include "${HIKARI_WORK}\files.nsh"
+  ${If} $HikariUpdating == 1
+    Call HikariUpdateBlocks
+  ${EndIf}
 
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"

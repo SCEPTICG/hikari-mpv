@@ -119,6 +119,14 @@ $updateConf = Join-Path $config 'script-opts\hikari-update.conf'
 [System.IO.File]::AppendAllText($updateConf, "interval_hours=48`n")
 [System.IO.File]::WriteAllText((Join-Path $config 'hikari-palette.conf'), "# my palette`n")
 [System.IO.File]::AppendAllText((Join-Path $config 'mpv.conf'), "`nvolume=50`n")
+# input.conf as an older version left it: a binding of the user's own, and a
+# hikari block without a key that came later (Alt+l). The update keeps the
+# file and brings the key (hikari.ps1 -Action blocks).
+$inputConf = Join-Path $config 'input.conf'
+$oldInput = [System.IO.File]::ReadAllText($inputConf)
+Check 'update: Alt+l in the installed input.conf' ($oldInput -match '(?m)^Alt\+l\s+script-binding hikari_language/open-menu')
+$oldInput = "q quit-watch-later # mine`r`n" + [regex]::Replace($oldInput, '(?m)^Alt\+l\s.*\r?\n', '')
+[System.IO.File]::WriteAllText($inputConf, $oldInput)
 [System.IO.File]::WriteAllText((Join-Path $config 'scripts\hikari-gone.lua'), "-- old`n")
 [System.IO.File]::WriteAllText((Join-Path $config 'script-opts\hikari-gone.conf'), "enabled=yes`n")
 [System.IO.File]::WriteAllText((Join-Path $config 'scripts\uosc\gone.lua'), "-- old`n")
@@ -133,6 +141,10 @@ Check 'update: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
 Check 'update: changed setting kept' (([System.IO.File]::ReadAllText($updateConf)) -match 'interval_hours=48')
 Check 'update: palette choice kept' (([System.IO.File]::ReadAllText((Join-Path $config 'hikari-palette.conf'))) -eq "# my palette`n")
 Check 'update: mpv.conf kept' (([System.IO.File]::ReadAllText((Join-Path $config 'mpv.conf'))) -match 'volume=50')
+$newInput = [System.IO.File]::ReadAllText($inputConf)
+Check 'update: own binding kept in input.conf' ($newInput.StartsWith("q quit-watch-later # mine`r`n"))
+Check 'update: new key reached input.conf' ($newInput -match '(?m)^Alt\+l\s+script-binding hikari_language/open-menu')
+Check 'update: one hikari block in input.conf' ([regex]::Matches($newInput, [regex]::Escape('# >>> hikari (managed block, do not edit) >>>')).Count -eq 1)
 Check 'update: old hikari script removed' (-not (Test-Path -LiteralPath (Join-Path $config 'scripts\hikari-gone.lua')))
 Check 'update: old hikari settings removed' (-not (Test-Path -LiteralPath (Join-Path $config 'script-opts\hikari-gone.conf')))
 Check 'update: old uosc file removed' (-not (Test-Path -LiteralPath (Join-Path $config 'scripts\uosc\gone.lua')))
