@@ -104,9 +104,13 @@ $langText = [System.IO.File]::ReadAllText($langConf)
 Check 'language: the Windows language written' ($langText -match '(?m)^script-opts-append=hikari-language=')
 if ((Get-UICulture).Name -like 'en-*') { Check 'language: English, as hikari.ps1 writes it' ($langText -ceq $langEn) }
 $videoConf = Join-Path $config 'hikari-video.conf'
-Check 'video settings: installed, nothing turned off' ((Test-Path -LiteralPath $videoConf -PathType Leaf) -and
-    ([System.IO.File]::ReadAllText($videoConf) -match '(?m)^hwdec=auto-safe\r?$') -and
-    -not [System.IO.File]::ReadAllText($videoConf).Contains('# off, your mpv.conf sets it:'))
+# Turned off: a line that starts with the prefix (the file's own comments
+# quote it, inside a line).
+$videoText = ''
+if (Test-Path -LiteralPath $videoConf -PathType Leaf) { $videoText = [System.IO.File]::ReadAllText($videoConf) }
+$videoOff = @([regex]::Matches($videoText, '(?m)^# off, your mpv\.conf sets it: .*$') | ForEach-Object { $_.Value.TrimEnd("`r") })
+Check 'video settings: installed, nothing turned off' (($videoText -match '(?m)^hwdec=auto-safe\r?$') -and $videoOff.Count -eq 0)
+if ($videoOff.Count -gt 0) { Write-Host ('     turned off: ' + [string]::Join(' | ', $videoOff)) }
 Test-Interface 'install' $config 'uosc'
 
 Check 'registry: uninstall entry' ((Get-RegValue $uninstallKey 'DisplayName') -eq 'hikari')

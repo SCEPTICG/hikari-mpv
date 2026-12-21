@@ -1678,6 +1678,9 @@ Test-Case 'hikari-video.conf: copied when missing, kept, and what the user''s mp
     Copy-Item -LiteralPath (P @($RepoRoot, 'portable_config', 'hikari-video.conf')) -Destination $video -Force
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 0 'blocks'
     Assert-True ((Get-TestText $video).Contains("`n" + $prefix + "hwdec=auto-safe`n")) 'blocks: hwdec turned off'
+    # Invoke-HikariMain took -Yes $false for the rest of the run: without
+    # questions again, as Test-Case starts (the uninstall below would ask).
+    $script:NonInteractive = $true
 
     # The user no longer sets hwdec: on again (only hikari's prefix goes).
     Set-TestFile (P @($cfg, 'mpv.conf')) ("volume=50`r`n" + $BlockB + "`r`n" + $BlockE + "`r`n")
