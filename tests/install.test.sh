@@ -1029,6 +1029,49 @@ HIKARI_LANG=es run "$h"
 check 'menu: option 3 in Spanish' has "$out" '3) Ver versión instalada'
 no_answers
 
+# --- packaged copy (the hikari command of the AUR package) ------------------------
+
+h=$(newhome aur)
+cfg="$h/.config/mpv"
+HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --yes --anime4k no
+if [ "$rc" = 0 ]; then ok 'AUR package: install exit 0'; else fail "AUR package: install exit $rc"; show_out; fi
+check 'AUR package: the version of the package and hikari_install=aur in the record' \
+    test "$(rec "$cfg" hikari_version)|$(rec "$cfg" hikari_install)|$(grep -c '^hikari_install=' "$cfg/hikari-installed.txt")" = '0.15.0|aur|1'
+check 'AUR package: the hikari files of its copy' same "$repo/portable_config/scripts/hikari-update.lua" "$cfg/scripts/hikari-update.lua"
+check 'AUR package: the title says its version' has "$out" 'hikari 0.15.0'
+HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --version
+check 'AUR package: --version compares with the package version' \
+    test "$rc|$(sed -n 1p "$out")|$(sed -n 2p "$out")" = "0|This installer: hikari 0.15.0|mpv ($cfg): hikari 0.15.0 (the same as this installer)"
+HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --version
+check 'AUR package: a newer package sees the folder as older' has "$out" "mpv ($cfg): hikari 0.15.0 (older than this installer)"
+HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --yes --anime4k no
+check 'AUR package: HIKARI_PACKAGE_VERSION alone is ignored (a plain copy: dev, no hikari_install)' \
+    test "$rc|$(rec "$cfg" hikari_version)|$(grep -c '^hikari_install=' "$cfg/hikari-installed.txt")" = '0|dev|0'
+HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --yes --anime4k no
+check 'AUR package: an update writes the new version' \
+    test "$rc|$(rec "$cfg" hikari_version)|$(rec "$cfg" hikari_install)" = '0|0.16.0|aur'
+tree_state "$h" >"$tmp/aur-before"
+for pair in 'deb|0.15.0' 'AUR|0.15.0' 'aur|dev' 'aur|0.15' 'aur|v0.15.0' 'aur|0.15.0+dev.abc1234' 'aur|' 'aur|0.15.0 ' \
+    'aur|1234567890.0.0' "aur|0.15.$(printf '\331\243')"; do
+    HIKARI_PACKAGE=${pair%%|*} HIKARI_PACKAGE_VERSION=${pair#*|} run "$h" --yes --anime4k no
+    check "AUR package: HIKARI_PACKAGE=${pair%%|*} HIKARI_PACKAGE_VERSION=${pair#*|} refused (exit 2)" \
+        test "$rc" = 2 -a -n "$(grep -F 'Not a package this installer knows' "$out")"
+done
+HIKARI_PACKAGE="aur$(printf '\033')[2J" HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --version
+check 'AUR package: an odd HIKARI_PACKAGE is refused, without its escape sequence' \
+    test "$rc" = 2 -a -n "$(grep -F 'HIKARI_PACKAGE=aur[2J' "$out")" -a "$(count_of "$out" "$(printf '\033')")" = 0
+HIKARI_LANG=es HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --yes
+check 'AUR package: refused in Spanish' has "$out" 'No es un paquete que este instalador conozca: HIKARI_PACKAGE=deb'
+tree_state "$h" >"$tmp/aur-after"
+check 'AUR package: the refusals change nothing' same "$tmp/aur-before" "$tmp/aur-after"
+copy="$tmp/build-070/install/hikari.sh"
+HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=9.9.9 run "$h" --version
+check 'AUR package: a release build ignores the package settings' \
+    test "$rc|$(sed -n 1p "$out")" = '0|This installer: hikari 0.7.0'
+copy=$dev_copy
+HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --uninstall --yes
+check 'AUR package: uninstall' test "$rc" = 0 -a ! -e "$cfg/hikari-installed.txt" -a ! -e "$cfg/scripts/hikari-update.lua"
+
 # --- chip and card -> quality ---------------------------------------------------
 
 lib="$tmp/hikari-lib.sh"
