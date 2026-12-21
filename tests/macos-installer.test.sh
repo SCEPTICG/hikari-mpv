@@ -33,7 +33,9 @@ check() { # check <name> <command...>
     if "$@"; then ok "$name"; else fail "$name"; fi
 }
 
-tmp="$(mktemp -d)"
+# Physical path: on macOS mktemp gives /var/..., a link to /private/var/...,
+# and install.sh finds its own folder with pwd -P.
+tmp="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
 sha() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 
