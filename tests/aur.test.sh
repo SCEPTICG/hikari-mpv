@@ -115,7 +115,9 @@ check 'hikari --yes: the hikari files of the package' \
 check 'hikari --yes: uosc and thumbfast downloaded' test -f "$cfg/scripts/uosc/main.lua" -a -f "$cfg/scripts/thumbfast.lua"
 check 'hikari --yes: the record says the package version and hikari_install=aur' \
     test "$(rec hikari_version)|$(rec hikari_install)" = "$pkgver|aur"
-check 'hikari --yes: thumbfast gets the mpv of the system' grep -qx 'mpv_path=/usr/bin/mpv' "$cfg/script-opts/thumbfast.conf"
+# /usr/sbin is a link to /usr/bin on Arch: whichever PATH finds first is the same mpv.
+check 'hikari --yes: thumbfast gets the mpv of the system' \
+    test "$(readlink -f "$(sed -n 's/^mpv_path=//p' "$cfg/script-opts/thumbfast.conf" | tail -n 1)")" = /usr/bin/mpv
 check 'hikari --yes: everything belongs to the user' test -z "$(find "$home" ! -user builder)"
 step 'hikari --version: exit 0' hikari_as_builder --version
 check 'hikari --version: the package version, the same as the folder' \

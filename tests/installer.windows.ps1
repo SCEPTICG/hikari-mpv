@@ -73,7 +73,7 @@ Check 'install: no mpv installer or updater of the build' (-not (Test-Path -Lite
 $record = [System.IO.File]::ReadAllText((Join-Path $config 'hikari-installed.txt'))
 Check 'record: hikari_install=bundle' ($record -match '(?m)^hikari_install=bundle\r?$')
 Check 'record: a release version' ($record -match '(?m)^hikari_version=[0-9]+\.[0-9]+\.[0-9]+(\+dev\.[0-9a-f]{7,40})?\r?$')
-Check 'record: no path of the build machine' ($record -notmatch '(?m)^(player_exe|first_backup|last_backup)=.')
+Check 'record: no path of the build machine' ($record -notmatch '(?m)^(player_exe|first_backup|last_backup)=[^\r\n]')
 Check 'language: none chosen (follows Windows)' (([System.IO.File]::ReadAllText((Join-Path $config 'hikari-language.conf'))) -notmatch 'hikari-language=')
 
 Check 'registry: uninstall entry' ((Get-RegValue $uninstallKey 'DisplayName') -eq 'hikari')
@@ -93,8 +93,9 @@ Check 'minisign.exe runs' ($LASTEXITCODE -eq 0 -and $minisignOut -match 'minisig
 
 # --- Play a one-second clip with hikari -------------------------------------
 $log = Join-Path $env:TEMP ('hikari-test-' + [guid]::NewGuid().ToString('N') + '.log')
-$mpv = Start-Process -FilePath (Join-Path $Folder 'mpv.com') -PassThru -NoNewWindow -ArgumentList @(
-    '--vo=null', '--ao=null', '--idle=no', '--script-opts=hikari-update-enabled=no', '--log-file="' + $log + '"',
+$mpv = Start-Process -FilePath (Join-Path $Folder 'mpv.com') -PassThru -NoNewWindow -ArgumentList (
+    # One string: Start-Process mangles an array element that holds quotes, and the whole argument goes in quotes.
+    '--vo=null --ao=null --idle=no --script-opts=hikari-update-enabled=no "--log-file=' + $log + '" ' +
     'av://lavfi:testsrc=duration=1:size=320x240:rate=10')
 if (-not $mpv.WaitForExit(120000)) { $mpv.Kill(); Check 'mpv ends on its own' $false }
 else { Check 'mpv: exit code 0' ($mpv.ExitCode -eq 0) }
