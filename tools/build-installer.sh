@@ -16,19 +16,25 @@
 #   2. minisign.exe (jedisct1/minisign, pinned below, checked against its
 #      SHA256): hikari-update.lua checks the signature of a new installer with
 #      it before running it.
-#   3. hikari itself: install/hikari.ps1 of the current commit, with only its
-#      version filled in, run with -Action install -Yes on the portable_config
-#      next to that mpv.exe, from the files of the release zip. So the folder
-#      holds what hikari.ps1 would install there (uosc, thumbfast and Anime4K
-#      at their pinned versions, the scripts, their settings, the blocks in
-#      mpv.conf and input.conf, the record), and no logic is copied here.
-#      Afterwards hikari-language.conf goes back to the copy of the zip (no
-#      language chosen: hikari follows the language of the machine it runs on,
-#      not the one of the build), and the record says hikari_install=bundle.
+#   3. hikari itself, twice: install/hikari.ps1 of the current commit, with
+#      only its version filled in, run with -Action install -Yes on the
+#      portable_config next to that mpv.exe, from the files of the release zip,
+#      once with -Interface uosc and once with -Interface suji, each in a
+#      folder of its own. So each folder holds what hikari.ps1 would install
+#      there (uosc or suji, thumbfast and Anime4K at their pinned versions, the
+#      scripts, their settings, the blocks in mpv.conf and input.conf, the
+#      record of that interface), and no logic is copied here. Afterwards
+#      hikari-language.conf goes back to the copy of the zip (no language
+#      chosen: the installer has hikari.ps1 write the language of the machine
+#      it runs on, not the one of the build), and the record says
+#      hikari_install=bundle.
 #   4. installer/hikari.nsi, compiled with makensis. The lists of files to
-#      install and to remove are written here from that folder; the files a
-#      user may have changed (the script-opts and choice files hikari.ps1 keeps
-#      on update, mpv.conf and input.conf) are only installed when missing.
+#      install and to remove are written here from those folders: what both
+#      have alike is installed with either interface, the rest only with its
+#      own (it may only be the record, uosc's files or suji's: anything else
+#      stops the build). The files a user may have changed (the script-opts
+#      and choice files hikari.ps1 keeps on update, mpv.conf and input.conf)
+#      are only installed when missing.
 #
 # Needs: git, curl, unzip, 7z (or 7zz), makensis (NSIS 3), a SHA256 tool, and
 # PowerShell 7 (pwsh in PATH, $PWSH, or ~/.local/opt/powershell/pwsh). Network
@@ -111,13 +117,15 @@ notices="installer/THIRD-PARTY-NOTICES.txt"
 for pin in "$MPV_BUILD" "$MPV_COMMIT" "$MPV_RECIPE" "$MINISIGN_VERSION"; do
     grep -qF -- "$pin" "$notices" || die "$notices does not mention $pin: update it with the pins of tools/build-installer.sh"
 done
-for var in UoscVersion ThumbfastCommit Anime4KVersion; do
+for var in UoscVersion SujiVersion ThumbfastCommit Anime4KVersion; do
     pin="$(sed -n "s/^\\\$script:$var = '\\([^']*\\)'\$/\\1/p" install/hikari.ps1)"
     [[ -n "$pin" ]] || die "could not read \$script:$var from install/hikari.ps1"
     grep -qF -- "$pin" "$notices" || die "$notices does not mention $var $pin: update it with the pins of install/hikari.ps1"
 done
 
 work="$root/dist/installer"
+# What both interfaces have: mpv, minisign and the licenses. Copied into one
+# folder per interface (stage-uosc, stage-suji) before hikari goes in.
 stage="$work/stage"
 rm -rf "$work"
 rm -f "dist/$exe_name"
@@ -153,57 +161,75 @@ unzip -q -o "$work/downloads/minisign.zip" 'minisign-win64/x86_64/minisign.exe' 
 mkdir -p "$stage/minisign"
 cp "$work/minisign/minisign-win64/x86_64/minisign.exe" "$stage/minisign/minisign.exe"
 
-# 3. hikari, installed by hikari.ps1 into the portable_config next to mpv.exe.
-# The source: the release zip next to a copy of install/hikari.ps1 with only
-# its version filled in (no release URL: it takes the portable_config next to
-# its install\ folder, as in a copy of the repository).
-mkdir -p "$work/src/install"
-unzip -q "dist/hikari.zip" -d "$work/src"
-git show "HEAD:install/hikari.ps1" | awk -v m="\$script:HikariVersion = 'dev'" -v r="\$script:HikariVersion = '$version'" '
-    $0 == m { print r; c++; next } { print } END { if (c != 1) exit 1 }' >"$work/src/install/hikari.ps1" ||
-    die "could not fill in the version of install/hikari.ps1"
-# No language from the build machine, no network beyond the pinned downloads.
-HIKARI_MPV_LANG=en NO_COLOR=1 "$pwsh_bin" -NoProfile -NonInteractive -File "$work/src/install/hikari.ps1" \
-    -Action install -Target "$stage/portable_config" -Yes -Interface uosc -Anime4K yes ||
-    die "install/hikari.ps1 failed on $stage/portable_config"
-
-config="$stage/portable_config"
-record="$config/hikari-installed.txt"
-[[ -f "$record" ]] || die "hikari.ps1 wrote no hikari-installed.txt"
-grep -qxF "hikari_version=$version"$'\r' "$record" || die "the record does not say hikari_version=$version"
-for f in scripts/uosc/main.lua scripts/thumbfast.lua scripts/hikari-update.lua script-modules/hikari-i18n.lua \
-    fonts/uosc_icons.otf mpv.conf input.conf shaders/Anime4K_Clamp_Highlights.glsl hikari-upscale.conf; do
-    [[ -f "$config/$f" ]] || die "hikari.ps1 did not install portable_config/$f"
-done
-# hikari follows the language of the machine it runs on.
-cp "$work/src/portable_config/hikari-language.conf" "$config/hikari-language.conf"
-# The record: no path of the build machine (player_exe, backups: there were
-# none), and how hikari was installed, for hikari-update.lua. hikari.ps1 keeps
-# unknown keys only until it writes the record again, so running it on this
-# folder later turns it into a script install, as it then is.
-awk -v d="$commit" 'BEGIN { done = 0 }
-    /^player_exe=/ { print "player_exe=\r"; next }
-    /^first_backup=/ { print "first_backup=\r"; next }
-    /^last_backup=/ { print "last_backup=\r"; next }
-    /^hikari_commit=/ { print "hikari_commit=" d "\r"; next }
-    { print }
-    NR == 1 { print "hikari_install=bundle\r"; done = 1 }
-    END { if (!done) exit 1 }' "$record" >"$record.tmp" || die "could not rewrite the record"
-mv "$record.tmp" "$record"
-# Nothing may name the folder it was built in.
-if grep -rlF -- "$stage" "$stage" >/dev/null 2>&1; then
-    die "files in the installer name the build folder: $(grep -rlF -- "$stage" "$stage" | head -n 3 | tr '\n' ' ')"
-fi
-# No backup or temporary folder of hikari.ps1 next to the config.
-[[ -z "$(find "$stage" -maxdepth 1 -name 'portable_config-*' -print -quit)" ]] || die "hikari.ps1 left a backup next to portable_config"
-
 # Licenses.
 mkdir -p "$stage/licenses"
 cp LICENSE "$stage/licenses/hikari-LICENSE.txt"
 cp "$notices" "$stage/THIRD-PARTY-NOTICES.txt"
 cp installer/licenses/*.txt "$stage/licenses/"
 
-# 4. The lists of files for hikari.nsi, from the folder as it is now.
+# 3. hikari, installed by hikari.ps1 into the portable_config next to mpv.exe,
+# with each interface. The source: the release zip next to a copy of
+# install/hikari.ps1 with only its version filled in (no release URL: it takes
+# the portable_config next to its install\ folder, as in a copy of the
+# repository).
+mkdir -p "$work/src/install"
+unzip -q "dist/hikari.zip" -d "$work/src"
+git show "HEAD:install/hikari.ps1" | awk -v m="\$script:HikariVersion = 'dev'" -v r="\$script:HikariVersion = '$version'" '
+    $0 == m { print r; c++; next } { print } END { if (c != 1) exit 1 }' >"$work/src/install/hikari.ps1" ||
+    die "could not fill in the version of install/hikari.ps1"
+
+interfaces=(uosc suji)
+for iface in "${interfaces[@]}"; do
+    dest="$work/stage-$iface"
+    cp -a "$stage" "$dest"
+    # No language from the build machine, no network beyond the pinned downloads.
+    HIKARI_MPV_LANG=en NO_COLOR=1 "$pwsh_bin" -NoProfile -NonInteractive -File "$work/src/install/hikari.ps1" \
+        -Action install -Target "$dest/portable_config" -Yes -Interface "$iface" -Anime4K yes ||
+        die "install/hikari.ps1 failed on $dest/portable_config"
+
+    config="$dest/portable_config"
+    record="$config/hikari-installed.txt"
+    [[ -f "$record" ]] || die "hikari.ps1 wrote no hikari-installed.txt ($iface)"
+    grep -qxF "hikari_version=$version"$'\r' "$record" || die "the record does not say hikari_version=$version ($iface)"
+    grep -qxF "interface=$iface"$'\r' "$record" || die "the record does not say interface=$iface"
+    if [[ "$iface" == suji ]]; then
+        own=(scripts/suji/main.lua script-opts/suji.conf)
+        other=(scripts/uosc fonts/uosc_icons.otf fonts/uosc_textures.ttf)
+    else
+        own=(scripts/uosc/main.lua fonts/uosc_icons.otf)
+        other=(scripts/suji script-opts/suji.conf)
+    fi
+    for f in "${own[@]}" scripts/thumbfast.lua scripts/hikari-update.lua script-modules/hikari-i18n.lua \
+        mpv.conf input.conf shaders/Anime4K_Clamp_Highlights.glsl hikari-upscale.conf; do
+        [[ -f "$config/$f" ]] || die "hikari.ps1 did not install portable_config/$f ($iface)"
+    done
+    for f in "${other[@]}"; do
+        [[ ! -e "$config/$f" ]] || die "hikari.ps1 installed portable_config/$f with $iface"
+    done
+    # hikari follows the language of the machine it runs on.
+    cp "$work/src/portable_config/hikari-language.conf" "$config/hikari-language.conf"
+    # The record: no path of the build machine (player_exe, backups: there were
+    # none), and how hikari was installed, for hikari-update.lua. hikari.ps1 keeps
+    # unknown keys only until it writes the record again, so running it on this
+    # folder later turns it into a script install, as it then is.
+    awk -v d="$commit" 'BEGIN { done = 0 }
+        /^player_exe=/ { print "player_exe=\r"; next }
+        /^first_backup=/ { print "first_backup=\r"; next }
+        /^last_backup=/ { print "last_backup=\r"; next }
+        /^hikari_commit=/ { print "hikari_commit=" d "\r"; next }
+        { print }
+        NR == 1 { print "hikari_install=bundle\r"; done = 1 }
+        END { if (!done) exit 1 }' "$record" >"$record.tmp" || die "could not rewrite the record ($iface)"
+    mv "$record.tmp" "$record"
+    # Nothing may name the folder it was built in.
+    if grep -rlF -- "$work" "$dest" >/dev/null 2>&1; then
+        die "files in the installer name the build folder: $(grep -rlF -- "$work" "$dest" | head -n 3 | tr '\n' ' ')"
+    fi
+    # No backup or temporary folder of hikari.ps1 next to the config.
+    [[ -z "$(find "$dest" -maxdepth 1 -name 'portable_config-*' -print -quit)" ]] || die "hikari.ps1 left a backup next to portable_config ($iface)"
+done
+
+# 4. The lists of files for hikari.nsi, from the folders as they are now.
 # The files hikari.ps1 keeps on update, read from hikari.ps1 itself: its
 # script block taken from the file and dot-sourced, as tests/install.Tests.ps1
 # does (with HIKARI_INSTALL_TEST set it stops before running anything).
@@ -238,31 +264,72 @@ echo '; Written by tools/build-installer.sh: the program files of this build.' >
     echo '!macro HikariShippedConf NAME RESULT'
     echo '  StrCpy ${RESULT} 0'
 } >"$opts"
-last_dir=''
+# The files of both folders: the same file in both (same content) goes to the
+# common list, the others to the list of their interface. Only these may
+# differ: the record, uosc's files (scripts/uosc, fonts/uosc_*) and suji's
+# (scripts/suji, script-opts/suji.conf), which hikari.nsi removes when the
+# other interface is chosen.
+common=()
+only_uosc=()
+only_suji=()
 while IFS= read -r rel; do
     # Only plain names: nothing NSIS would read as a variable or a quote.
     [[ "$rel" =~ ^[A-Za-z0-9._/+-]+$ ]] || die "unexpected file name in the installer: $rel"
-    dir="$(dirname "$rel")"
-    win="${rel//\//\\}"
-    if [[ "$dir" != "$last_dir" ]]; then
-        if [[ "$dir" == . ]]; then echo 'SetOutPath "$INSTDIR"' >>"$nsh"
-        else echo "SetOutPath \"\$INSTDIR\\${dir//\//\\}\"" >>"$nsh"
+    u="$work/stage-uosc/$rel"
+    s="$work/stage-suji/$rel"
+    if [[ -f "$u" && -f "$s" ]] && cmp -s "$u" "$s"; then
+        common+=("$rel")
+        continue
+    fi
+    if [[ -f "$u" ]]; then
+        [[ "$rel" == portable_config/hikari-installed.txt || "$rel" == portable_config/scripts/uosc/* ||
+            "$rel" == portable_config/fonts/uosc_* ]] || die "uosc and suji differ in $rel: only the record and their own files may"
+        only_uosc+=("$rel")
+    fi
+    if [[ -f "$s" ]]; then
+        [[ "$rel" == portable_config/hikari-installed.txt || "$rel" == portable_config/scripts/suji/* ||
+            "$rel" == portable_config/script-opts/suji.conf ]] || die "uosc and suji differ in $rel: only the record and their own files may"
+        only_suji+=("$rel")
+    fi
+done < <(for iface in "${interfaces[@]}"; do (cd "$work/stage-$iface" && find . -type f); done | sed 's|^\./||' | LC_ALL=C sort -u)
+[[ ${#only_uosc[@]} -gt 0 && ${#only_suji[@]} -gt 0 ]] || die "no files of uosc or of suji in the installer"
+
+# write_files <folder> <relative path>...: the File lines (and SetOutPath) for
+# files.nsh, the Delete lines of those that are not kept for unfiles.nsh.
+write_files() {
+    local from="$1" rel dir win last_dir=''
+    shift
+    for rel in "$@"; do
+        dir="$(dirname "$rel")"
+        win="${rel//\//\\}"
+        if [[ "$dir" != "$last_dir" ]]; then
+            if [[ "$dir" == . ]]; then echo 'SetOutPath "$INSTDIR"' >>"$nsh"
+            else echo "SetOutPath \"\$INSTDIR\\${dir//\//\\}\"" >>"$nsh"
+            fi
+            last_dir="$dir"
         fi
-        last_dir="$dir"
-    fi
-    if grep -qxF -- "$rel" <<<"$kept"; then
-        printf 'SetOverwrite off\nFile "%s"\nSetOverwrite on\n' "$stage/$rel" >>"$nsh"
-    else
-        printf 'File "%s"\n' "$stage/$rel" >>"$nsh"
-        printf 'Delete "$INSTDIR\\%s"\n' "$win" >>"$un"
-    fi
-    if [[ "$rel" =~ ^portable_config/script-opts/(hikari-[A-Za-z0-9._-]+\.conf)$ ]]; then
-        printf '  StrCmp ${NAME} "%s" 0 +2\n  StrCpy ${RESULT} 1\n' "${BASH_REMATCH[1]}" >>"$opts"
-    fi
-done < <(cd "$stage" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+        if grep -qxF -- "$rel" <<<"$kept"; then
+            printf 'SetOverwrite off\nFile "%s"\nSetOverwrite on\n' "$from/$rel" >>"$nsh"
+        else
+            printf 'File "%s"\n' "$from/$rel" >>"$nsh"
+            printf 'Delete "$INSTDIR\\%s"\n' "$win" >>"$un"
+        fi
+        if [[ "$rel" =~ ^portable_config/script-opts/(hikari-[A-Za-z0-9._-]+\.conf)$ ]]; then
+            printf '  StrCmp ${NAME} "%s" 0 +2\n  StrCpy ${RESULT} 1\n' "${BASH_REMATCH[1]}" >>"$opts"
+        fi
+    done
+}
+write_files "$work/stage-uosc" "${common[@]}"
+echo '${If} $HikariInterface == "suji"' >>"$nsh"
+write_files "$work/stage-suji" "${only_suji[@]}"
+echo '${Else}' >>"$nsh"
+write_files "$work/stage-uosc" "${only_uosc[@]}"
+echo '${EndIf}' >>"$nsh"
 echo '!macroend' >>"$opts"
-# Folders, deepest first: removed only when empty.
-(cd "$stage" && find . -mindepth 1 -type d | sed 's|^\./||' | awk -F/ '{ print NF "\t" $0 }' | LC_ALL=C sort -t$'\t' -k1,1nr -k2,2r | cut -f2) |
+# Folders of both, deepest first: removed only when empty. The record is in
+# both lists of files: its Delete line twice does no harm.
+(for iface in "${interfaces[@]}"; do (cd "$work/stage-$iface" && find . -mindepth 1 -type d); done | sed 's|^\./||' | LC_ALL=C sort -u |
+    awk -F/ '{ print NF "\t" $0 }' | LC_ALL=C sort -t$'\t' -k1,1nr -k2,2r | cut -f2) |
     while IFS= read -r d; do printf 'RMDir "$INSTDIR\\%s"\n' "${d//\//\\}" >>"$un"; done
 
 # VIProductVersion takes four numbers: X.Y.Z.0, the release a preview is made on.

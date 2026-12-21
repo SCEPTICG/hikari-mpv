@@ -35,8 +35,9 @@
     Use it as -Action (alias). install or uninstall. Without it a menu is
     shown. blocks (with one -Target, no network, no questions, no backup)
     only writes hikari's blocks into mpv.conf and input.conf of a folder
-    where hikari is installed: the Windows installer uses it when it updates
-    over an earlier version.
+    where hikari is installed, and hikari-language.conf with the Windows
+    display language when it holds no choice yet: the Windows installer runs
+    it after copying its files.
 
 .PARAMETER HikariTarget
     Use it as -Target (alias). mpv config folder(s) to work on (the folder that
@@ -2450,7 +2451,8 @@ function Update-HikariManagedFile {
 # else: no network, no backup, no record. The Windows installer never
 # replaces those two files on an update (they may hold the user's own lines),
 # so it runs this to bring them the blocks of the new version. If either file
-# fails, both are put back as they were.
+# fails, both are put back as they were. (-Action blocks then also writes
+# hikari-language.conf, see Invoke-HikariMain.)
 function Update-HikariBlocks {
     param([string]$ConfigDir)
     $record = Read-HikariRecord $ConfigDir -NoWarn
@@ -5530,12 +5532,30 @@ function Invoke-HikariMain {
         # One folder, as given: not split at ';', which may be part of its name.
         $folders = @($Target | Where-Object { $null -ne $_ -and $_.Trim() -ne '' })
         if (@($folders).Count -ne 1) { Write-HikariError (T 'usage_blocks'); return 2 }
-        try { Update-HikariBlocks -ConfigDir (Get-HikariFullPath $folders[0]) }
+        $code = 0
+        $installed = $false
+        try {
+            $dir = Get-HikariFullPath $folders[0]
+            $installed = ($null -ne (Read-HikariRecord $dir -NoWarn))
+            Update-HikariBlocks -ConfigDir $dir
+        }
         catch {
             Write-HikariError (T 'target_failed' @($folders[0], $_.Exception.Message))
-            return 1
+            $code = 1
         }
-        return 0
+        # The language, as an install writes it: the Windows display language
+        # when hikari-language.conf holds no choice yet (the Windows installer
+        # ships the copy of the hikari files, with none, as the language of the
+        # machine that built it is not the user's); a choice is kept. Also when
+        # the blocks failed, but only where hikari is installed.
+        if ($installed) {
+            try { Initialize-HikariLanguageConf -ConfigDir $dir }
+            catch {
+                Write-HikariError (T 'target_failed' @($folders[0], $_.Exception.Message))
+                $code = 1
+            }
+        }
+        return $code
     }
     if ($PSVersionTable.PSVersion.Major -lt 6) {
         try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12 } catch { }
