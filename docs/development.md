@@ -95,6 +95,8 @@ The one-line installs download `https://github.com/SCEPTICG/hikari-mpv/releases/
 
 5. Publish it as the **Latest** release: not a draft and not a pre-release. `releases/latest/download/...` only sees the release marked Latest.
 
+6. Right after, update the AUR package: `tools/update-aur.sh v0.1.0`, commit, and push it to the AUR as `packaging/aur/README.md` says (see [AUR package](#aur-package)). hikari tells AUR users about the new version as soon as it is the Latest release.
+
 To try it before it becomes the Latest release, publish it first as a pre-release (a draft cannot be downloaded) and use the fixed address of its files, which works for any published release; then mark it Latest:
 
 ```

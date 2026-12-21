@@ -15,16 +15,18 @@
 # the installer records it, so hikari-update.lua knows which release is
 # installed and says to update with the package manager.
 HIKARI_PACKAGE_VERSION='@PKGVER@'
+export HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION
 
 # As root it would work on root's own mpv folder (or one you name, leaving
-# root-owned files in it): refused here, except for --version and --help,
-# which change nothing.
+# root-owned files in it): refused here, except for hikari --version or
+# hikari --help alone, which change nothing.
 if [ "$(id -u)" = 0 ]; then
-    for arg in "$@"; do
-        case $arg in --version | -V | --help | -h) exec /usr/bin/bash /usr/share/hikari-mpv/install/hikari.sh "$@" ;; esac
-    done
-    echo 'hikari: run it as your own user, not as root or with sudo: it installs hikari in your own mpv config folder.' >&2
-    exit 2
+    case $#:${1:-} in
+        1:--version | 1:-V | 1:--help | 1:-h) ;;
+        *)
+            echo 'hikari: run it as your own user, not as root or with sudo: it installs hikari in your own mpv config folder.' >&2
+            exit 2
+            ;;
+    esac
 fi
-export HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION
 exec /usr/bin/bash /usr/share/hikari-mpv/install/hikari.sh "$@"

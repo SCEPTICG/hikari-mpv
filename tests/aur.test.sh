@@ -125,9 +125,12 @@ check 'hikari --yes as root: refused (exit 2) by the command, nothing written' \
     test $? = 2 -a ! -e "$work/root-home" -a -n "$(grep -F 'not as root or with sudo' "$out")"
 (cd / && env HOME="$work/root-home" hikari --uninstall --yes --target "$cfg") >"$out" 2>&1
 check 'hikari --uninstall as root: refused too, the folder untouched' test $? = 2 -a -f "$cfg/hikari-installed.txt"
-(cd / && env HOME="$work/root-home" hikari --version --target "$cfg") >"$out" 2>&1
-check 'hikari --version as root: allowed (it only reads)' \
-    test $? = 0 -a -n "$(grep -F "hikari $pkgver" "$out")" -a ! -e "$work/root-home/.config"
+(cd / && env HOME="$work/root-home" hikari --target --version --yes) >"$out" 2>&1
+check 'hikari --target --version --yes as root: refused (only --version or --help alone)' \
+    test $? = 2 -a ! -e "$work/root-home" -a -n "$(grep -F 'not as root or with sudo' "$out")"
+(cd / && env HOME="$work/root-home" hikari --version) >"$out" 2>&1
+check 'hikari --version as root: allowed (it only reads), with the package version' \
+    test $? = 0 -a "$(sed -n 1p "$out")" = "This installer: hikari $pkgver" -a ! -e "$work/root-home/.config"
 step 'hikari --uninstall --yes: exit 0' hikari_as_builder --uninstall --yes
 check 'hikari --uninstall --yes: no record and no hikari script left' \
     test ! -e "$cfg/hikari-installed.txt" -a -z "$(find "$cfg" -name 'hikari-*.lua')"

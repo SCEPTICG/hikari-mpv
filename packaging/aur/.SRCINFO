@@ -14,6 +14,6 @@ pkgbase = hikari-mpv
 	source = hikari-mpv-0.15.0.tar.gz::https://github.com/SCEPTICG/hikari-mpv/archive/refs/tags/v0.15.0.tar.gz
 	source = hikari
 	sha256sums = 8bc5f42e63167015c26237892c42b1e6de123cc73da008372de46f5f3a761139
-	sha256sums = a45d351756f6648f8d1a9dbdeb68e4e1f0d46c4516ca08e56facd64da287d889
+	sha256sums = eab37b1220242c6b2dbf73532ab6fc3a7de437c98c5fc32451f1786d288fdd8b
 
 pkgname = hikari-mpv
