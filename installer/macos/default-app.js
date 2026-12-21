@@ -32,7 +32,8 @@ function run(argv) {
     const seen = {};
     for (const ext of argv.slice(1)) {
         const type = $.UTType.typeWithFilenameExtension(ext);
-        if (type.isNil() || type.dynamic || !type.conformsToType(video)) {
+        // A type macOS makes up for an unknown extension (dyn.*) is no video.
+        if (type.isNil() || !type.conformsToType(video)) {
             console.log(ext + ': no video type, skipped');
             continue;
         }

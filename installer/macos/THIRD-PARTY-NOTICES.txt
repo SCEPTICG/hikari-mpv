@@ -17,19 +17,98 @@ Build: the official macOS build of mpv's release v0.42.0, made by mpv's own
 continuous integration, file mpv-v0.42.0-macos-15-arm.zip (Apple silicon) or
 mpv-v0.42.0-macos-15-intel.zip (Intel)
   https://github.com/mpv-player/mpv/releases/tag/v0.42.0
+  the run that built them: https://github.com/mpv-player/mpv/actions/runs/41936479105
 mpv source: https://github.com/mpv-player/mpv/tree/v0.42.0
-How it is built (meson, with FFmpeg and the other libraries in
-mpv.app/Contents/MacOS/lib taken from Homebrew, at the versions Homebrew had
-then): .github/workflows/build.yml of that tag
+How it is built: .github/workflows/build.yml of that tag
   https://github.com/mpv-player/mpv/blob/v0.42.0/.github/workflows/build.yml
+  (meson, with FFmpeg and the other libraries in mpv.app/Contents/MacOS/lib
+  installed from Homebrew and copied into the app).
 License: mpv is GPL-2.0-or-later (some parts LGPL-2.1-or-later). This build
-includes Homebrew's FFmpeg, configured with --enable-gpl and --enable-version3
-(it links opencore-amr), and other GPL libraries (x264, x265...), so mpv.app
-as distributed here is under the GNU General Public License
-version 3: licenses/GPL-3.0.txt (and licenses/LGPL-2.1.txt for the LGPL
-parts). Each library in mpv.app/Contents/MacOS/lib keeps its own license; the
-source of each is that of its Homebrew formula.
+includes FFmpeg configured with --enable-gpl and --enable-version3 and other
+GPL libraries (x264, x265, Xvid...), so mpv.app as distributed here is under
+the GNU General Public License version 3: licenses/GPL-3.0.txt (and
+licenses/LGPL-2.1.txt for the LGPL parts). Each library keeps its own license.
 
+The libraries in mpv.app/Contents/MacOS/lib and their sources:
+
+FFmpeg (libav*, libsw*): built from git, commit baa68e68b3 (N-128420-gbaa68e68b3)
+  https://github.com/FFmpeg/FFmpeg/tree/baa68e68b3
+libplacebo: built from git, commit 0e43522
+  https://code.videolan.org/videolan/libplacebo/-/tree/0e43522
+x264: core 165, r3222, commit b35605a
+  https://code.videolan.org/videolan/x264/-/tree/b35605a
+
+Intel: every other library is the Homebrew package of homebrew-core commit
+956fbd2598f7b0bc3c7ef72edaa622e19415f6c9, which mpv's build pins; the formula
+of each one there names the exact source it is built from (url and sha256):
+  https://github.com/Homebrew/homebrew-core/tree/956fbd2598f7b0bc3c7ef72edaa622e19415f6c9/Formula
+
+Versions as the libraries themselves record them (the same on both
+processors unless the Intel one is given); the source of each is that
+version from the project's own releases, as its Homebrew formula names it:
+
+  fontconfig        2.18.3
+  gettext           1.0
+  ggml              0.29.0 (Intel: 0.21.0)
+  glib              2.90.1 (Intel: 2.88.3)
+  gnutls            3.8.13
+  jpeg-turbo        3.2.1 (Intel: 3.2.0)
+  libass            0.17.5
+  libbluray         1.5.0
+  libcaca           0.99.beta20
+  libcdio           2.4.0
+  libcdio-paranoia  10.2-2.0.2
+  libdvdnav         7.0.0
+  libdvdread        7.1.1
+  libsamplerate     0.2.2
+  libsixel          1.8.7-r2
+  libvpx            1.17.0 (Intel: 1.16.0)
+  libx11            1.8.14 (Intel: 1.8.13)
+  luajit            2.1.1793383622 (Intel: 2.1.1787165859)
+  mujs              1.3.11 (Intel: 1.3.9)
+  openssl           4.1.0 (Intel: 3.6.3)
+  p11-kit           0.26.5
+  rubberband        4.0.0
+  uchardet          0.0.8
+  vulkan-loader     1.4.363.0 (Intel: 1.4.357.0)
+  zimg              3.0.6
+  aom               3.15.3 (Intel: 3.14.1)
+  dav1d             1.5.4
+  fribidi           1.0.18 (Intel: 1.0.16)
+  gmp               6.3.0
+  libarchive        3.8.11 (Intel: 3.8.9)
+  libidn2           2.3.8
+  xz                5.8.4 (Intel: 5.8.3)
+  mpg123            1.33.7
+  openjpeg          2.5.4
+  opus              1.6.1
+  libpng            1.6.59 (Intel: 1.6.58)
+  qrencode          4.1.1
+  rav1e             0.8.1
+  libsodium         1.0.22
+  speex             1.2.1
+  libssh            0.12.2
+  svt-av1           v4.3.0 (Intel: v4.2.0)
+  libtasn1          4.21.0
+  tesseract         5.5.4 (Intel: 5.5.3)
+  libtheora         1.2.0
+  libtiff           4.7.2
+  libudfread        1.2.0
+  libvmaf           3.2.0
+  libvorbis         1.3.7
+  whisper-cpp       1.9.5 (Intel: 1.9.2)
+  xvid              1.3.7
+  libsoxr           0.1.3
+  zstd              1.5.7
+
+Apple silicon: mpv's build does not pin Homebrew there; the libraries are the
+Homebrew packages of the day of the run above (4 November 2026). The versions
+of these are not recorded in the libraries themselves: brotli, cJSON, giflib,
+graphite2, harfbuzz, freetype, highway, jpeg-xl, LAME, lcms2, leptonica,
+libaribb24, libb2, libdvdcss, libogg, libomp, librist, libunibreak,
+libunistring, libvidstab, libwebp, libxcb, libXau, libXdmcp, lz4, nettle,
+opencore-amr, pcre2, shaderc, snappy, srt, x265 and zeromq (and, on Intel only,
+mbedtls). For Intel they are those of the homebrew-core commit above.
 
 Not in this disk image
 ----------------------

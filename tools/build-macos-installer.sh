@@ -56,7 +56,7 @@ readonly MPV_ARM_SHA256='be1b8d2445e6880860869c080b8710dee189721f1fa4689840db6a2
 readonly MPV_INTEL_URL='https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-macos-15-intel.zip'
 readonly MPV_INTEL_SHA256='2d2f34350ff844b6014c35f21ca142937275e19c0c673150a8564fcd2f3bfa14'
 # The licenses of what the disk image holds: hikari's and mpv's.
-readonly LICENSES=(GPL-3.0.txt LGPL-2.1.txt)
+LICENSES=(GPL-3.0.txt LGPL-2.1.txt)
 
 tag="${1:-}"
 [[ $# -eq 1 ]] || die "usage: tools/build-macos-installer.sh vX.Y.Z | preview"
@@ -129,14 +129,26 @@ for arch in arm intel; do
     # 1. mpv.
     download "$url" "$sum" "${url##*/}"
     unzip -q -o "$work/downloads/${url##*/}" mpv.tar.gz -d "$dir" || die "${url##*/} has no mpv.tar.gz"
-    # Only mpv.app, nothing outside it, and the program itself.
+    # Only mpv.app, nothing outside it (no absolute path, no .., no link
+    # pointing out), and the program itself.
     listing="$(tar -tzf "$dir/mpv.tar.gz")" || die "could not read mpv.tar.gz of ${url##*/}"
-    if grep -v -e '^mpv\.app/' -e '^mpv\.app$' <<<"$listing" | grep -q . || grep -q -e '^/' -e '\.\./' <<<"$listing"; then
+    outside="$(grep -v -e '^mpv\.app/' -e '^mpv\.app$' <<<"$listing" || true)"
+    [[ -z "$outside" ]] || die "mpv.tar.gz of ${url##*/} has files outside mpv.app"
+    ! grep -q -e '^/' -e '\.\./' -e '/\.\.$' -e '^\.\.$' <<<"$listing" ||
         die "mpv.tar.gz of ${url##*/} has files outside mpv.app"
-    fi
+    links="$(tar -tvzf "$dir/mpv.tar.gz" | grep '^l' || true)"
+    while IFS= read -r line; do
+        [[ -n "$line" ]] || continue
+        target="${line##* -> }"
+        [[ "$line" == *' -> '* && "$target" != /* && "$target" != ..* && "$target" != */..* ]] ||
+            die "mpv.tar.gz of ${url##*/} has a link that points outside its folder: $line"
+    done <<<"$links"
     grep -qxF 'mpv.app/Contents/MacOS/mpv' <<<"$listing" || die "mpv.tar.gz of ${url##*/} has no mpv.app/Contents/MacOS/mpv"
     tar -xzf "$dir/mpv.tar.gz" -C "$dir" mpv.app/Contents/Resources/icon.icns mpv.app/Contents/Info.plist ||
         die "could not take the icon and Info.plist of mpv.app"
+    for f in "$dir/mpv.app/Contents/Resources/icon.icns" "$dir/mpv.app/Contents/Info.plist"; do
+        [[ -f "$f" && ! -L "$f" ]] || die "${f#"$dir/"} of ${url##*/} is not a plain file"
+    done
     [[ "$(plutil -extract CFBundleShortVersionString raw "$dir/mpv.app/Contents/Info.plist")" == "$MPV_VERSION" ]] ||
         die "mpv.app of ${url##*/} is not mpv $MPV_VERSION"
 
@@ -153,15 +165,20 @@ for arch in arm intel; do
     ditto "$src" "$res/hikari"
     cp "$dir/mpv.app/Contents/Resources/icon.icns" "$app/Contents/Resources/applet.icns"
     plist="$app/Contents/Info.plist"
+    # The icon of osacompile's asset catalog would win over applet.icns.
+    plutil -remove CFBundleIconName "$plist" >/dev/null 2>&1 || true
+    rm -f "$app/Contents/Resources/Assets.car"
     plutil -replace CFBundleIdentifier -string "io.github.scepticg.hikari-installer" "$plist"
     plutil -replace CFBundleName -string "Install hikari" "$plist"
     plutil -replace CFBundleShortVersionString -string "$release" "$plist"
     plutil -replace CFBundleVersion -string "$release" "$plist"
     plutil -replace NSHumanReadableCopyright -string "hikari: MIT. mpv: GPL-3.0, see THIRD-PARTY-NOTICES.txt" "$plist"
-    # Nothing may name the folder it was built in.
-    if grep -rlF -- "$work" "$app" >/dev/null 2>&1; then
-        die "files in the app name the build folder: $(grep -rlF -- "$work" "$app" | head -n 3 | tr '\n' ' ')"
-    fi
+    # Nothing may name the folder it was built in, the repository or the home folder.
+    for leak in "$work" "$root" "$HOME"; do
+        if grep -rlF -- "$leak" "$app" >/dev/null 2>&1; then
+            die "files in the app name $leak: $(grep -rlF -- "$leak" "$app" | head -n 3 | tr '\n' ' ')"
+        fi
+    done
     # Ad hoc: the app is whole (any change breaks it), but no one vouches for it.
     xattr -cr "$app"
     codesign --force --sign - --timestamp=none "$app" || die "codesign failed"

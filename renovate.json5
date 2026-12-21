@@ -116,6 +116,7 @@
       matchStrings: [
         "MPV_VERSION='(?<currentValue>\\d+\\.\\d+\\.\\d+)'",
         'mpv-player/mpv/releases/download/v(?<currentValue>[^/]+)/',
+        'mpv-v(?<currentValue>\\d+\\.\\d+\\.\\d+)-macos-',
       ],
       depNameTemplate: 'mpv-macos',
       packageNameTemplate: 'mpv-player/mpv',

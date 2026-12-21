@@ -209,6 +209,8 @@ quarantine_call() { # the xattr call on the unpacked copy, before it is moved in
     return 1
 }
 check 'no mpv: quarantine taken off that copy only' quarantine_call
+check 'no mpv: unpacked with -p (bsdtar restores the code signature in xattrs only then)' \
+    grep -qF 'tar -xpzf "$HERE/mpv.tar.gz"' "$res/install.sh"
 check 'no mpv: xattr run once' test "$(calls | grep -c '^xattr ')" == 1
 check 'no mpv: the record of the copy' test "$(cat "$marker")" == \
     "$(printf 'path=%s\nmpv_version=0.42.0\ncode_resources_sha256=%s' "$user_app" "$official_sum")"
@@ -410,6 +412,12 @@ EOF
     out="$(sign v1.2.3 macos)"
     check 'sign macos: refuses a disk image without its note' grep -qF '.built not found' <<<"$out"
     make_dmg intel
+    mv "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg" "$tmp/intel.dmg"
+    ln -s "$tmp/intel.dmg" "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg"
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses a disk image that is a link' grep -qF 'is a link' <<<"$out"
+    rm -f "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg"
+    mv "$tmp/intel.dmg" "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg"
     out="$(sign v1.2.3 macos)"
     check 'sign macos: signs both' test -s "$sr/dist/hikari-setup-1.2.3-macos-arm.dmg.minisig" -a \
         -s "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg.minisig"

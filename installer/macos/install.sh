@@ -194,10 +194,12 @@ find_mpv() {
 install_mpv() {
     local version sum
     version=$(bundle mpv_version)
-    mkdir -p "$HOME/Applications" || return 1
+    mkdir -p "$HOME/Applications" 2>>"$LOG" || return 1
     # Unpacked next to its place, then moved in: no half mpv.app if it fails.
-    TMP_APP=$(mktemp -d "$HOME/Applications/.hikari-mpv.XXXXXX") || return 1
-    tar -xzf "$HERE/mpv.tar.gz" -C "$TMP_APP" >>"$LOG" 2>&1 || return 1
+    TMP_APP=$(mktemp -d "$HOME/Applications/.hikari-mpv.XXXXXX" 2>>"$LOG") || return 1
+    # -p: the code signature of mpv.app is in extended attributes of the
+    # tarball, which bsdtar only restores with -p when not run as root.
+    tar -xpzf "$HERE/mpv.tar.gz" -C "$TMP_APP" >>"$LOG" 2>&1 || return 1
     [ -x "$TMP_APP/mpv.app/Contents/MacOS/mpv" ] || { printf 'mpv.tar.gz has no mpv.app\n' >>"$LOG"; return 1; }
     # Only this copy: what came from the disk image may carry the quarantine
     # attribute of the download, and Gatekeeper would stop mpv at every start.
@@ -210,7 +212,7 @@ install_mpv() {
     mv "$TMP_APP/mpv.app" "$USER_APP" || return 1
     rmdir "$TMP_APP" 2>/dev/null
     TMP_APP=''
-    mkdir -p "$(dirname "$MARKER")" || return 1
+    mkdir -p "$(dirname "$MARKER")" 2>>"$LOG" || return 1
     printf 'path=%s\nmpv_version=%s\ncode_resources_sha256=%s\n' "$USER_APP" "$version" "$sum" >"$MARKER" || return 1
     printf 'mpv %s installed in %s\n' "$version" "$USER_APP" >>"$LOG"
     APP=$USER_APP

@@ -78,6 +78,7 @@ if [[ $macos == 1 ]]; then
         built="$dmg.built"
         [[ -s "$dmg" ]] || die "$dmg not found (tools/build-macos-installer.sh $tag builds it on a Mac)"
         [[ -f "$built" ]] || die "$built not found: copy it from the Mac with the disk image"
+        [[ ! -L "$dmg" && ! -L "$built" ]] || die "$dmg or $built is a link: copy the files themselves"
         [[ "$(built_note tag)" == "$tag" ]] || die "$built is for another tag ($(built_note tag))"
         [[ "$(built_note commit)" == "$commit" ]] || die "$built is for commit $(built_note commit), but $tag is $commit: build it again"
         [[ "$(built_note arch)" == "$arch" ]] || die "$built is for another processor ($(built_note arch))"
