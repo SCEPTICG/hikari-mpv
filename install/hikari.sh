@@ -129,6 +129,7 @@ hikari_defaults() {
     MPV_CONF_LINES=(
         'osc=no'
         'osd-bar=no'
+        'include="~~/hikari-video.conf"'
         'include="~~/hikari-palette.conf"'
         'include="~~/hikari-subs.conf"'
         'include="~~/hikari-upscale.conf"'
@@ -138,6 +139,12 @@ hikari_defaults() {
     SHADERS_DISABLED_DIR='shaders-desactivados'
     UPSCALE_CONF='hikari-upscale.conf'
     LANGUAGE_CONF='hikari-language.conf'
+    # Video and subtitle settings (hwdec, deband, subtitles), copied when
+    # missing like the choice files. What hikari puts in front of a setting of
+    # it that the user's own mpv.conf also sets (update_video_conf): the
+    # include comes last in mpv.conf, and in mpv the last line for an option wins.
+    VIDEO_CONF='hikari-video.conf'
+    VIDEO_OFF_PREFIX='# off, your mpv.conf sets it: '
     # The languages of hikari in mpv: those of uosc 5.13, Spanish and Portuguese
     # once per regional variant (VARIANTS in script-modules/hikari-i18n.lua).
     MPV_LANGUAGES=('en' 'es-ES' 'es-419' 'de' 'fr' 'it' 'pl' 'pt-BR' 'pt-PT' 'ro' 'ru' 'tr' 'uk' 'zh-HK' 'zh-hans')
@@ -153,7 +160,7 @@ hikari_defaults() {
     # Files of hikari that hold the user's choices: only copied when missing.
     # hikari-upscale.conf and hikari-language.conf are written by the installer
     # itself (graphics card quality, system language).
-    USER_CHOICE_FILES=('hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf')
+    USER_CHOICE_FILES=('hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf' 'hikari-video.conf')
     # script-opts not named hikari-*: removed on uninstall only if hikari put them there.
     SHARED_CONFS=('uosc.conf' 'thumbfast.conf')
     # script-opts of hikari that hold the user's own settings (enabled=no among
@@ -197,11 +204,11 @@ hikari_defaults() {
     # of sosc, which a migration changes).
     BACKUP_ITEMS=(
         'mpv.conf' 'input.conf' 'scripts' 'script-opts' 'script-modules' 'fonts'
-        'hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf' 'hikari-installed.txt'
+        'hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf' 'hikari-video.conf' 'hikari-installed.txt'
         'scripts-desactivados' 'hikari-originales' 'shaders-desactivados'
         'sosc-palette.conf' 'sosc-subs.conf' 'sosc-upscale.conf' 'sosc-installed.txt' 'sosc-originales' 'sosc-update.txt'
     )
-    MPV_CONFIG_FILES=('mpv.conf' 'input.conf' 'hikari-installed.txt' 'hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf')
+    MPV_CONFIG_FILES=('mpv.conf' 'input.conf' 'hikari-installed.txt' 'hikari-palette.conf' 'hikari-subs.conf' 'hikari-upscale.conf' 'hikari-language.conf' 'hikari-video.conf')
     MPV_CONFIG_DIRS=('scripts' 'script-opts')
     # Scripts that replace mpv's on-screen controller and clash with uosc
     # (file names in scripts/, case-insensitive), and the fonts of some of them.
@@ -307,6 +314,8 @@ hikari_text_en() {
         kept_user_file) s='%s already exists: kept (it holds your choice).' ;;
         replaced_old_conf) s='%s replaced: hikari %s wrote it and replaced it on every update. From now on it is kept.' ;;
         language_set) s='hikari language in mpv: %s (the system'"'"'s; change it in mpv with Alt+l).' ;;
+        video_setting_off) s='%s: turned off %s, as your mpv.conf sets it.' ;;
+        video_setting_on) s='%s: turned %s back on, as your mpv.conf no longer sets it.' ;;
         removed_stale) s='Removed old hikari file %s.' ;;
         mpvpath_set) s='thumbfast.conf: mpv_path=%s' ;;
         block_updated) s='%s: hikari block written.' ;;
@@ -324,7 +333,7 @@ hikari_text_en() {
         ask_remove_thumbfast) s='Remove thumbfast too?' ;;
         ask_restore) s='Move back the interfaces hikari set aside (%s)?' ;;
         ask_restore_broken) s='Move back the broken scripts hikari set aside (%s)?' ;;
-        ask_delete_choices) s='Delete your saved palette, subtitle, upscaling and language choices (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf)?' ;;
+        ask_delete_choices) s='Delete your saved palette, subtitle, upscaling and language choices and your video settings (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf, hikari-video.conf)?' ;;
         restore_skipped) s='%s not moved back: %s already exists.' ;;
         conf_restored) s='%s: your version from before hikari was put back.' ;;
         conf_left) s='%s was there before hikari and is left as it is now. Your earlier version is in %s.' ;;
@@ -505,6 +514,8 @@ hikari_text_es() {
         kept_user_file) s='%s ya existe: se conserva (guarda tu elección).' ;;
         replaced_old_conf) s='%s sustituido: lo escribió hikari %s, que lo sustituía en cada actualización. A partir de ahora se conserva.' ;;
         language_set) s='Idioma de hikari en mpv: %s (el del sistema; cámbialo en mpv con Alt+l).' ;;
+        video_setting_off) s='%s: se desactiva %s, porque tu mpv.conf ya lo fija.' ;;
+        video_setting_on) s='%s: se vuelve a activar %s, porque tu mpv.conf ya no lo fija.' ;;
         removed_stale) s='Borrado el fichero antiguo de hikari %s.' ;;
         mpvpath_set) s='thumbfast.conf: mpv_path=%s' ;;
         block_updated) s='%s: bloque de hikari escrito.' ;;
@@ -522,7 +533,7 @@ hikari_text_es() {
         ask_remove_thumbfast) s='¿Quitar también thumbfast?' ;;
         ask_restore) s='¿Devolver a su sitio las interfaces que hikari apartó (%s)?' ;;
         ask_restore_broken) s='¿Devolver a su sitio los scripts rotos que hikari apartó (%s)?' ;;
-        ask_delete_choices) s='¿Borrar tus elecciones guardadas de paleta, subtítulos, escalado e idioma (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf)?' ;;
+        ask_delete_choices) s='¿Borrar tus elecciones guardadas de paleta, subtítulos, escalado e idioma y tus ajustes de vídeo (hikari-palette.conf, hikari-subs.conf, hikari-upscale.conf, hikari-language.conf, hikari-video.conf)?' ;;
         restore_skipped) s='%s no se devuelve: ya existe %s.' ;;
         conf_restored) s='%s: se ha devuelto tu versión de antes de hikari.' ;;
         conf_left) s='%s ya existía antes de hikari y se deja como está ahora. Tu versión anterior está en %s.' ;;
@@ -2971,6 +2982,82 @@ init_language_conf() {
     detail "$(T language_set "$code")"
 }
 
+# The option a line of mpv.conf sets into CONF_OPTION, in the form
+# update_video_conf compares (as Get-HikariConfOption in hikari.ps1): lower
+# case, without a leading -- or no- or a list suffix (sub-file-paths-append
+# is sub-file-paths). Fails for an empty line, a comment or a [profile] header.
+conf_option() {
+    local re='^[[:space:]]*(--)?([A-Za-z0-9][A-Za-z0-9_-]*)([[:space:]]*[=#]|[[:space:]]|$)' name
+    CONF_OPTION=''
+    [[ $1 =~ $re ]] || return 1
+    name=${BASH_REMATCH[2]}
+    case $name in *[A-Z]*) name=$(lower "$name") ;; esac
+    name=${name#no-}
+    case $name in
+        *-append | *-add | *-set | *-pre | *-clr | *-remove | *-del | *-toggle) name=${name%-*} ;;
+    esac
+    CONF_OPTION=$name
+}
+
+# Turns off, in hikari-video.conf, each setting that the user's mpv.conf also
+# sets at the top level (outside the hikari block, and outside any [profile]
+# but [default]): the hikari block, with the include of hikari-video.conf, is
+# the last thing in mpv.conf, and in mpv the last line for an option wins, so
+# without this the user's own line would lose. Such a line gets
+# VIDEO_OFF_PREFIX in front (nothing is deleted); one with that prefix whose
+# option the user no longer sets gets it back without the prefix (only hikari
+# writes that prefix). A list append of hikari's (sub-file-paths-append) is
+# never turned off: it adds to the user's list, it does not replace it. The
+# first line of either file is read without its BOM, as mpv reads it (and the
+# BOM is kept). As Update-HikariVideoConf in hikari.ps1. Runs on every install
+# and update (a later line of the user's is found on the next one).
+update_video_conf() {
+    local path="$CFG/$VIDEO_CONF" own=' ' in_profile=0 changed=0 i=0 line bom setting off mine
+    [ -f "$path" ] || return 0
+    load_file "$CFG/mpv.conf"
+    find_block mpv.conf || return 1
+    while [ "$i" -lt "$F_COUNT" ]; do
+        if outside_block "$i"; then
+            line=${F_LINE[i]}
+            [ "$i" != 0 ] || line=${line#$'\357\273\277'}
+            if profile_header "$line"; then
+                in_profile=1
+                if [ "$PROFILE_NAME" = default ] || [ -z "$PROFILE_NAME" ]; then in_profile=0; fi
+            elif [ "$in_profile" = 0 ] && conf_option "$line"; then
+                own="$own$CONF_OPTION "
+            fi
+        fi
+        i=$((i + 1))
+    done
+    load_file "$path"
+    i=0
+    while [ "$i" -lt "$F_COUNT" ]; do
+        line=${F_LINE[i]}
+        bom=''
+        if [ "$i" = 0 ] && [ "${line#$'\357\273\277'}" != "$line" ]; then bom=$'\357\273\277'; line=${line#"$bom"}; fi
+        trim "$line"
+        setting=$TRIMMED
+        off=0
+        case $setting in "$VIDEO_OFF_PREFIX"*) off=1; setting=${setting#"$VIDEO_OFF_PREFIX"} ;; esac
+        if conf_option "$setting"; then
+            mine=0
+            case $own in *" $CONF_OPTION "*) mine=1 ;; esac
+            [[ $setting =~ ^[[:space:]]*(--)?[A-Za-z0-9_-]+-[Aa][Pp][Pp][Ee][Nn][Dd][[:space:]]*= ]] && mine=0
+            if [ "$mine" = 1 ] && [ "$off" = 0 ]; then
+                detail "$(T video_setting_off "$VIDEO_CONF" "$setting")"
+                F_LINE[i]=$bom$VIDEO_OFF_PREFIX$setting
+                changed=1
+            elif [ "$off" = 1 ] && [ "$mine" = 0 ]; then
+                detail "$(T video_setting_on "$VIDEO_CONF" "$setting")"
+                F_LINE[i]=$bom$setting
+                changed=1
+            fi
+        fi
+        i=$((i + 1))
+    done
+    [ "$changed" = 0 ] || save_file "$path"
+}
+
 # ---------------------------------------------------------------------------
 # Migration from sosc (the name of hikari until v0.3.0)
 # ---------------------------------------------------------------------------
@@ -3844,6 +3931,7 @@ install_steps() {
         else cp "$SRC_CONFIG/$name" "$CFG/$name" || return 1; fi
     done
     init_language_conf || return 1
+    update_video_conf || return 1
     local old keep
     for old in ${OLD_FILES[@]+"${OLD_FILES[@]}"}; do
         keep=0

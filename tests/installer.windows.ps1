@@ -103,6 +103,10 @@ Check 'record: no path of the build machine' ($record -notmatch '(?m)^(player_ex
 $langText = [System.IO.File]::ReadAllText($langConf)
 Check 'language: the Windows language written' ($langText -match '(?m)^script-opts-append=hikari-language=')
 if ((Get-UICulture).Name -like 'en-*') { Check 'language: English, as hikari.ps1 writes it' ($langText -ceq $langEn) }
+$videoConf = Join-Path $config 'hikari-video.conf'
+Check 'video settings: installed, nothing turned off' ((Test-Path -LiteralPath $videoConf -PathType Leaf) -and
+    ([System.IO.File]::ReadAllText($videoConf) -match '(?m)^hwdec=auto-safe\r?$') -and
+    -not [System.IO.File]::ReadAllText($videoConf).Contains('# off, your mpv.conf sets it:'))
 Test-Interface 'install' $config 'uosc'
 
 Check 'registry: uninstall entry' ((Get-RegValue $uninstallKey 'DisplayName') -eq 'hikari')
@@ -285,7 +289,7 @@ Check 'reinstall: uninstall exit code 0' ((Invoke-Uninstall) -eq 0)
 $userFolder = Join-Path $env:TEMP ('hikari-user ' + [guid]::NewGuid().ToString('N'))
 $userConfig = Join-Path $userFolder 'portable_config'
 New-Item -ItemType Directory -Path (Join-Path $userConfig 'scripts') | Out-Null
-[System.IO.File]::WriteAllText((Join-Path $userConfig 'mpv.conf'), "volume=70`r`n")
+[System.IO.File]::WriteAllText((Join-Path $userConfig 'mpv.conf'), "volume=70`r`nhwdec=no`r`n")
 [System.IO.File]::WriteAllText((Join-Path $userConfig 'input.conf'), "q quit-watch-later # mine`r`n")
 [System.IO.File]::WriteAllText((Join-Path $userConfig 'scripts\hikari-mine.lua'), "-- mine`n")
 Check 'user config: exit code 0' ((Invoke-Setup @('/S', "/D=$userFolder")) -eq 0)
@@ -294,6 +298,9 @@ $userInput = [System.IO.File]::ReadAllText((Join-Path $userConfig 'input.conf'))
 Check 'user config: own mpv.conf line kept, block added' ($userMpv.StartsWith("volume=70`r`n") -and $userMpv.Contains('include="~~/hikari-palette.conf"'))
 Check 'user config: own binding kept, keys added' ($userInput.StartsWith("q quit-watch-later # mine`r`n") -and
     $userInput -match '(?m)^Alt\+p\s+script-binding hikari_palettes/open-menu')
+$userVideo = [System.IO.File]::ReadAllText((Join-Path $userConfig 'hikari-video.conf'))
+Check 'user config: hwdec of the user''s mpv.conf turned off in hikari-video.conf' ($userVideo -match '(?m)^# off, your mpv\.conf sets it: hwdec=auto-safe\r?$' -and
+    $userVideo -match '(?m)^deband=yes\r?$')
 Check 'user config: own hikari-*.lua not cleaned away' (Test-Path -LiteralPath (Join-Path $userConfig 'scripts\hikari-mine.lua'))
 $exe = Join-Path $userFolder 'uninstall.exe'
 $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait

@@ -250,7 +250,8 @@ check 'clean install: says there is no terminal? no: --yes is quiet about it' ha
 all_same=true
 for f in "$repo"/portable_config/scripts/*.lua "$repo"/portable_config/script-opts/hikari-*.conf \
     "$repo"/portable_config/script-modules/*.lua \
-    "$repo"/portable_config/hikari-palette.conf "$repo"/portable_config/hikari-subs.conf; do
+    "$repo"/portable_config/hikari-palette.conf "$repo"/portable_config/hikari-subs.conf \
+    "$repo"/portable_config/hikari-video.conf; do
     rel="${f#"$repo"/portable_config/}"
     same "$f" "$cfg/$rel" || { all_same=false; echo "     differs: $rel"; }
 done
@@ -266,6 +267,7 @@ cat >"$tmp/want-mpv.conf" <<'EOF'
 # >>> hikari (managed block, do not edit) >>>
 osc=no
 osd-bar=no
+include="~~/hikari-video.conf"
 include="~~/hikari-palette.conf"
 include="~~/hikari-subs.conf"
 include="~~/hikari-upscale.conf"
@@ -468,7 +470,7 @@ printf 'timeline_style=line\n' >"$cfg/script-opts/uosc.conf"
 cp "$cfg/mpv.conf" "$tmp/b-mpv"; cp "$cfg/input.conf" "$tmp/b-input"; cp "$cfg/script-opts/uosc.conf" "$tmp/b-uosc"
 run "$h" --yes
 check 'byte test: install exit 0' test "$rc" = 0
-check 'byte test: CRLF kept for the block' test "$(grep -c $'\r$' "$cfg/mpv.conf")" = 12
+check 'byte test: CRLF kept for the block' test "$(grep -c $'\r$' "$cfg/mpv.conf")" = 13
 check 'byte test: Alt+p of the user left alone and reported' test "$(count_of "$cfg/input.conf" 'Alt+p')" = 1 -a -n "$(grep 'Alt+p is already bound' "$out")"
 check 'byte test: the user'"'"'s ctrl+right left alone and reported, Ctrl+LEFT added' \
     test "$(grep -ci '^ctrl+right' "$cfg/input.conf")" = 1 -a -n "$(grep 'Ctrl+RIGHT is already bound' "$out")" \
@@ -544,6 +546,87 @@ mkdir -p "$cfg"
 printf '[anime]\ndeband=yes\n[default]\nvolume=50\n' >"$cfg/mpv.conf"
 run "$h" --yes --anime4k no
 check 'profile: already back in [default]: no extra header' test "$(count_of "$cfg/mpv.conf" '[default]')" = 1
+
+# --- hikari-video.conf: what the user's mpv.conf sets is turned off -----------
+
+off='# off, your mpv.conf sets it: '
+# conf_option alone, as Get-HikariConfOption in hikari.ps1.
+sed -n '/^lower() /p; /^conf_option() {/,/^}/p' "$repo/install/hikari.sh" >"$tmp/conf-option.sh"
+conf_opt() { "$under" -c '. "$1"; conf_option "$2" && printf "%s" "$CONF_OPTION" || printf -' _ "$tmp/conf-option.sh" "$1"; }
+conf_ok=true
+while IFS='|' read -r line want; do
+    got=$(conf_opt "$line")
+    [ "$got" = "$want" ] || { conf_ok=false; echo "     conf_option '$line': $got, not $want"; }
+done <<'EOF'
+hwdec=no|hwdec
+  --HWDEC = vaapi # mine|hwdec
+no-deband|deband
+deband|deband
+hwdec-append=vaapi|hwdec
+sub-file-paths-append=subs|sub-file-paths
+sub-file-paths-clr|sub-file-paths
+deband-threshold=20|deband-threshold
+# hwdec=no|-
+[anime]|-
+   |-
+EOF
+check 'video: conf_option reads an option as hikari.ps1 does' $conf_ok
+check 'video: conf_option of a line with a BOM is nothing (update_video_conf takes it away first)' test "$(conf_opt $'ï»¿hwdec=no')" = -
+h=$(newhome video)
+cfg="$h/.config/mpv"
+mkdir -p "$cfg"
+printf 'hwdec=no\r\n--sub-file-paths=mine\r\n[anime]\r\ndeband=no\r\ndemuxer-mkv-subtitle-preroll=no\r\n[default]\r\nSUB-AUTO = exact # mine\r\n' >"$cfg/mpv.conf"
+cp "$cfg/mpv.conf" "$tmp/v-mpv"
+run "$h" --yes --anime4k no --verbose
+check 'video: install exit 0' test "$rc" = 0
+video_off=true
+for line in hwdec=auto-safe sub-auto=fuzzy; do
+    test "$(grep -cxF -- "$off$line" "$cfg/hikari-video.conf")" = 1 || { video_off=false; echo "     not off: $line"; }
+done
+check 'video: what the user'"'"'s mpv.conf sets at the top level is turned off' $video_off
+video_on=true
+for line in deband=yes deband-threshold=32 deband-grain=16 demuxer-mkv-subtitle-preroll=yes demuxer-mkv-subtitle-preroll-secs=2 \
+    sub-file-paths-append=subs sub-file-paths-append=subtitles; do
+    test "$(grep -cxF -- "$line" "$cfg/hikari-video.conf")" = 1 || { video_on=false; echo "     not on: $line"; }
+done
+check 'video: what is only set in a [profile], or not at all, stays on, and so do the appends' $video_on
+check 'video: only the prefix added' test "$(sed "s/^$off//" "$cfg/hikari-video.conf" | cksum)" = "$(cksum <"$repo/portable_config/hikari-video.conf")"
+check 'video: said so' has "$out" "hikari-video.conf: turned off hwdec=auto-safe, as your mpv.conf sets it."
+check 'video: the include comes after the user'"'"'s lines' \
+    test "$(grep -n 'include="~~/hikari-video.conf"' "$cfg/mpv.conf" | cut -d: -f1)" -gt "$(grep -n 'SUB-AUTO' "$cfg/mpv.conf" | cut -d: -f1)"
+# The user's own change kept on update; a line added to mpv.conf since is turned off too.
+sed 's/^deband-threshold=32$/deband-threshold=20/' "$cfg/hikari-video.conf" >"$tmp/v-mine"
+cp "$tmp/v-mine" "$cfg/hikari-video.conf"
+{ printf 'deband-threshold=40\r\n'; cat "$cfg/mpv.conf"; } >"$tmp/v-mpv2"
+cp "$tmp/v-mpv2" "$cfg/mpv.conf"
+run "$h" --yes --anime4k no
+check 'video: update exit 0' test "$rc" = 0
+check 'video: the user'"'"'s file kept, the new line of mpv.conf turned off' \
+    test "$(cksum <"$cfg/hikari-video.conf")" = "$(sed "s/^deband-threshold=20$/${off}deband-threshold=20/" "$tmp/v-mine" | cksum)"
+cp "$cfg/hikari-video.conf" "$tmp/v-after"
+run "$h" --yes --anime4k no
+check 'video: nothing turned off twice' same "$tmp/v-after" "$cfg/hikari-video.conf"
+# Missing: copied again.
+rm "$cfg/hikari-video.conf"
+run "$h" --yes --anime4k no
+check 'video: copied again when missing' test -f "$cfg/hikari-video.conf" -a "$(grep -cxF -- "${off}hwdec=auto-safe" "$cfg/hikari-video.conf")" = 1
+# The user no longer sets hwdec: on again (only hikari's prefix goes, a # of the user's stays).
+sed '/^hwdec=no/d' "$cfg/mpv.conf" >"$tmp/v-mpv3" && cp "$tmp/v-mpv3" "$cfg/mpv.conf"
+printf '# hwdec=no\n' >>"$cfg/hikari-video.conf"
+run "$h" --yes --anime4k no --verbose
+check 'video: turned back on when mpv.conf no longer sets it, and said so' \
+    test "$(grep -cxF -- hwdec=auto-safe "$cfg/hikari-video.conf")/$(grep -cxF -- "${off}hwdec=auto-safe" "$cfg/hikari-video.conf")/$(tail -n 1 "$cfg/hikari-video.conf")" = '1/0/# hwdec=no' \
+    -a -n "$(grep -F 'hikari-video.conf: turned hwdec=auto-safe back on, as your mpv.conf no longer sets it.' "$out")"
+# mpv.conf with a BOM: its first line counts, as mpv reads it; the BOM of hikari-video.conf is kept.
+{ printf '\357\273\277hwdec=no\r\n'; cat "$tmp/v-mpv3"; } >"$cfg/mpv.conf"
+{ printf '\357\273\277'; cat "$cfg/hikari-video.conf"; } >"$tmp/v-bom" && cp "$tmp/v-bom" "$cfg/hikari-video.conf"
+run "$h" --yes --anime4k no
+check 'video: the first line of an mpv.conf with a BOM counts' test "$(grep -cxF -- "${off}hwdec=auto-safe" "$cfg/hikari-video.conf")" = 1
+check 'video: the BOM of hikari-video.conf kept' test "$(head -c 3 "$cfg/hikari-video.conf" | od -An -tx1 | tr -d ' ')" = efbbbf
+check 'video: no temporary file left' test -z "$(find "$cfg" -name '*.hikari-tmp.*')"
+run "$h" --uninstall --yes
+check 'video: kept on uninstall by default, the include gone with the block' \
+    test -f "$cfg/hikari-video.conf" -a "$(count_of "$cfg/mpv.conf" 'hikari-video.conf')" = 0
 
 # --- the Mac of SCEPTICG ----------------------------------------------------
 
@@ -636,7 +719,7 @@ check_mac_installed() {
     check "$l: no Anime4K line left on in mpv.conf" test "$(grep -c '^glsl-shaders' "$c/mpv.conf")" = 0
     check "$l: the profiles otherwise untouched" test "$(grep -c '^profile-cond=get("height", 0)' "$c/mpv.conf")/$(grep -c '^profile-restore=copy$' "$c/mpv.conf")" = 3/3
     check "$l: user options untouched" bash -c "for l in 'hwdec=videotoolbox' 'target-trc=gamma2.2' 'deband=yes' 'alang=es,spa,es-ES,es-419,ja,jpn' 'osd-font=\"Helvetica Neue\"'; do grep -qxF \"\$l\" '$c/mpv.conf' || exit 1; done"
-    check "$l: block at the end, starting with [default]" test "$(tail -n 9 "$c/mpv.conf" | head -n 2 | tr '\n' '|')" = '# >>> hikari (managed block, do not edit) >>>|[default]|' -a "$(tail -n 1 "$c/mpv.conf")" = '# <<< hikari <<<'
+    check "$l: block at the end, starting with [default]" test "$(tail -n 10 "$c/mpv.conf" | head -n 2 | tr '\n' '|')" = '# >>> hikari (managed block, do not edit) >>>|[default]|' -a "$(tail -n 1 "$c/mpv.conf")" = '# <<< hikari <<<'
     check "$l: the 7 CTRL+0..6 lines turned off" test "$(grep -c '^# hikari: CTRL+[0-6] no-osd change-list glsl-shaders' "$c/input.conf")" = 7
     check "$l: CTRL+t and WHEEL_* untouched" test "$(grep -c '^CTRL+t cycle-values\|^WHEEL_' "$c/input.conf")" = 5
     check "$l: hikari binds Ctrl+0..7 (keys free now)" test "$(grep -c '^Ctrl+[0-7]  script-message-to hikari_upscale set-mode ' "$c/input.conf")" = 8

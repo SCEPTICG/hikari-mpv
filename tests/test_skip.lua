@@ -125,6 +125,47 @@ test('intros and outros can be enabled, openings and endings disabled', function
 	eq(i18n.t(s.classify('Preview').label), 'Saltar avance ›')
 end)
 
+test('Japanese avant, preview and theme song titles', function()
+	local s = load({['hikari-skip-outros'] = 'yes'})
+	for _, title in ipairs({'アバン', 'アバンタイトル', '  アバン  '}) do
+		local kind = s.classify(title)
+		eq(kind and kind.name, 'intros', title)
+	end
+	for _, title in ipairs({'予告', '次回予告', '次回予告 第2話', '次回予告　第2話', '次回予告「旅立ち」'}) do
+		local kind = s.classify(title)
+		eq(kind and kind.name, 'outros', title)
+	end
+	-- 主題歌 depends on where it is: nothing while that is not known.
+	eq(s.classify('主題歌'), nil, '主題歌 without its place')
+	eq(s.classify('主題歌', false, 0.1).name, 'openings', '主題歌 early')
+	eq(s.classify('主題歌', false, 0.9).name, 'endings', '主題歌 late')
+	-- Only as the whole title: inside one they are content, trailers or names.
+	for _, title in ipairs({'予告状', '怪盗キッドの予告状', '予告編', '劇場版予告', '次回予告編',
+		'アバン先生', 'アバンの使徒', '主題歌のテーマ', 'ncop', 'NCED', 'NCOP1'}) do
+		eq(s.classify(title), nil, title)
+	end
+	eq(s.classify('エンディング主題歌', false, 0.1).name, 'endings', 'エンディング主題歌 early')
+	eq(s.classify('オープニング主題歌', false, 0.9).name, 'openings', 'オープニング主題歌 late')
+	-- Previews are outros: off by default, like Preview.
+	s = load()
+	eq(s.classify('次回予告'), nil, 'outros off')
+end)
+
+test('a theme song chapter: opening at the start of the file, ending at its end', function()
+	local s = load()
+	local late = s.build_ranges(chapters({{0, '本編'}, {1300, '主題歌'}, {1390, 'Cパート'}}), 1420)
+	eq(#late, 1, 'one range'); eq(late[1].kind.name, 'endings'); eq(late[1].start, 1300); eq(late[1].finish, 1390)
+	local early = s.build_ranges(chapters({{0, 'アバン'}, {90, '主題歌'}, {180, '本編'}}), 1420)
+	eq(#early, 2, 'avant and opening'); eq(early[2].kind.name, 'openings'); eq(early[2].start, 90)
+	-- The duration not known yet: nothing, until the ranges are built again.
+	eq(#s.build_ranges(chapters({{0, '本編'}, {1300, '主題歌'}, {1390, 'Cパート'}}), nil), 0, 'unknown duration')
+	-- Ending chapters of a film: a last 主題歌 is an ending, with nothing after it.
+	local film = s.build_ranges(chapters({{0, '本編'}, {6800, '主題歌'}}), 7000)
+	eq(#film, 1); eq(film[1].kind.name, 'endings')
+	s = load({['hikari-skip-endings'] = 'no'})
+	eq(#s.build_ranges(chapters({{0, '本編'}, {1300, '主題歌'}, {1390, 'Cパート'}}), 1420), 0, 'endings off')
+end)
+
 -- An episode that starts with the recap: recap, opening, part A, ending.
 local RECAP_EPISODE = chapters({
 	{0, 'Recap'}, {60, 'Opening'}, {150, 'Part A'}, {1300, 'Ending'},

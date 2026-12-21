@@ -79,6 +79,7 @@ nav:
       - Thumbnails: features/thumbnails.md
       - Subtitle styles: features/subtitles.md
       - Subtitle search: features/subtitle-search.md
+      - Video and subtitle settings: features/video.md
       - Anime4K upscaling: features/anime4k.md
       - Titles: features/titles.md
       - Speed menu: features/speed.md
