@@ -125,6 +125,29 @@ test('intros and outros can be enabled, openings and endings disabled', function
 	eq(i18n.t(s.classify('Preview').label), 'Saltar avance ›')
 end)
 
+test('Japanese avant, preview and theme song titles', function()
+	local s = load({['hikari-skip-outros'] = 'yes'})
+	for _, title in ipairs({'アバン', 'アバンタイトル', '  アバン  '}) do
+		local kind = s.classify(title)
+		eq(kind and kind.name, 'intros', title)
+	end
+	for _, title in ipairs({'予告', '次回予告', '次回予告 第2話', '次回予告　第2話', '次回予告「旅立ち」'}) do
+		local kind = s.classify(title)
+		eq(kind and kind.name, 'outros', title)
+	end
+	eq(s.classify('主題歌').name, 'openings', '主題歌')
+	-- Only as the whole title: inside one they are content, trailers or names.
+	for _, title in ipairs({'予告状', '怪盗キッドの予告状', '予告編', '劇場版予告', '次回予告編',
+		'アバン先生', 'アバンの使徒', '主題歌のテーマ', 'ncop', 'NCED', 'NCOP1'}) do
+		eq(s.classify(title), nil, title)
+	end
+	eq(s.classify('エンディング主題歌').name, 'endings', 'エンディング主題歌')
+	eq(s.classify('オープニング主題歌').name, 'openings', 'オープニング主題歌')
+	-- Previews are outros: off by default, like Preview.
+	s = load()
+	eq(s.classify('次回予告'), nil, 'outros off')
+end)
+
 -- An episode that starts with the recap: recap, opening, part A, ending.
 local RECAP_EPISODE = chapters({
 	{0, 'Recap'}, {60, 'Opening'}, {150, 'Part A'}, {1300, 'Ending'},

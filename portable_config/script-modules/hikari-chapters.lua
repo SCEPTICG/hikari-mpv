@@ -37,6 +37,16 @@
 --   `Credits Recap` stay endings (hikari-resume counts an episode as watched
 --   once its ending starts). Where in the file a recap counts (at its start)
 --   is up to the caller, as `requires_next`: hikari-skip knows the duration.
+-- - More Japanese titles, only as the whole title (not as a word inside it,
+--   like オープニング): アバン and アバンタイトル (the avant, the scene before
+--   the opening) are intros; 予告 and 次回予告 (the preview of the next
+--   episode; 次回予告 also followed by a space, a full-width space or 「 and
+--   the episode title) are outros; 主題歌 (theme song) is an opening. Never
+--   inside a title: 予告状 (a notice, as a phantom thief's) and 予告編 (a
+--   trailer) are content, アバン is also a name (Dragon Quest's teacher), and
+--   エンディング主題歌 must stay an ending (endings come after openings in
+--   KINDS). NCOP and NCED are left out on purpose: in a creditless file that
+--   is the whole video.
 -- - kinds() hands out a new table each time: hikari-skip adds the user's
 --   extra patterns and its on/off options to its copy, and nobody else sees
 --   them.
@@ -54,12 +64,12 @@ local KINDS = {
 		name = 'openings', label = 'skip_opening', requires_next = true,
 		patterns = {'^op ', '^op$', ' op$', '^opening$', ' opening$',
 			'^opening %- ', '^opening – ', '^opening — ', '^opening:', '^opening %(', '^opening %[',
-			'^opening theme', '^opening song'},
+			'^opening theme', '^opening song', '^主題歌$'},
 		words = {'オープニング'},
 	},
 	{
 		name = 'intros', label = 'skip_intro', requires_next = true,
-		patterns = {'^intro$', ' intro$', '^avant$', '^prologue$'},
+		patterns = {'^intro$', ' intro$', '^avant$', '^prologue$', '^アバン$', '^アバンタイトル$'},
 		words = {},
 	},
 	{
@@ -76,7 +86,8 @@ local KINDS = {
 	},
 	{
 		name = 'outros', label = 'skip_outro',
-		patterns = {'^outro$', ' outro$', '^closing$', '^closing ', '^preview$', '^pv$'},
+		patterns = {'^outro$', ' outro$', '^closing$', '^closing ', '^preview$', '^pv$',
+			'^予告$', '^次回予告$', '^次回予告 ', '^次回予告　', '^次回予告「'},
 		words = {},
 	},
 }
