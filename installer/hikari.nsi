@@ -176,7 +176,11 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "hikari: MIT. mpv and the other parts: 
 ; mpv.exe of this folder must not be running: its files cannot be replaced
 ; then. A running program cannot be opened for writing. Silent (an update
 ; started by hikari-update.lua, which quits mpv right after): waits up to 30
-; seconds for it to close. Otherwise asks to close it.
+; seconds for it to close, then gives up; started from hikari (/RELAUNCH),
+; the user is told so (a message box without /SD shows even when silent),
+; as nobody would see the exit code. Otherwise asks to close it.
+; $HikariRelaunch is only set by the installer's .onInit.
+Var HikariRelaunch
 !macro HikariWaitForMpvBody
   StrCpy $R1 0
   ${Do}
@@ -192,6 +196,9 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "hikari: MIT. mpv and the other parts: 
     ${If} ${Silent}
       IntOp $R1 $R1 + 1
       ${If} $R1 > 30
+        ${If} $HikariRelaunch == 1
+          MessageBox MB_OK|MB_ICONEXCLAMATION "$(HikariMpvRunning)"
+        ${EndIf}
         SetErrorLevel 3
         Abort "$(HikariMpvRunning)"
       ${EndIf}
@@ -215,31 +222,45 @@ FunctionEnd
 ; Installer
 ; ---------------------------------------------------------------------------
 
+; $R0 = 1 when $INSTDIR is this installer's: its record says
+; hikari_install=bundle, or it is the folder of the last install (InstallDir
+; in HKCU). An uninstall.exe alone does not count: any program has one.
+Function HikariOurFolder
+  StrCpy $R0 0
+  ClearErrors
+  ReadRegStr $R1 HKCU "${HIKARI_KEY}" "InstallDir"
+  ${IfNot} ${Errors}
+  ${AndIf} $R1 != ""
+  ${AndIf} $R1 == $INSTDIR
+    StrCpy $R0 1
+    Return
+  ${EndIf}
+  ClearErrors
+  FileOpen $R1 "$INSTDIR\portable_config\hikari-installed.txt" r
+  ${IfNot} ${Errors}
+    ${Do}
+      ClearErrors
+      FileRead $R1 $R2
+      ${If} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      ${TrimNewLines} "$R2" $R2
+      ${If} $R2 == "hikari_install=bundle"
+        StrCpy $R0 1
+        ${ExitDo}
+      ${EndIf}
+    ${Loop}
+    FileClose $R1
+  ${EndIf}
+FunctionEnd
+
 ; $R0 = 1 when $INSTDIR holds an mpv that is not this installer's: it would
-; be overwritten, and its config mixed with hikari's. This installer's folder
-; has its uninstall.exe, or a record that says hikari_install=bundle.
+; be overwritten, and its config mixed with hikari's.
 Function HikariOtherMpv
   StrCpy $R0 0
   ${If} ${FileExists} "$INSTDIR\mpv.exe"
-  ${AndIfNot} ${FileExists} "$INSTDIR\uninstall.exe"
-    StrCpy $R0 1
-    ClearErrors
-    FileOpen $R1 "$INSTDIR\portable_config\hikari-installed.txt" r
-    ${IfNot} ${Errors}
-      ${Do}
-        ClearErrors
-        FileRead $R1 $R2
-        ${If} ${Errors}
-          ${ExitDo}
-        ${EndIf}
-        ${TrimNewLines} "$R2" $R2
-        ${If} $R2 == "hikari_install=bundle"
-          StrCpy $R0 0
-          ${ExitDo}
-        ${EndIf}
-      ${Loop}
-      FileClose $R1
-    ${EndIf}
+    Call HikariOurFolder
+    IntOp $R0 1 - $R0
   ${EndIf}
 FunctionEnd
 
@@ -267,13 +288,15 @@ Function HikariRemoveStaleConfs
   FindClose $0
 FunctionEnd
 
-; An update over an earlier version keeps the user's mpv.conf and input.conf
-; (files.nsh only installs them when missing), so the hikari.ps1 of this
-; version (not installed, only in $PLUGINSDIR) writes its blocks into them,
-; as an install with hikari.ps1 does: new key bindings reach the user's file
-; and the user's own lines stay. No network: -Action blocks only rewrites
-; those two files. If it fails, hikari.ps1 puts both back as they were and
-; the update goes on with them as they were.
+; An mpv.conf or input.conf already in portable_config (an update; a
+; reinstall after an uninstall that kept the user's files; a folder with a
+; portable_config of the user's) is kept (files.nsh only installs them when
+; missing), so the hikari.ps1 of this version (not installed, only in
+; $PLUGINSDIR) writes its blocks into them, as an install with hikari.ps1
+; does: new key bindings reach the user's file and the user's own lines stay.
+; It finds the record files.nsh has just written. No network: -Action blocks
+; only rewrites those two files. If it fails, hikari.ps1 puts both back as
+; they were and the install goes on with them as they were.
 ; $WINDIR\System32 is SysWOW64 for this 32-bit installer: the 32-bit Windows
 ; PowerShell 5.1, which runs hikari.ps1 the same.
 Var HikariUpdating
@@ -298,18 +321,23 @@ Section "!$(SecMainName)" SecMain
   ${EndIf}
   Call HikariWaitForMpv
   StrCpy $HikariUpdating 0
-  ${If} ${FileExists} "$INSTDIR\portable_config\hikari-installed.txt"
+  ${If} ${FileExists} "$INSTDIR\portable_config\mpv.conf"
+  ${OrIf} ${FileExists} "$INSTDIR\portable_config\input.conf"
     StrCpy $HikariUpdating 1
   ${EndIf}
 
   ; What an older version left: hikari's scripts and modules, uosc and the
   ; Anime4K shaders are all installed again below; the user's own files in
-  ; the same folders stay.
-  Delete "$INSTDIR\portable_config\scripts\hikari-*.lua"
-  Delete "$INSTDIR\portable_config\script-modules\hikari-*.lua"
-  RMDir /r "$INSTDIR\portable_config\scripts\uosc"
-  Delete "$INSTDIR\portable_config\shaders\Anime4K_*.glsl"
-  Call HikariRemoveStaleConfs
+  ; the same folders stay. Only in this installer's folder: a portable_config
+  ; that is not its own is never cleaned (files.nsh only adds to it).
+  Call HikariOurFolder
+  ${If} $R0 == 1
+    Delete "$INSTDIR\portable_config\scripts\hikari-*.lua"
+    Delete "$INSTDIR\portable_config\script-modules\hikari-*.lua"
+    RMDir /r "$INSTDIR\portable_config\scripts\uosc"
+    Delete "$INSTDIR\portable_config\shaders\Anime4K_*.glsl"
+    Call HikariRemoveStaleConfs
+  ${EndIf}
 
   !include "${HIKARI_WORK}\files.nsh"
   ${If} $HikariUpdating == 1
@@ -370,6 +398,37 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInit
+  ${GetParameters} $0
+  StrCpy $HikariRelaunch 0
+  ${If} ${Silent}
+    ClearErrors
+    ${GetOptions} $0 "/RELAUNCH" $1
+    ${IfNot} ${Errors}
+      StrCpy $HikariRelaunch 1
+    ${EndIf}
+  ${EndIf}
+  ; /D= in quotes ("/D=C:\Users\Ana B\..."): mpv quotes an argument with a
+  ; space, as hikari-update.lua passes the folder of the mpv.exe to update,
+  ; and NSIS only reads /D= without quotes. Taken here; last, as /D= is.
+  StrLen $1 $0
+  StrCpy $2 0
+  ${DoWhile} $2 < $1
+    StrCpy $3 $0 4 $2
+    ${If} $3 S== '"/D='
+      IntOp $2 $2 + 4
+      StrCpy $3 $0 "" $2
+      StrCpy $4 $3 1 -1
+      ${If} $4 == '"'
+        StrCpy $3 $3 -1
+      ${EndIf}
+      ${If} $3 != ""
+        StrCpy $INSTDIR $3
+      ${EndIf}
+      ${ExitDo}
+    ${EndIf}
+    IntOp $2 $2 + 1
+  ${Loop}
+
   ; The choices of the last install, when there was one.
   ClearErrors
   ReadRegDWORD $0 HKCU "${HIKARI_KEY}" "Videos"
@@ -391,15 +450,24 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
+; The installers that hikari-update.lua downloaded for earlier versions
+; (%LOCALAPPDATA%\hikari\update\<version>) go; this version's folder stays,
+; as this installer may be running from it (the next update removes it).
 ; An update started by hikari-update.lua opens hikari again.
 Function .onInstSuccess
-  ${If} ${Silent}
-    ${GetParameters} $0
-    ClearErrors
-    ${GetOptions} $0 "/RELAUNCH" $1
-    ${IfNot} ${Errors}
-      Exec '"$INSTDIR\mpv.exe" ${HIKARI_RUN_ARGS}'
+  FindFirst $0 $1 "$LOCALAPPDATA\hikari\update\*"
+  ${DoWhile} $1 != ""
+    ${If} $1 != "."
+    ${AndIf} $1 != ".."
+    ${AndIf} $1 != "${HIKARI_VERSION}"
+    ${AndIf} ${FileExists} "$LOCALAPPDATA\hikari\update\$1\*.*"
+      RMDir /r "$LOCALAPPDATA\hikari\update\$1"
     ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+  ${If} $HikariRelaunch == 1
+    Exec '"$INSTDIR\mpv.exe" ${HIKARI_RUN_ARGS}'
   ${EndIf}
 FunctionEnd
 

@@ -38,9 +38,12 @@
 --      signature covers, must be exactly the file name: an older installer,
 --      validly signed, cannot pass for a newer one. Anything else and nothing
 --      is run.
---   3. Starts the installer, detached, with /S /RELAUNCH (silent, and hikari
---      opens again when it is done; it waits for mpv to close), then quits
---      with quit-watch-later, so the file opens again where it was left.
+--   3. Starts the installer, detached, with /S /RELAUNCH /D=<mpv folder>
+--      (silent, into this same copy; it waits for mpv to close, and opens
+--      hikari again when it is done, with no file), then quits with
+--      quit-watch-later: the position is kept, and opening the video again
+--      continues there. The installer removes the downloads of earlier
+--      versions.
 --   SystemRoot, LOCALAPPDATA and the mpv folder must be plain drive paths
 --   (as SystemRoot below); otherwise nothing is downloaded or run.
 --
@@ -427,8 +430,9 @@ local function setup_url(version)
 end
 
 -- Where the installer of `version` and its signature go, and the minisign.exe
--- that checks them: {dir, exe, sig, minisign}. nil when LOCALAPPDATA or the
--- mpv folder is not a plain drive path, or the version is not one.
+-- that checks them, and the mpv folder the installer updates: {dir, exe, sig,
+-- minisign, install_dir}. nil when LOCALAPPDATA or the mpv folder is not a
+-- plain drive path, or the version is not one.
 local function update_paths(version)
 	local name = setup_name(version)
 	local local_app_data = plain_drive_path(os.getenv('LOCALAPPDATA'))
@@ -441,6 +445,7 @@ local function update_paths(version)
 		exe = dir .. '\\' .. name,
 		sig = dir .. '\\' .. name .. '.minisig',
 		minisign = exe_dir .. '\\minisign\\minisign.exe',
+		install_dir = exe_dir,
 	}
 end
 
@@ -799,7 +804,7 @@ local function update_now()
 	local function start_installer()
 		mp.osd_message(i18n.t('update_installing', {version = v}), 5)
 		mp.command_native_async({
-			name = 'subprocess', args = {paths.exe, '/S', '/RELAUNCH'}, playback_only = false, detach = true,
+			name = 'subprocess', args = {paths.exe, '/S', '/RELAUNCH', '/D=' .. paths.install_dir}, playback_only = false, detach = true,
 		}, function(success, result)
 			if not success or type(result) ~= 'table' or result.error_string == 'init' then
 				msg.warn('Update now: could not start ' .. paths.exe)

@@ -1554,8 +1554,14 @@ Test-Case '-Action blocks: only the blocks of mpv.conf and input.conf, put back 
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @() -Yes $false) 2 'no -Target'
     $d = New-TestDir 'blocks'
     $cfg = P @($d, 'portable_config')
-    Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg + ';' + (P @($d, 'other'))) -Yes $false) 2 'two folders'
+    Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg, (P @($d, 'other'))) -Yes $false) 2 'two folders'
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 1 'hikari not installed there'
+    # A ';' is part of the folder name here, not a separator.
+    $semi = P @($d, 'mpv;old', 'portable_config')
+    Set-TestFile (P @($semi, $script:RecordName)) "hikari_version=0.14.0`r`nanime4k=none`r`n"
+    Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($semi) -Yes $false) 0 'folder with ; in its name'
+    Assert-True ((Get-TestText (P @($semi, 'input.conf'))).Contains('Alt+l  script-binding hikari_language/open-menu')) 'blocks written in the folder with ;'
+    Remove-Item -LiteralPath (P @($d, 'mpv;old')) -Recurse -Force
     Assert-True (-not (Test-Path -LiteralPath $cfg)) 'nothing created'
     # What an earlier version left: its blocks, without the newer lines, and
     # the user's own lines around them.

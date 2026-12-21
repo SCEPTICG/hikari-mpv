@@ -94,7 +94,8 @@ Check 'minisign.exe runs' ($LASTEXITCODE -eq 0 -and $minisignOut -match 'minisig
 # --- Play a one-second clip with hikari -------------------------------------
 $log = Join-Path $env:TEMP ('hikari-test-' + [guid]::NewGuid().ToString('N') + '.log')
 $mpv = Start-Process -FilePath (Join-Path $Folder 'mpv.com') -PassThru -NoNewWindow -ArgumentList @(
-    '--vo=null', '--ao=null', '--idle=no', '--log-file="' + $log + '"', 'av://lavfi:testsrc=duration=1:size=320x240:rate=10')
+    '--vo=null', '--ao=null', '--idle=no', '--script-opts=hikari-update-enabled=no', '--log-file="' + $log + '"',
+    'av://lavfi:testsrc=duration=1:size=320x240:rate=10')
 if (-not $mpv.WaitForExit(120000)) { $mpv.Kill(); Check 'mpv ends on its own' $false }
 else { Check 'mpv: exit code 0' ($mpv.ExitCode -eq 0) }
 $text = ''
@@ -153,8 +154,27 @@ Check 'update: own script kept' (Test-Path -LiteralPath (Join-Path $config 'scri
 Check 'update: saved positions kept' (Test-Path -LiteralPath (Join-Path $config 'watch_later\ABC'))
 Check 'update: videos left off' ($null -eq (Get-RegValue $mkvKey 'hikari.video') -and -not (Test-Path -LiteralPath $progId))
 Set-ItemProperty -LiteralPath $hikariKey -Name 'Videos' -Value 1 -Type DWord
-Check 'update again: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
+# As "Update now" starts it: /D= in quotes (mpv quotes an argument with a
+# space), which NSIS itself does not read. With InstallDir pointing elsewhere,
+# only that /D= can bring it to this folder.
+$elsewhere = Join-Path $env:TEMP ('hikari-elsewhere-' + [guid]::NewGuid().ToString('N'))
+Set-ItemProperty -LiteralPath $hikariKey -Name 'InstallDir' -Value $elsewhere
+Check 'update again: exit code 0' ((Invoke-Setup @('/S', '/RELAUNCH', ('"/D=' + $Folder + '"'))) -eq 0)
+Get-Process -Name mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Folder) } | Stop-Process -Force
+Check 'update again: quoted /D= used' (((Get-RegValue $hikariKey 'InstallDir') -eq $Folder) -and -not (Test-Path -LiteralPath $elsewhere))
 Check 'update again: videos back on' ($null -ne (Get-RegValue $mkvKey 'hikari.video'))
+
+# A folder with an mpv that this installer did not put there is refused, and
+# left as it was.
+$foreign = Join-Path $env:TEMP ('hikari-foreign-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path (Join-Path $foreign 'portable_config\scripts') | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $foreign 'mpv.exe'), 'not mpv')
+[System.IO.File]::WriteAllText((Join-Path $foreign 'uninstall.exe'), 'not ours')
+[System.IO.File]::WriteAllText((Join-Path $foreign 'portable_config\scripts\hikari-mine.lua'), '-- mine')
+Check 'other mpv: refused (exit code 2)' ((Invoke-Setup @('/S', "/D=$foreign")) -eq 2)
+Check 'other mpv: left as it was' ((@(Get-ChildItem -LiteralPath $foreign -Recurse -Force -File).Count -eq 3) -and
+    (Test-Path -LiteralPath (Join-Path $foreign 'portable_config\scripts\hikari-mine.lua')))
+Remove-Item -LiteralPath $foreign -Recurse -Force
 
 # --- Uninstall ----------------------------------------------------------------
 Check 'uninstall: exit code 0' ((Invoke-Uninstall) -eq 0)
@@ -175,10 +195,39 @@ Check 'uninstall: .mkv key as before' ((Test-Path -LiteralPath 'HKCU:\Software\C
 Check 'uninstall: registered application gone' ($null -eq (Get-RegValue $registered 'hikari'))
 Check 'uninstall: Start menu shortcut gone' (-not (Test-Path -LiteralPath $startLink))
 
-# Installing again finds the user's files where they were.
+# Installing again finds the user's files where they were, and brings the
+# blocks of this version to the input.conf the uninstall kept (no record left
+# to say it is an update).
+$keptInput = [System.IO.File]::ReadAllText($inputConf)
+[System.IO.File]::WriteAllText($inputConf, [regex]::Replace($keptInput, '(?m)^Alt\+l\s.*\r?\n', ''))
 Check 'reinstall: exit code 0' ((Invoke-Setup @('/S', "/D=$Folder")) -eq 0)
 Check 'reinstall: settings still the user''s' (([System.IO.File]::ReadAllText($updateConf)) -match 'interval_hours=48')
+$newInput = [System.IO.File]::ReadAllText($inputConf)
+Check 'reinstall: own binding kept in input.conf' ($newInput.StartsWith("q quit-watch-later # mine`r`n"))
+Check 'reinstall: new key back in input.conf' ($newInput -match '(?m)^Alt\+l\s+script-binding hikari_language/open-menu')
 Check 'reinstall: uninstall exit code 0' ((Invoke-Uninstall) -eq 0)
+
+# A new folder with a portable_config of the user's: installed, the user's
+# lines stay, hikari's blocks are added, and the user's hikari-*.lua is not
+# cleaned away (the folder is not this installer's yet).
+$userFolder = Join-Path $env:TEMP ('hikari-user ' + [guid]::NewGuid().ToString('N'))
+$userConfig = Join-Path $userFolder 'portable_config'
+New-Item -ItemType Directory -Path (Join-Path $userConfig 'scripts') | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $userConfig 'mpv.conf'), "volume=70`r`n")
+[System.IO.File]::WriteAllText((Join-Path $userConfig 'input.conf'), "q quit-watch-later # mine`r`n")
+[System.IO.File]::WriteAllText((Join-Path $userConfig 'scripts\hikari-mine.lua'), "-- mine`n")
+Check 'user config: exit code 0' ((Invoke-Setup @('/S', "/D=$userFolder")) -eq 0)
+$userMpv = [System.IO.File]::ReadAllText((Join-Path $userConfig 'mpv.conf'))
+$userInput = [System.IO.File]::ReadAllText((Join-Path $userConfig 'input.conf'))
+Check 'user config: own mpv.conf line kept, block added' ($userMpv.StartsWith("volume=70`r`n") -and $userMpv.Contains('include="~~/hikari-palette.conf"'))
+Check 'user config: own binding kept, keys added' ($userInput.StartsWith("q quit-watch-later # mine`r`n") -and
+    $userInput -match '(?m)^Alt\+p\s+script-binding hikari_palettes/open-menu')
+Check 'user config: own hikari-*.lua not cleaned away' (Test-Path -LiteralPath (Join-Path $userConfig 'scripts\hikari-mine.lua'))
+$exe = Join-Path $userFolder 'uninstall.exe'
+$p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
+for ($i = 0; $i -lt 120 -and (Test-Path -LiteralPath $exe); $i++) { Start-Sleep -Milliseconds 500 }
+Check 'user config: uninstall exit code 0' ($p.ExitCode -eq 0)
+Remove-Item -LiteralPath $userFolder -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:Passed, $script:Failed)

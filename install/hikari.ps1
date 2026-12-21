@@ -5527,10 +5527,12 @@ function Invoke-HikariMain {
         return 0
     }
     if ($Action -eq 'blocks') {
-        if (@($paths).Count -ne 1) { Write-HikariError (T 'usage_blocks'); return 2 }
-        try { Update-HikariBlocks -ConfigDir (Get-HikariFullPath $paths[0]) }
+        # One folder, as given: not split at ';', which may be part of its name.
+        $folders = @($Target | Where-Object { $null -ne $_ -and $_.Trim() -ne '' })
+        if (@($folders).Count -ne 1) { Write-HikariError (T 'usage_blocks'); return 2 }
+        try { Update-HikariBlocks -ConfigDir (Get-HikariFullPath $folders[0]) }
         catch {
-            Write-HikariError (T 'target_failed' @($paths[0], $_.Exception.Message))
+            Write-HikariError (T 'target_failed' @($folders[0], $_.Exception.Message))
             return 1
         }
         return 0
