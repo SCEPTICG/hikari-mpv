@@ -39,7 +39,8 @@ concurrency:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    # 24.04: Debian trixie's NSIS package below needs its glibc (2.38 or newer).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Check out (with tags, as the version is named after the newest release)
@@ -47,12 +48,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Install NSIS and 7-Zip
+      # The NSIS that releases are built with: Debian trixie's 3.11-1, the
+      # same as on the machine that builds them by hand (Ubuntu 24.04 has
+      # 3.09). Pinned by SHA256, taken from trixie's signed package index.
+      - name: Install NSIS 3.11 and 7-Zip
         run: |
+          mkdir -p "$RUNNER_TEMP/nsis"
+          cd "$RUNNER_TEMP/nsis"
+          pool=https://deb.debian.org/debian/pool/main/n/nsis
+          curl -fsSL --proto '=https' -o nsis-common.deb "$pool/nsis-common_${NSIS_DEB}_all.deb"
+          curl -fsSL --proto '=https' -o nsis.deb "$pool/nsis_${NSIS_DEB}_amd64.deb"
+          printf '%s  %s\n' "$NSIS_COMMON_SHA256" nsis-common.deb "$NSIS_SHA256" nsis.deb | sha256sum -c -
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends nsis p7zip-full
-          makensis -VERSION
+          sudo apt-get install -y -q --no-install-recommends ./nsis-common.deb ./nsis.deb p7zip-full
+          test "$(makensis -VERSION)" = "v$NSIS_DEB"
           pwsh --version
+        env:
+          NSIS_DEB: 3.11-1
+          NSIS_SHA256: e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690
+          NSIS_COMMON_SHA256: 103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047
       - name: Build
         run: |
           if [[ "$REF_TYPE" == tag && ( "$REF_NAME" == preview || "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ) ]]; then
