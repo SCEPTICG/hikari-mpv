@@ -332,6 +332,43 @@ for bin in opt/homebrew/bin/mpv usr/local/bin/mpv opt/local/bin/mpv; do
     check "/$bin: osascript not run" test "$(calls | grep -c '^osascript')" == 0
 done
 
+# Homebrew's mpv with a launcher of the user's own in /Applications/mpv.app
+# (an AppleScript droplet): that app is the one for video files.
+launcher() { # <folder.app>: Info.plist and an executable that is not called mpv
+    mkdir -p "$1/Contents/MacOS"
+    printf '<plist/>\n' >"$1/Contents/Info.plist"
+    printf '#!/bin/sh\n' >"$1/Contents/MacOS/droplet"
+    chmod 755 "$1/Contents/MacOS/droplet"
+}
+fresh
+mkdir -p "$tmp/root/opt/homebrew/bin"
+printf '#!/bin/sh\n' >"$tmp/root/opt/homebrew/bin/mpv"
+chmod 755 "$tmp/root/opt/homebrew/bin/mpv"
+launcher "$tmp/root/Applications/mpv.app"
+inst install uosc yes
+check 'Homebrew and a launcher: exit 0' test "$CODE" == 0
+check 'Homebrew and a launcher: nothing copied' test ! -e "$tmp/home/Applications"
+check 'Homebrew and a launcher: video files set to the launcher' grep -qF "default-app.js $tmp/root/Applications/mpv.app mkv" <(calls)
+check 'Homebrew and a launcher: no "no app" note' test "$OUT" == "$(sed -n 's/^done=//p' "$texts" | head -n 1)"
+
+# A launcher but no mpv at all: mpv.app is downloaded, and that one opens videos.
+fresh
+launcher "$tmp/root/Applications/mpv.app"
+inst install uosc yes
+check 'only a launcher: exit 0' test "$CODE" == 0
+check 'only a launcher: mpv.app copied to ~/Applications' test -x "$user_app/Contents/MacOS/mpv"
+check 'only a launcher: video files set to the copy' grep -qF "default-app.js $user_app mkv" <(calls)
+
+# A launcher with no executable file is not an app: the "no app" note.
+fresh
+mkdir -p "$tmp/root/opt/homebrew/bin"
+printf '#!/bin/sh\n' >"$tmp/root/opt/homebrew/bin/mpv"
+chmod 755 "$tmp/root/opt/homebrew/bin/mpv"
+launcher "$tmp/root/Applications/mpv.app"
+chmod 644 "$tmp/root/Applications/mpv.app/Contents/MacOS/droplet"
+inst install uosc yes
+check 'Homebrew and a broken launcher: osascript not run' test "$(calls | grep -c '^osascript')" == 0
+
 # Homebrew's mpv with our old copy: the copy is left as it is (and used for videos).
 fresh
 mkdir -p "$tmp/root/opt/homebrew/bin" "$(dirname "$marker")"

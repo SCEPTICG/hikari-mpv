@@ -179,6 +179,17 @@ ours() {
     [ -n "$rec" ] && [ "$rec" = "$sum" ]
 }
 
+# launcher_app <folder.app>: an app bundle (Info.plist and an executable file in
+# Contents/MacOS), whatever its executable is called.
+launcher_app() {
+    local f
+    [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] || return 1
+    for f in "$1"/Contents/MacOS/*; do
+        if [ -f "$f" ] && [ -x "$f" ]; then return 0; fi
+    done
+    return 1
+}
+
 # Sets FOREIGN=1 when this Mac already has an mpv to use, and APP to the
 # mpv.app for video files (/Applications first, then ~/Applications), if any.
 find_mpv() {
@@ -201,6 +212,12 @@ find_mpv() {
             printf 'mpv found: %s\n' "$USER_APP" >>"$LOG"
         fi
         [ -n "$APP" ] || APP=$USER_APP
+    fi
+    # No mpv.app, but an app of the user's own called mpv.app (an AppleScript
+    # or Automator launcher of Homebrew's mpv, say): the app that opens videos.
+    if [ -z "$APP" ] && [ "$FOREIGN" = 1 ] && launcher_app "$ROOT/Applications/mpv.app"; then
+        APP=$ROOT/Applications/mpv.app
+        printf 'mpv.app launcher found: %s\n' "$APP" >>"$LOG"
     fi
 }
 
