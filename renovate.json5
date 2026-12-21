@@ -1,12 +1,15 @@
 // Renovate watches what hikari is built on and opens a pull request against dev
 // when a new version comes out: uosc, thumbfast and Anime4K (pinned in both
-// installers) and mpv (the macOS row of docs/compatibility.md, which says what
-// hikari was last tested with).
+// installers), mpv (the macOS row of docs/compatibility.md, which says what
+// hikari was last tested with), and the mpv build and minisign of the Windows
+// installer (tools/build-installer.sh).
 //
 // The pull request is only a notice. It changes the version and the URL, not the
 // SHA256 next to them, so merged as it is the installers would refuse the new
 // download. Updating means: new SHA256 in install/hikari.sh and
-// install/hikari.ps1, the tests, a real try on macOS and Windows, then merge.
+// install/hikari.ps1 (or tools/build-installer.sh, with its other pins and
+// installer/THIRD-PARTY-NOTICES.txt), the tests, a real try on macOS and
+// Windows, then merge.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
 
@@ -16,7 +19,14 @@
   dependencyDashboard: true,
   automerge: false,
   prBodyNotes: [
-    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
+    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
+  ],
+  packageRules: [
+    {
+      // A new mpv build comes out almost every day: once a month is enough.
+      matchDepNames: ['mpv-winbuild'],
+      schedule: ['* * 1 * *'],
+    },
   ],
 
   customManagers: [
@@ -70,6 +80,32 @@
       packageNameTemplate: 'mpv-player/mpv',
       datasourceTemplate: 'github-releases',
       extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'mpv for the Windows installer: a dated build of shinchiro/mpv-winbuild-cmake. Its mpv commit and recipe commit change too.',
+      managerFilePatterns: ['/^tools/build-installer\\.sh$/'],
+      matchStrings: [
+        "MPV_BUILD='(?<currentValue>\\d{8})'",
+        'mpv-winbuild-cmake/releases/download/(?<currentValue>\\d{8})/',
+      ],
+      depNameTemplate: 'mpv-winbuild',
+      packageNameTemplate: 'shinchiro/mpv-winbuild-cmake',
+      datasourceTemplate: 'github-releases',
+      versioningTemplate: 'loose',
+    },
+    {
+      customType: 'regex',
+      description: 'minisign for the Windows installer (hikari-update.lua checks signatures with it)',
+      managerFilePatterns: ['/^tools/build-installer\\.sh$/'],
+      matchStrings: [
+        "MINISIGN_VERSION='(?<currentValue>[^']+)'",
+        'jedisct1/minisign/releases/download/(?<currentValue>[^/]+)/',
+      ],
+      depNameTemplate: 'minisign',
+      packageNameTemplate: 'jedisct1/minisign',
+      datasourceTemplate: 'github-releases',
+      versioningTemplate: 'loose',
     },
   ],
 }

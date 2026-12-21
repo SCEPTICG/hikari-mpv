@@ -1,0 +1,115 @@
+# Builds the Windows installer (mpv and hikari in one package) with
+# tools/build-installer.sh on a GitHub runner, from the configuration in this
+# repository only, and tests it on Windows: silent install, files and HKCU
+# keys, a one-second test clip in mpv with hikari's scripts, an update over it,
+# and a silent uninstall.
+#
+# Read-only: no secret, no cache, no publishing. The installer is left as the
+# artifact hikari-setup of the run; the release flow downloads it from there,
+# signs it with minisign and attaches it (docs/development.md, "Windows
+# installer"). Every third-party action is pinned to a full commit SHA (its
+# version in the comment).
+name: Windows installer
+
+on:
+  push:
+    # A release tag or the preview tag: the installer of that build.
+    tags: ['v*', 'preview']
+    # Branches: only when something the installer is made of changes. The
+    # build is then a preview of that commit, under a local preview tag that
+    # never leaves the runner.
+    branches-ignore: [gh-pages]
+    paths:
+      - 'installer/**'
+      - 'tools/build-installer.sh'
+      - 'tools/make-release.sh'
+      - 'install/hikari.ps1'
+      - 'portable_config/**'
+      - 'tests/installer.windows.ps1'
+      - '.github/workflows/installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: Build
+    # 24.04: Debian trixie's NSIS package below needs its glibc (2.38 or newer).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out (with tags, as the version is named after the newest release)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The NSIS that releases are built with: Debian trixie's 3.11-1, the
+      # same as on the machine that builds them by hand (Ubuntu 24.04 has
+      # 3.09). Pinned by SHA256, taken from trixie's signed package index;
+      # from snapshot.debian.org, which keeps every package for good (the
+      # pool drops a version when a newer one comes).
+      - name: Install NSIS 3.11 and 7-Zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/nsis"
+          cd "$RUNNER_TEMP/nsis"
+          pool=https://snapshot.debian.org/archive/debian/20250402T083453Z/pool/main/n/nsis
+          curl -fsSL --proto '=https' --retry 3 -o nsis-common.deb "$pool/nsis-common_${NSIS_DEB}_all.deb"
+          curl -fsSL --proto '=https' --retry 3 -o nsis.deb "$pool/nsis_${NSIS_DEB}_amd64.deb"
+          printf '%s  %s\n' "$NSIS_COMMON_SHA256" nsis-common.deb "$NSIS_SHA256" nsis.deb | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ./nsis-common.deb ./nsis.deb p7zip-full
+          test "$(makensis -VERSION)" = "v$NSIS_DEB"
+          pwsh --version
+        env:
+          NSIS_DEB: 3.11-1
+          NSIS_SHA256: e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690
+          NSIS_COMMON_SHA256: 103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047
+      - name: Build
+        run: |
+          if [[ "$REF_TYPE" == tag && ( "$REF_NAME" == preview || "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ) ]]; then
+            tag="$REF_NAME"
+          else
+            # Not a release: a preview of this commit (local tag only).
+            git tag -f preview HEAD
+            tag=preview
+          fi
+          bash tools/build-installer.sh "$tag"
+          (cd dist && sha256sum hikari-setup-*.exe)
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+      - name: Upload the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hikari-setup
+          path: dist/hikari-setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  test:
+    name: Test on Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out (for the test script)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hikari-setup
+          path: ${{ runner.temp }}\setup
+      - name: Install, play, update and uninstall
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'setup') -Filter 'hikari-setup-*.exe')
+          if ($setup.Count -ne 1) { throw "expected one installer, found $($setup.Count)" }
+          & ./tests/installer.windows.ps1 -Setup $setup[0].FullName -Folder (Join-Path $env:RUNNER_TEMP 'hikari-test')
+          exit $LASTEXITCODE

@@ -1,0 +1,60 @@
+hikari for Windows: third-party notices
+=======================================
+
+This installer puts mpv and hikari in one folder. hikari itself (the scripts
+in portable_config\scripts\hikari-*.lua and portable_config\script-modules,
+their settings and this installer) is MIT licensed: licenses\hikari-LICENSE.txt.
+Source: https://github.com/SCEPTICG/hikari-mpv
+
+The other parts are not hikari's. They are included unchanged, each under its
+own license, and their source is where each entry below says. The licenses
+are in the licenses folder next to this file.
+
+
+mpv (mpv.exe, mpv.com, d3dcompiler_43.dll, mpv\fonts.conf, doc\)
+-----------------------------------------------------------------
+Build: shinchiro/mpv-winbuild-cmake release 20261210, file
+  mpv-x86_64-20261210-git-afd386480c.7z
+  https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210
+mpv source: mpv commit afd386480c27e8556e9fdef503a9ca82ab754d4f
+  https://github.com/mpv-player/mpv/tree/afd386480c27e8556e9fdef503a9ca82ab754d4f
+Build recipe (how FFmpeg and every other library inside mpv.exe are fetched,
+at which version, and built): mpv-winbuild-cmake commit
+  75033c1e5b207aee88d0c44a5839331ba64dfb5d
+  https://github.com/shinchiro/mpv-winbuild-cmake/tree/75033c1e5b207aee88d0c44a5839331ba64dfb5d
+License: mpv is GPL-2.0-or-later (some parts LGPL-2.1-or-later). This build
+links FFmpeg configured with --enable-gpl --enable-version3 and other GPL
+libraries, so mpv.exe as distributed here is under the GNU General Public
+License version 3: licenses\GPL-3.0.txt (and licenses\LGPL-2.1.txt for the
+LGPL parts). d3dcompiler_43.dll is Microsoft's Direct3D shader compiler,
+redistributed by the mpv build as it ships it.
+The complete corresponding source of mpv.exe is the mpv commit and the build
+recipe above, with the sources that recipe names.
+
+
+uosc 5.13.0 (portable_config\scripts\uosc, portable_config\fonts\uosc_*)
+------------------------------------------------------------------------
+https://github.com/tomasklaen/uosc/releases/tag/5.13.0
+License: LGPL-2.1, licenses\uosc-LICENSE.txt.
+Its uosc.conf is replaced by hikari's own.
+
+
+thumbfast (portable_config\scripts\thumbfast.lua)
+-------------------------------------------------
+Commit 330d25ff55c749046051370a2afe5cd045e8f9fe
+https://github.com/po5/thumbfast/tree/330d25ff55c749046051370a2afe5cd045e8f9fe
+License: MPL-2.0, licenses\MPL-2.0.txt.
+
+
+Anime4K 4.0.1 (portable_config\shaders\Anime4K_*.glsl)
+------------------------------------------------------
+https://github.com/bloc97/Anime4K/releases/tag/v4.0.1
+License: MIT, licenses\Anime4K-LICENSE.txt.
+
+
+minisign 0.12 (minisign\minisign.exe)
+-------------------------------------
+Its x86_64 Windows build, unchanged: hikari's update button uses it to check
+the signature of a new installer before running it.
+https://github.com/jedisct1/minisign/releases/tag/0.12
+License: ISC, licenses\minisign-LICENSE.txt.

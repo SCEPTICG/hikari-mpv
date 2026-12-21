@@ -32,7 +32,7 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 | --- | --- | --- |
 | Lua | Ubuntu, Lua 5.1 and LuaJIT | `tests/test_*.lua` |
 | hikari.sh | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/install.test.sh`, with Lua 5.1 on Ubuntu and LuaJIT on macOS |
-| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/make-release.sh`, and the scripts of the AUR package |
+| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh`, and the scripts of the AUR package |
 | hikari.ps1 | Windows (PowerShell 7 and Windows PowerShell 5.1), Ubuntu (PowerShell 7) | `tests/install.Tests.ps1` |
 | make-release.sh | Ubuntu, PowerShell 7 | `tests/make-release.test.sh` |
 | Website | Ubuntu | `mkdocs build --strict` with the versions of `docs/requirements.txt` |
@@ -41,6 +41,8 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 The Windows runners of GitHub run as administrator. As administrator the installer, on purpose, takes with `-Yes` only folders under Program Files or ProgramData, and asks before going on without `-Yes`; the tests do not weaken that. When they run elevated they put their folders under `%ProgramData%` instead of `%TEMP%` and answer that question, so on Windows the CI tests the elevated code of the installer, and one more case checks that a folder in the user's `%TEMP%` is refused (skipped when not elevated). The code for a normal user is the one tested on Ubuntu and on a development machine.
 
 On Windows the language comparison is skipped (no Lua there). Windows PowerShell 5.1, the version built into Windows, is tested as well and counts like the others (`experimental: false` in `ci.yml`): a failure there makes the run fail.
+
+The Windows installer has a workflow of its own, `.github/workflows/installer.yml` (see [Windows installer](#windows-installer)): it builds the installer on Ubuntu and tests it on Windows (`tests/installer.windows.ps1`) for every release tag, for the `preview` tag, and on any branch where the installer, `hikari.ps1`, `make-release.sh` or `portable_config/` change. Read-only too, with no cache.
 
 The workflows only use actions pinned to a full commit SHA, with the version in a comment. To move one to a newer version, look up the commit of the new tag (for an annotated tag, the commit it points to, not the tag object) and change both the SHA and the comment. Check the workflows with [actionlint](https://github.com/rhysd/actionlint) before committing: `actionlint .github/workflows/*.yml`.
 
@@ -85,11 +87,20 @@ The one-line installs download `https://github.com/SCEPTICG/hikari-mpv/releases/
 
 2. Push the tag (`git push origin v0.1.0`) and wait until `v0.1.0` shows up in GitHub's tag list before the next step.
 
-3. On GitHub, create the release **from that existing tag** (choose `v0.1.0` in the tag list; do not let GitHub create a new tag, which would point to the tip of the default branch instead of the commit the files were built from).
+3. Wait for the *Windows installer* run of the tag to pass, then download and sign its installer (see [Windows installer](#windows-installer)):
 
-4. Attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with exactly those names: `hikari.ps1` and `hikari.sh` look for `hikari.zip` under that tag, and the install lines look for `hikari.ps1` and `hikari.sh`.
+   ```
+   tools/fetch-installer.sh v0.1.0
+   tools/sign-installer.sh v0.1.0
+   ```
 
-5. Publish it as the **Latest** release: not a draft and not a pre-release. `releases/latest/download/...` only sees the release marked Latest.
+   This leaves `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`.
+
+4. On GitHub, create the release **from that existing tag** (choose `v0.1.0` in the tag list; do not let GitHub create a new tag, which would point to the tip of the default branch instead of the commit the files were built from).
+
+5. Attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with exactly those names, and `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`: `hikari.ps1` and `hikari.sh` look for `hikari.zip` under that tag, the install lines look for `hikari.ps1` and `hikari.sh`, and *Update now* looks for `hikari-setup-<version>.exe` and its `.minisig` under `v<version>`.
+
+6. Publish it as the **Latest** release: not a draft and not a pre-release. `releases/latest/download/...` only sees the release marked Latest. The installer must be attached before: as soon as the release is Latest, hikari installed with the Windows installer offers *Update now*, which downloads it.
 
 6. Right after, update the AUR package: `tools/update-aur.sh v0.1.0`, commit, and push it to the AUR as `packaging/aur/README.md` says (see [AUR package](#aur-package)). hikari tells AUR users about the new version as soon as it is the Latest release.
 
@@ -130,6 +141,24 @@ To publish a new preview build:
 
    It checks and builds the same files as for a release, with `https://github.com/SCEPTICG/hikari-mpv/releases/download/preview/hikari.zip` as the address of the zip.
 
-3. Push the moved tag (`git push -f origin preview`) and wait until GitHub (through the mirror) has `preview` on the new commit.
+3. Push the moved tag (`git push -f origin preview`) and wait until GitHub has `preview` on the new commit and its *Windows installer* run has passed. Then `tools/fetch-installer.sh preview` and `tools/sign-installer.sh preview` (`dist/hikari-setup-preview.exe` and its `.minisig`).
 
-4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with those names, and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version.
+4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe` and `dist/hikari-setup-preview.exe.minisig` with those names, and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
+
+## Windows installer
+
+`hikari-setup-X.Y.Z.exe` is mpv and hikari in one per-user installer (NSIS, no administrator rights), for people without mpv. `install/hikari.ps1` stays the way to add hikari to an mpv that is already there.
+
+**How it is built.** `tools/build-installer.sh vX.Y.Z` (or `preview`) runs `tools/make-release.sh` with the same tag first, so the same checks apply and the installer holds exactly that release's `hikari.zip`. Then it downloads the pinned mpv build (shinchiro's `mpv-winbuild-cmake`, the one [mpv.io](https://mpv.io/installation/) links to, x86_64) and minisign for Windows, both checked against their SHA256, and runs `install/hikari.ps1 -Action install -Yes -Interface uosc -Anime4K yes` on the `portable_config` next to that `mpv.exe`, from the release zip. So the installer holds what `hikari.ps1` would install there, without a second copy of its logic. Afterwards `hikari-language.conf` goes back to the copy of the zip (hikari follows the language of the computer it runs on, not the build's), and the record gets `hikari_install=bundle` (and no path of the build machine). Last, it writes the lists of files for `installer/hikari.nsi` and runs `makensis`. Needs `makensis` (NSIS 3; releases are built with 3.11, Debian trixie's package, which the workflow installs pinned by SHA256 on Ubuntu 24.04), `7z`, `curl`, `unzip` and PowerShell 7, and network access to GitHub. It is only run by `.github/workflows/installer.yml` for releases, but it works on any Linux or macOS with those tools (with `HIKARI_DOWNLOADS=<folder>` it takes `mpv.7z` and `minisign.zip` from that folder instead of downloading them, still checking their SHA256).
+
+**Updating over an older version.** The files a user may have changed are only installed when missing: the `script-opts` and choice files that `hikari.ps1` keeps on update (read from `hikari.ps1` itself while building), and `mpv.conf` and `input.conf`. Before copying, in its own folder only (the record says `hikari_install=bundle`, or it is the `InstallDir` of the last install in `HKCU\Software\hikari`), the installer removes hikari's scripts and modules, uosc and the Anime4K shaders (all installed again) and the `script-opts/hikari-*.conf` that this version does not have, as `hikari.ps1` removes the leftovers of an older version; it refuses a folder with an `mpv.exe` that is not its own. Then, when `portable_config` already had an `mpv.conf` or `input.conf` (an update, a reinstall after an uninstall that kept the user's files, or a `portable_config` of the user's), it runs the `hikari.ps1` of the new version (from its temporary folder, not installed) with `-Action blocks -Target <folder>\portable_config`, through `powershell.exe` 5.1: that writes hikari's blocks into the user's `mpv.conf` and `input.conf` exactly as an install with `hikari.ps1` does, so new key bindings arrive and the user's own lines stay. It needs no network and makes no backup; if it fails, both files are put back as they were, the installer's details say so and the install goes on. The components chosen (videos, desktop shortcut) are kept in `HKCU\Software\hikari` for the next update.
+
+**Pins.** The mpv build, its mpv commit and the commit of its build recipe, and minisign, are at the top of `tools/build-installer.sh`. `installer/THIRD-PARTY-NOTICES.txt` names every version in the installer (mpv's, minisign's, and uosc's, thumbfast's and Anime4K's from `hikari.ps1`) and where its source is: the build stops if one is missing there, so a new pin means updating the notices too. The licenses go in `installer/licenses/`. Renovate opens a pull request when a new mpv build or minisign is out; like the others, it changes the version, not the SHA256.
+
+**Signing.** Each installer is signed with [minisign](https://jedisct1.github.io/minisign/) by `tools/sign-installer.sh`, with a key made without a password (`minisign -G -W`) so that signing needs no one at the keyboard. The secret key stays on the machine that signs releases, readable only by its user, and never in the repository or on GitHub; the public key is in `installer/minisign.pub`, in `hikari-update.lua` and on the Windows install page, and `tests/test_update.lua` checks the last two are the same. The trusted comment of each signature is the installer's file name, and *Update now* only accepts a signature whose trusted comment is the name of the file it asked for. If the key ever has to change, the new public key must reach users in an update signed with the old one.
+
+**From the workflow to the release.** The workflow only has read access: it leaves the installer as the artifact `hikari-setup` of its run (30 days). `tools/fetch-installer.sh <tag>` finds the newest successful run of that tag on the commit the local tag points to, downloads that artifact, checks it against the SHA256 GitHub gives for it (without one it stops) and leaves the installer in `dist/`, with a note next to it (`<installer>.fetched`: its SHA256, the run, the commit and the tag). It needs a token with read access to the repository's Actions (a fine-grained token with *Actions: read*): it reads it from the file `GITHUB_TOKEN_FILE` names, kept readable only by you, or asks for it without showing it; never from the command line. It only sends it to the GitHub API, in a header. Then `tools/sign-installer.sh <tag>` signs it, only if it is the file that note describes, for the commit the local tag points to (a local build is refused), and both files are attached to the release by hand, as the others (see [Making a release](#making-a-release)). Nothing is signed on GitHub.
+
+**Testing.** `tests/installer.windows.ps1` (Windows only, run by the workflow on `windows-latest`) installs it silently into an empty folder, checks the files, the record, the HKCU keys and the shortcuts, plays a one-second `lavfi` test clip with `mpv.com --vo=null --ao=null` and checks in the log that the `portable_config` next to `mpv.exe` was read, that every hikari script loaded and that hikari, uosc and thumbfast logged no error; then it installs over it (the user's files stay, the leftovers of an older version go, an unticked component stays off), uninstalls silently and checks that only the user's files are left. It changes the user's HKCU keys and Start menu: run it on a throw-away machine or account. On Linux, `makensis` compiles the script; installing and playing are only tested on Windows.
+
+**Code signing.** The installer is not code-signed yet, so Windows SmartScreen warns about it (the install page says what to do). Everything is in place to ask for a free certificate from SignPath Foundation: only hikari's own installer would be signed (mpv, minisign and the rest go inside unchanged), it is built on GitHub's runners from this repository only, with no cache, it has an uninstaller and says what it changes in the system, and nothing it does sends data without the user knowing (see [Privacy](privacy.md)). Once it is code-signed, the minisign signature must be made on the code-signed file, the one users download.

@@ -113,9 +113,9 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck install/hikari.sh tools/make-release.sh
+          shellcheck install/hikari.sh tools/*.sh
       - name: ShellCheck (AUR package)
-        run: shellcheck packaging/aur/hikari tools/update-aur.sh tests/aur.test.sh
+        run: shellcheck packaging/aur/hikari tests/aur.test.sh
 
   install-ps1:
     name: hikari.ps1 (${{ matrix.name }})

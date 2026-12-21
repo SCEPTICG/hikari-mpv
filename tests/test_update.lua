@@ -51,11 +51,12 @@ assert(os.execute('mkdir -p "' .. FAKE_BIN .. '"'))
 write(FAKE_BIN .. '/curl', '#!/bin/sh\nexit 1\n')
 -- SystemRoot as on Windows, whatever the machine running the tests.
 local SYSTEM32 = 'C:\\Windows\\System32'
-local fake_env = {SystemRoot = 'C:\\Windows'}
+local fake_env = {SystemRoot = 'C:\\Windows', LOCALAPPDATA = 'C:\\Users\\Ana B\\AppData\\Local'}
 local system_getenv = os.getenv
 os.getenv = function(name)
 	if name == 'PATH' then return FAKE_BIN end
 	if name == 'SystemRoot' then return fake_env.SystemRoot end
+	if name == 'LOCALAPPDATA' then return fake_env.LOCALAPPDATA end
 	return system_getenv(name)
 end
 
@@ -916,6 +917,230 @@ test('without uosc: the menu in mpv\'s selector; "Don\'t remind me" closes it', 
 	mock.advance(1)
 	mock.console()
 	eq(mock.on_screen, nil, 'not back')
+	cleanup(env)
+end)
+
+-- Update now (the Windows installer's package) -----------------------------------
+
+local EXE_DIR = 'C:\\Users\\Ana B\\AppData\\Local\\Programs\\hikari'
+local MINISIGN = EXE_DIR .. '\\minisign\\minisign.exe'
+local UPDATE_DIR = 'C:\\Users\\Ana B\\AppData\\Local\\hikari\\update\\0.16.0'
+local SETUP_URL = 'https://github.com/SCEPTICG/hikari-mpv/releases/download/v0.16.0/hikari-setup-0.16.0.exe'
+
+-- A package install of 0.15.0 on Windows that knows of 0.16.0. `record` adds
+-- lines to the record (default: hikari_install=bundle).
+local function load_bundle(record, platform)
+	local t, env = load('0.15.0', 'last_check=' .. (T0 - 3600) .. '\nlatest=0.16.0\n')
+	write(env.record, '# Written by the hikari installer\r\n' .. (record or 'hikari_install=bundle\r\n')
+		.. 'hikari_version=0.15.0\r\n')
+	mock.props.platform = platform or 'windows'
+	-- As mpv gives it on Windows: forward slash at the end.
+	mock.expand['~~exe_dir/'] = EXE_DIR .. '/'
+	mock.files[MINISIGN] = {is_file = true}
+	file_loaded()
+	return t, env
+end
+
+local function commands_named(name)
+	local n = 0
+	for _, c in ipairs(mock.commands) do if c[1] == name then n = n + 1 end end
+	return n
+end
+
+test('package on Windows: "Update now" instead of copying the command', function()
+	local t, env = load_bundle()
+	local item = t.menu_data().items[2]
+	eq(item.title, 'Actualizar ahora')
+	eq(item.hint, 'descargar e instalar')
+	eq(table.concat(item.value, ' '), 'script-message-to hikari_update update-now')
+	eq(t.menu_data().items[3].value[3], 'dismiss', 'dismiss stays third')
+	cleanup(env)
+end)
+
+test('script installs and other systems keep copying the command', function()
+	for _, case in ipairs({
+		{record = 'hikari_install=script\r\n', platform = 'windows'},
+		{record = '', platform = 'windows'},
+		{record = 'hikari_install=bundle\r\n', platform = 'linux'},
+		{record = 'hikari_install=bundle\r\n', platform = 'darwin'},
+		{record = 'hikari_install=Bundle\r\n', platform = 'windows'},
+	}) do
+		local t, env = load_bundle(case.record, case.platform)
+		local what = case.platform .. ' ' .. case.record
+		eq(t.menu_data().items[2].value[3], 'copy-command', what)
+		mock.messages['update-now']()
+		eq(#mock.async, 0, what .. ': nothing downloaded')
+		cleanup(env)
+	end
+end)
+
+test('installer name and URL only for a release version', function()
+	local t = load()
+	eq(t.setup_name('0.16.0'), 'hikari-setup-0.16.0.exe')
+	eq(t.setup_url('0.16.0'), SETUP_URL)
+	eq(t.setup_url('00.016.000'), SETUP_URL, 'normalised')
+	for _, bad in ipairs({'dev', '0.16.0+dev.abc1234', '0.16', '0.16.0/../x', '../0.16.0', '', false}) do
+		eq(t.setup_url(bad or nil), nil, tostring(bad))
+	end
+end)
+
+test('update paths: LOCALAPPDATA and the mpv folder must be plain drive paths', function()
+	local t, env = load_bundle()
+	local paths = t.update_paths('0.16.0')
+	eq(paths.dir, UPDATE_DIR)
+	eq(paths.exe, UPDATE_DIR .. '\\hikari-setup-0.16.0.exe')
+	eq(paths.sig, UPDATE_DIR .. '\\hikari-setup-0.16.0.exe.minisig')
+	eq(paths.minisign, MINISIGN)
+	eq(paths.install_dir, EXE_DIR)
+	eq(t.update_paths('dev'), nil, 'not a version')
+	local saved = fake_env.LOCALAPPDATA
+	local ok, err = pcall(function()
+		for _, bad in ipairs({false, '', 'AppData', '\\\\server\\share\\x', 'C:\\a"b', 'C:\\%TEMP%', 'C:/Users/x', 'C:\\a\\\\b'}) do
+			fake_env.LOCALAPPDATA = bad or nil
+			eq(t.update_paths('0.16.0'), nil, 'LOCALAPPDATA ' .. tostring(bad))
+		end
+		fake_env.LOCALAPPDATA = saved
+		-- An mpv without ~~exe_dir/ gives the text back unexpanded.
+		mock.expand['~~exe_dir/'] = nil
+		eq(t.update_paths('0.16.0'), nil, 'no ~~exe_dir')
+		mock.expand['~~exe_dir/'] = '\\\\server\\share\\hikari/'
+		eq(t.update_paths('0.16.0'), nil, 'UNC mpv folder')
+	end)
+	fake_env.LOCALAPPDATA = saved
+	assert(ok, err)
+	cleanup(env)
+end)
+
+test('Update now: download, signature, installer, quit', function()
+	local t, env = load_bundle()
+	mock.messages['update-now']()
+	eq(mock.osd[#mock.osd], 'Descargando hikari 0.16.0…')
+	local cmd = mock.finish_async(true, {status = 0, error_string = ''})
+	eq(table.concat(cmd.args, '|'), table.concat({SYSTEM32 .. '\\curl.exe', '-q', '--fail', '--silent', '--show-error',
+		'--location', '--proto', '=https', '--proto-redir', '=https', '--max-time', '600', '--create-dirs', '--output',
+		UPDATE_DIR .. '\\hikari-setup-0.16.0.exe', SETUP_URL}, '|'))
+	eq(cmd.playback_only, false)
+	cmd = mock.finish_async(true, {status = 0, error_string = ''})
+	eq(cmd.args[#cmd.args], SETUP_URL .. '.minisig')
+	eq(cmd.args[#cmd.args - 1], UPDATE_DIR .. '\\hikari-setup-0.16.0.exe.minisig')
+	cmd = mock.finish_async(true, {status = 0, stdout = 'hikari-setup-0.16.0.exe\r\n', error_string = ''})
+	eq(table.concat(cmd.args, '|'), table.concat({MINISIGN, '-V', '-Q', '-P', t.INSTALLER_PUBLIC_KEY,
+		'-m', UPDATE_DIR .. '\\hikari-setup-0.16.0.exe', '-x', UPDATE_DIR .. '\\hikari-setup-0.16.0.exe.minisig'}, '|'))
+	eq(cmd.capture_stdout, true)
+	eq(commands_named('quit-watch-later'), 0, 'not before the installer starts')
+	cmd = mock.finish_async(true, {status = 0, error_string = ''})
+	eq(table.concat(cmd.args, '|'), UPDATE_DIR .. '\\hikari-setup-0.16.0.exe|/S|/RELAUNCH|/D=' .. EXE_DIR, 'into this same copy')
+	eq(cmd.detach, true)
+	assert(mock.osd[#mock.osd]:find('Instalando hikari 0.16.0', 1, true), mock.osd[#mock.osd])
+	eq(commands_named('quit-watch-later'), 1)
+	eq(#mock.async, 0)
+	cleanup(env)
+end)
+
+test('Update now: the public key is the one of the website', function()
+	local t = load()
+	eq(t.INSTALLER_PUBLIC_KEY, 'RWRQrNbFHRyNvAR3dM9cFqikZ9CoRPMvftRcgS3pbzTazidB5V3xjf49')
+	local page = read('docs/install/windows.md')
+	assert(page and page:find(t.INSTALLER_PUBLIC_KEY, 1, true), 'docs/install/windows.md has the key')
+	-- installer/minisign.pub: a comment line, then the key, the one that signs.
+	local pub = read('installer/minisign.pub')
+	assert(pub, 'installer/minisign.pub')
+	local key = pub:match('^untrusted comment: [^\n]*\n([^\n]+)\n?$')
+	eq(key, t.INSTALLER_PUBLIC_KEY, 'installer/minisign.pub has the same key')
+end)
+
+test('Update now: a bad signature runs nothing', function()
+	local answers = {
+		{true, {status = 1, stdout = '', stderr = 'Signature verification failed', error_string = ''}},
+		-- A good signature of another installer (an older one under the new name).
+		{true, {status = 0, stdout = 'hikari-setup-0.15.0.exe\n', error_string = ''}},
+		{true, {status = 0, stdout = 'hikari-setup-0.16.0.exe extra\n', error_string = ''}},
+		{true, {status = 0, stdout = '', error_string = ''}},
+		{true, {status = 0, error_string = ''}},
+		{false, nil, 'killed'},
+	}
+	for i, answer in ipairs(answers) do
+		local _, env = load_bundle()
+		mock.messages['update-now']()
+		mock.finish_async(true, {status = 0, error_string = ''})
+		mock.finish_async(true, {status = 0, error_string = ''})
+		mock.finish_async(answer[1], answer[2], answer[3])
+		eq(#mock.async, 0, 'case ' .. i .. ': installer not started')
+		eq(commands_named('quit-watch-later'), 0, 'case ' .. i)
+		eq(mock.osd[#mock.osd], 'hikari 0.16.0: la firma de la descarga no es válida. No se ha instalado nada.', 'case ' .. i)
+		cleanup(env)
+	end
+end)
+
+test('Update now: a failed download stops there', function()
+	for step = 1, 2 do
+		local _, env = load_bundle()
+		mock.messages['update-now']()
+		if step == 2 then mock.finish_async(true, {status = 0, error_string = ''}) end
+		mock.finish_async(true, {status = 22, stderr = 'curl: (22) 404', error_string = ''})
+		eq(#mock.async, 0, 'step ' .. step .. ': nothing else run')
+		eq(mock.osd[#mock.osd], 'No se pudo descargar hikari 0.16.0. No se ha instalado nada.')
+		cleanup(env)
+	end
+end)
+
+test('Update now: without minisign.exe, curl.exe or a usable LOCALAPPDATA nothing is run', function()
+	local _, env = load_bundle()
+	mock.files[MINISIGN] = nil
+	mock.messages['update-now']()
+	eq(#mock.async, 0, 'no minisign')
+	eq(mock.osd[#mock.osd], 'No se pudo abrir el instalador de hikari 0.16.0. No se ha instalado nada.')
+	cleanup(env)
+	_, env = load_bundle()
+	mock.files[MINISIGN] = {is_file = false}
+	mock.messages['update-now']()
+	eq(#mock.async, 0, 'a folder named minisign.exe')
+	cleanup(env)
+	_, env = load_bundle()
+	mock.files[SYSTEM32 .. '\\curl.exe'] = nil
+	mock.messages['update-now']()
+	eq(#mock.async, 0, 'no curl')
+	cleanup(env)
+	local saved = fake_env.LOCALAPPDATA
+	fake_env.LOCALAPPDATA = 'C:\\a"b'
+	local ok, err = pcall(function()
+		_, env = load_bundle()
+		mock.messages['update-now']()
+		eq(#mock.async, 0, 'bad LOCALAPPDATA')
+	end)
+	fake_env.LOCALAPPDATA = saved
+	assert(ok, err)
+	cleanup(env)
+end)
+
+test('Update now: one at a time, and a failure lets it try again', function()
+	local _, env = load_bundle()
+	mock.messages['update-now']()
+	mock.messages['update-now']()
+	eq(#mock.async, 1, 'one download')
+	mock.finish_async(true, {status = 6, error_string = ''})
+	mock.messages['update-now']()
+	eq(#mock.async, 1, 'tried again')
+	cleanup(env)
+end)
+
+test('Update now: an installer that does not start keeps mpv open', function()
+	local _, env = load_bundle()
+	mock.messages['update-now']()
+	mock.finish_async(true, {status = 0, error_string = ''})
+	mock.finish_async(true, {status = 0, error_string = ''})
+	mock.finish_async(true, {status = 0, stdout = 'hikari-setup-0.16.0.exe\n', error_string = ''})
+	mock.finish_async(true, {status = -3, error_string = 'init'})
+	eq(commands_named('quit-watch-later'), 0)
+	eq(mock.osd[#mock.osd], 'No se pudo abrir el instalador de hikari 0.16.0. No se ha instalado nada.')
+	cleanup(env)
+end)
+
+test('Update now: nothing to do without a newer version', function()
+	local t, env = load_bundle()
+	t.get_state().latest = '0.15.0'
+	mock.messages['update-now']()
+	eq(#mock.async, 0)
 	cleanup(env)
 end)
 
