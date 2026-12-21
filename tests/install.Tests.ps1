@@ -1550,7 +1550,7 @@ Test-Case 'Invoke-HikariMain: usage errors and a non-interactive install' {
     Assert-True (-not (Test-Path -LiteralPath (P @($cfg, 'scripts', 'uosc')))) 'nothing installed on bad hash'
 }
 
-Test-Case '-Action blocks: only the blocks of mpv.conf and input.conf, put back on failure' {
+Test-Case '-Action blocks: only the blocks of mpv.conf and input.conf (put back on failure) and the language' {
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @() -Yes $false) 2 'no -Target'
     $d = New-TestDir 'blocks'
     $cfg = P @($d, 'portable_config')
@@ -1580,10 +1580,25 @@ Test-Case '-Action blocks: only the blocks of mpv.conf and input.conf, put back 
     Assert-Equal @([regex]::Matches($inputText, [regex]::Escape($BlockB))).Count 1 'one block'
     Assert-Equal ([Convert]::ToBase64String((Get-TestBytes (P @($cfg, $script:RecordName))))) ([Convert]::ToBase64String($record)) 'record untouched'
     Assert-Equal ([string]::Join(',', @(Get-ChildItem -LiteralPath $cfg -Force | ForEach-Object { $_.Name } | Sort-Object))) `
-        ('hikari-installed.txt,input.conf,mpv.conf') 'no other file, no backup'
+        ('hikari-installed.txt,hikari-language.conf,input.conf,mpv.conf') 'no other file, no backup'
     Assert-Equal @(Get-ChildItem -LiteralPath $d -Force).Count 1 'no backup folder next to it'
-    Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 0 'again'
-    Assert-Equal (Get-TestText (P @($cfg, 'input.conf'))) $inputText 'idempotent'
+    $lang = P @($cfg, 'hikari-language.conf')
+    Assert-Equal (Get-TestText $lang) (Get-HikariLanguageConfText 'en') 'language: the display language (no file yet)'
+    # The copy of the hikari files (no choice in it), as the Windows installer ships it.
+    Copy-Item -LiteralPath (P @($RepoRoot, 'portable_config', 'hikari-language.conf')) -Destination $lang -Force
+    $savedProbe = $script:HikariUiCultureProbe
+    try {
+        $script:HikariUiCultureProbe = { 'es-ES' }
+        Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 0 'again'
+        Assert-Equal (Get-TestText (P @($cfg, 'input.conf'))) $inputText 'idempotent'
+        Assert-Equal (Get-TestText $lang) (Get-HikariLanguageConfText 'es-ES') 'language: no choice yet, the display language'
+        # A choice of the user's is kept.
+        $mine = (Get-HikariLanguageConfText 'fr') + "# mine`n"
+        Set-TestFile $lang $mine
+        Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 0 'with a language chosen'
+        Assert-Equal (Get-TestText $lang) $mine 'language: the user''s choice kept'
+    }
+    finally { $script:HikariUiCultureProbe = $savedProbe }
     # Without Anime4K installed by hikari, no Anime4K keys.
     Set-TestFile (P @($cfg, $script:RecordName)) "hikari_version=0.14.0`r`nanime4k=none`r`n"
     Set-TestFile (P @($cfg, 'input.conf')) "q quit-watch-later`r`n"
@@ -1594,9 +1609,11 @@ Test-Case '-Action blocks: only the blocks of mpv.conf and input.conf, put back 
     $mpvBefore = Get-TestBytes (P @($cfg, 'mpv.conf'))
     Set-TestFile (P @($cfg, 'input.conf')) ($BlockB + "`r`nAlt+p x`r`n")
     $inputBefore = Get-TestBytes (P @($cfg, 'input.conf'))
+    Remove-Item -LiteralPath $lang
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 1 'broken input.conf'
     Assert-Equal ([Convert]::ToBase64String((Get-TestBytes (P @($cfg, 'mpv.conf'))))) ([Convert]::ToBase64String($mpvBefore)) 'mpv.conf put back'
     Assert-Equal ([Convert]::ToBase64String((Get-TestBytes (P @($cfg, 'input.conf'))))) ([Convert]::ToBase64String($inputBefore)) 'input.conf as it was'
+    Assert-Equal (Get-TestText $lang) (Get-HikariLanguageConfText 'en') 'language written even so'
     # A file that was not there and got created is removed again.
     Remove-Item -LiteralPath (P @($cfg, 'mpv.conf'))
     Assert-Equal (Invoke-HikariMain -Action 'blocks' -Target @($cfg) -Yes $false) 1 'broken input.conf, no mpv.conf'
@@ -4233,8 +4250,12 @@ Test-Case '-File: the exit code reaches the caller' {
         $cfg = P @((New-TestDir 'blocks-file'), 'portable_config')
         Set-TestFile (P @($cfg, $script:RecordName)) "hikari_version=0.14.0`r`nanime4k=hikari`r`n"
         Set-TestFile (P @($cfg, 'input.conf')) "q quit-watch-later`r`n"
-        $out = @(& $script:Pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $InstallScript -Action blocks -Target $cfg 2>&1 | ForEach-Object { [string]$_ })
+        Copy-Item -LiteralPath (P @($RepoRoot, 'portable_config', 'hikari-language.conf')) -Destination (P @($cfg, 'hikari-language.conf'))
+        $env:HIKARI_MPV_LANG = 'pt-BR'
+        try { $out = @(& $script:Pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $InstallScript -Action blocks -Target $cfg 2>&1 | ForEach-Object { [string]$_ }) }
+        finally { Remove-Item Env:\HIKARI_MPV_LANG -ErrorAction SilentlyContinue }
         Assert-Equal $LASTEXITCODE 0 ('-Action blocks: ' + [string]::Join(' ', $out))
+        Assert-Equal (Get-TestText (P @($cfg, 'hikari-language.conf'))) (Get-HikariLanguageConfText 'pt-BR') '-Action blocks wrote the language'
         $inputText = Get-TestText (P @($cfg, 'input.conf'))
         Assert-True ($inputText.StartsWith("q quit-watch-later`r`n") -and $inputText.Contains('Alt+l  script-binding hikari_language/open-menu')) ('-Action blocks wrote input.conf: ' + $inputText)
         Assert-True (Test-Path -LiteralPath (P @($cfg, 'mpv.conf'))) '-Action blocks wrote mpv.conf'

@@ -14,6 +14,8 @@ There are two ways:
 
 Download `hikari-setup-X.Y.Z.exe` from the [latest release](https://github.com/SCEPTICG/hikari-mpv/releases/latest) and open it. It installs mpv (the Windows build that [mpv.io](https://mpv.io/installation/) links to) with hikari, uosc, thumbfast and Anime4K already in place, for your Windows user only: no administrator rights, in `%LOCALAPPDATA%\Programs\hikari` unless you choose another folder. Windows 10 or 11, 64-bit.
 
+Under **Interface** you choose the controls drawn over the video: **uosc (recommended)**, or **suji**, hikari's own interface (see [hikari with suji](../compatibility.md#hikari-with-suji)). Only one of the two is installed. To switch later, run the installer again and choose the other one: the files of the one you leave are removed, your settings stay. hikari speaks the Windows display language from the start, if it is one of its [13 languages](../features/language.md) (English otherwise); once you choose another one in mpv (`Alt+l`), updates keep it.
+
 !!! warning "Windows SmartScreen"
     The installer is not code-signed yet, so Windows may show *Windows protected your PC* the first time. Click **More info**, check that it says `hikari-setup-X.Y.Z.exe`, then **Run anyway**. If you want to be sure the file is the one published here, check its signature first (see [Checking the Windows installer](#checking-the-windows-installer)).
 
@@ -25,11 +27,11 @@ What it changes on your system, besides its own folder:
 
 Everything is registered for your user only (`HKEY_CURRENT_USER`), and the uninstaller removes all of it.
 
-- **Update**: when a new version is out, hikari tells you inside mpv (see [Update check](../features/update-check.md)). In its menu (`Alt+u`), **Update now** downloads the new installer, checks its signature and, only if it is good, closes mpv, installs the update and opens hikari again. You can also download the new installer and run it over the old one. Either way, your settings, your palette and subtitle choices, the continue watching list and your saved positions are kept, and what you ticked the first time (videos, desktop shortcut) stays as it was.
+- **Update**: when a new version is out, hikari tells you inside mpv (see [Update check](../features/update-check.md)). In its menu (`Alt+u`), **Update now** downloads the new installer, checks its signature and, only if it is good, closes mpv, installs the update and opens hikari again. You can also download the new installer and run it over the old one. Either way, your settings, your palette and subtitle choices, the continue watching list and your saved positions are kept, and what you chose the first time (interface, videos, desktop shortcut) stays as it was.
 - **Uninstall**: *Settings, Apps*, hikari, *Uninstall*. It removes mpv, hikari, the shortcuts and the *Open with* entries. Your settings and history (the `portable_config` folder) are only deleted if you tick **My settings and history**; otherwise they stay for a later install.
 - **Already have mpv with your own config?** Use the PowerShell installer below instead. The Windows installer refuses a folder that already holds an mpv it did not install, so it never mixes its config with yours.
 
-The silent options, for scripts: `/S` installs without questions (with what you chose the last time, or the defaults), `/D=<folder>` (last, without quotes) installs elsewhere, and `uninstall.exe /S` uninstalls without questions, keeping your settings.
+The silent options, for scripts: `/S` installs without questions (with what you chose the last time, or the defaults), `/INTERFACE=uosc` or `/INTERFACE=suji` with it chooses the interface (with `/S`, any other value installs nothing and ends with exit code 2), `/D=<folder>` (last, without quotes) installs elsewhere, and `uninstall.exe /S` uninstalls without questions, keeping your settings.
 
 ### Checking the Windows installer
 

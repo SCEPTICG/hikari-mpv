@@ -8,6 +8,11 @@
 ;   HIKARI_VERSION     X.Y.Z or X.Y.Z+dev.<commit>
 ;   HIKARI_VI_VERSION  X.Y.Z.0, for the version resource
 ;   HIKARI_WORK        the build folder (files.nsh, unfiles.nsh, shipped-opts.nsh, icon.ico)
+;
+; It holds hikari twice, as hikari.ps1 installs it with uosc and with suji:
+; files.nsh installs what both have, then only what the chosen interface
+; ($HikariInterface) has: uosc (scripts\uosc, fonts\uosc_*) or suji
+; (scripts\suji, script-opts\suji.conf), and the record of that install.
 ;   HIKARI_OUTFILE     the installer to write
 ;
 ; Per user, no administrator rights: %LOCALAPPDATA%\Programs\hikari by
@@ -22,13 +27,17 @@
 ; it with /S /RELAUNCH, after checking its minisign signature). Files that a
 ; user may have changed are only installed when missing: the script-opts and
 ; choice files that hikari.ps1 keeps on update, mpv.conf and input.conf (whose
-; hikari blocks hikari.ps1 -Action blocks brings up to date). The
+; hikari blocks hikari.ps1 -Action blocks brings up to date, and writes the
+; Windows language into hikari-language.conf when it holds no choice). The
 ; hikari files an older version had and this one does not are removed first,
-; as hikari.ps1 does. The choices of the components page are remembered.
+; as hikari.ps1 does, and so is the interface that was not chosen. The
+; choices of the components page are remembered.
 ;
 ; Command line: /S silent (the components of the last install, or the
-; defaults), /RELAUNCH with /S: start hikari again when done, /D=<folder>
-; (last, unquoted) another folder.
+; defaults), /RELAUNCH with /S: start hikari again when done,
+; /INTERFACE=uosc or /INTERFACE=suji: that interface instead of the last
+; one (silent, another value fails with exit code 2), /D=<folder> (last,
+; unquoted) another folder.
 
 Unicode true
 ManifestDPIAware true
@@ -181,6 +190,10 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "hikari: MIT. mpv and the other parts: 
 ; as nobody would see the exit code. Otherwise asks to close it.
 ; $HikariRelaunch is only set by the installer's .onInit.
 Var HikariRelaunch
+; The interface the files are installed with, uosc or suji (set in SecMain),
+; and the section of the one ticked (for .onSelChange).
+Var HikariInterface
+Var HikariInterfaceSection
 !macro HikariWaitForMpvBody
   StrCpy $R1 0
   ${Do}
@@ -288,22 +301,30 @@ Function HikariRemoveStaleConfs
   FindClose $0
 FunctionEnd
 
-; An mpv.conf or input.conf already in portable_config (an update; a
-; reinstall after an uninstall that kept the user's files; a folder with a
-; portable_config of the user's) is kept (files.nsh only installs them when
-; missing), so the hikari.ps1 of this version (not installed, only in
-; $PLUGINSDIR) writes its blocks into them, as an install with hikari.ps1
-; does: new key bindings reach the user's file and the user's own lines stay.
-; It finds the record files.nsh has just written. No network: -Action blocks
-; only rewrites those two files. If it fails, hikari.ps1 puts both back as
-; they were and the install goes on with them as they were.
+; After every install, the hikari.ps1 of this version (not installed, only
+; in $PLUGINSDIR) runs -Action blocks on portable_config, as an install with
+; hikari.ps1 would do:
+; - An mpv.conf or input.conf already there (an update; a reinstall after an
+;   uninstall that kept the user's files; a folder with a portable_config of
+;   the user's) is kept (files.nsh only installs them when missing), so it
+;   writes hikari's blocks into them: new key bindings reach the user's file
+;   and the user's own lines stay. On a new install they already have them,
+;   and are left as they are.
+; - hikari-language.conf with no choice in it (the copy files.nsh installs:
+;   the language of the machine that built the installer is not the user's)
+;   gets the Windows display language, byte for byte as hikari.ps1 writes it
+;   (hikari's Lua scripts only read LC_ALL, LC_MESSAGES and LANG, which
+;   Windows does not set). A choice of the user's is kept.
+; It finds the record files.nsh has just written. No network, no questions,
+; no backup: -Action blocks only rewrites those three files. If it fails,
+; hikari.ps1 puts mpv.conf and input.conf back as they were, and the install
+; goes on (hikari then speaks English until a language is chosen in it).
 ; $WINDIR\System32 is SysWOW64 for this 32-bit installer: the 32-bit Windows
 ; PowerShell 5.1, which runs hikari.ps1 the same.
-Var HikariUpdating
-Function HikariUpdateBlocks
+Function HikariFinishConfig
   InitPluginsDir
   File "/oname=$PLUGINSDIR\hikari.ps1" "${HIKARI_WORK}\src\install\hikari.ps1"
-  DetailPrint "Updating the hikari blocks of mpv.conf and input.conf"
+  DetailPrint "Updating the hikari blocks of mpv.conf and input.conf, and the language"
   nsExec::ExecToLog '"$WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\hikari.ps1" -Action blocks -Target "$INSTDIR\portable_config"'
   Pop $0
   ${If} $0 != 0
@@ -320,29 +341,32 @@ Section "!$(SecMainName)" SecMain
     Abort "$(HikariOtherMpv)"
   ${EndIf}
   Call HikariWaitForMpv
-  StrCpy $HikariUpdating 0
-  ${If} ${FileExists} "$INSTDIR\portable_config\mpv.conf"
-  ${OrIf} ${FileExists} "$INSTDIR\portable_config\input.conf"
-    StrCpy $HikariUpdating 1
-  ${EndIf}
+  Call HikariChosenInterface
 
-  ; What an older version left: hikari's scripts and modules, uosc and the
-  ; Anime4K shaders are all installed again below; the user's own files in
-  ; the same folders stay. Only in this installer's folder: a portable_config
-  ; that is not its own is never cleaned (files.nsh only adds to it).
+  ; What an older version left: hikari's scripts and modules, uosc or suji
+  ; and the Anime4K shaders are all installed again below; the user's own
+  ; files in the same folders stay. Both interfaces go, so only the chosen one
+  ; is there afterwards (uosc: scripts\uosc and fonts\uosc_*; suji:
+  ; scripts\suji and script-opts\suji.conf; build-installer.sh stops if one
+  ; of them has another file). hikari.ps1 sets aside the one not chosen
+  ; instead: here both are always in the installer. Only in this installer's
+  ; folder: a portable_config that is not its own is never cleaned (files.nsh
+  ; only adds to it).
   Call HikariOurFolder
   ${If} $R0 == 1
     Delete "$INSTDIR\portable_config\scripts\hikari-*.lua"
     Delete "$INSTDIR\portable_config\script-modules\hikari-*.lua"
     RMDir /r "$INSTDIR\portable_config\scripts\uosc"
+    Delete "$INSTDIR\portable_config\fonts\uosc_*"
+    RMDir "$INSTDIR\portable_config\fonts"
+    RMDir /r "$INSTDIR\portable_config\scripts\suji"
+    Delete "$INSTDIR\portable_config\script-opts\suji.conf"
     Delete "$INSTDIR\portable_config\shaders\Anime4K_*.glsl"
     Call HikariRemoveStaleConfs
   ${EndIf}
 
   !include "${HIKARI_WORK}\files.nsh"
-  ${If} $HikariUpdating == 1
-    Call HikariUpdateBlocks
-  ${EndIf}
+  Call HikariFinishConfig
 
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -365,6 +389,15 @@ Section "!$(SecMainName)" SecMain
   WriteRegDWORD HKCU "${HIKARI_UNINSTALL_KEY}" "EstimatedSize" "$0"
 SectionEnd
 
+; uosc or suji, one of the two (.onSelChange keeps it so). Only the choice:
+; SecMain installs the files of the chosen one (HikariChosenInterface).
+SectionGroup /e "$(SecInterfaceName)" SecInterface
+  Section "$(SecUoscName)" SecUosc
+  SectionEnd
+  Section /o "$(SecSujiName)" SecSuji
+  SectionEnd
+SectionGroupEnd
+
 Section "$(SecVideosName)" SecVideos
   !insertmacro HikariRegisterVideos
 SectionEnd
@@ -376,6 +409,7 @@ SectionEnd
 ; What was left unticked now is undone (an update can turn them off), and
 ; the choices are kept for the next update.
 Section "-HikariChoices"
+  WriteRegStr HKCU "${HIKARI_KEY}" "Interface" "$HikariInterface"
   ${If} ${SectionIsSelected} ${SecVideos}
     WriteRegDWORD HKCU "${HIKARI_KEY}" "Videos" 1
   ${Else}
@@ -393,9 +427,29 @@ SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "$(SecMainDesc)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecInterface} "$(SecInterfaceDesc)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecUosc} "$(SecUoscDesc)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecSuji} "$(SecSujiDesc)"
   !insertmacro MUI_DESCRIPTION_TEXT ${SecVideos} "$(SecVideosDesc)"
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "$(SecDesktopDesc)"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+Function HikariChosenInterface
+  ${If} ${SectionIsSelected} ${SecSuji}
+    StrCpy $HikariInterface "suji"
+  ${Else}
+    StrCpy $HikariInterface "uosc"
+  ${EndIf}
+FunctionEnd
+
+; uosc and suji work as radio buttons: ticking one unticks the other, and
+; unticking the one ticked ticks it again.
+Function .onSelChange
+  !insertmacro StartRadioButtons $HikariInterfaceSection
+    !insertmacro RadioButton ${SecUosc}
+    !insertmacro RadioButton ${SecSuji}
+  !insertmacro EndRadioButtons
+FunctionEnd
 
 Function .onInit
   ${GetParameters} $0
@@ -428,6 +482,44 @@ Function .onInit
     ${EndIf}
     IntOp $2 $2 + 1
   ${Loop}
+
+  ; The interface: /INTERFACE=, else the one of the last install, else uosc.
+  ; NSIS compares without case (/INTERFACE=SUJI too). The value ends at a
+  ; space: GetOptions only ends it at " /", not at a quoted "/D=...".
+  StrCpy $HikariInterfaceSection ${SecUosc}
+  ClearErrors
+  ReadRegStr $1 HKCU "${HIKARI_KEY}" "Interface"
+  ${If} ${Errors}
+    StrCpy $1 ""
+  ${EndIf}
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/INTERFACE=" $2
+  ${IfNot} ${Errors}
+    StrCpy $3 0
+    ${Do}
+      StrCpy $4 $2 1 $3
+      ${If} $4 == ""
+      ${OrIf} $4 == " "
+        ${ExitDo}
+      ${EndIf}
+      IntOp $3 $3 + 1
+    ${Loop}
+    StrCpy $2 $2 $3
+    ${If} $2 == "uosc"
+    ${OrIf} $2 == "suji"
+      StrCpy $1 $2
+    ${ElseIf} ${Silent}
+      ; Silent, nobody would see the page to choose on.
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
+  ${EndIf}
+  ${If} $1 == "suji"
+    !insertmacro UnselectSection ${SecUosc}
+    !insertmacro SelectSection ${SecSuji}
+    StrCpy $HikariInterfaceSection ${SecSuji}
+  ${EndIf}
 
   ; The choices of the last install, when there was one.
   ClearErrors
