@@ -1,0 +1,43 @@
+hikari for macOS: third-party notices
+=====================================
+
+This disk image holds "Install hikari.app", which installs hikari and, on a
+Mac without mpv, mpv.app. hikari itself (its scripts, their settings and this
+installer) is MIT licensed: licenses/hikari-LICENSE.txt.
+Source: https://github.com/SCEPTICG/hikari-mpv
+
+mpv is not hikari's. It is included unchanged, under its own license, and its
+source is where the entry below says. The licenses are in the licenses folder
+next to this file.
+
+
+mpv 0.42.0 (mpv.app, inside Install hikari.app)
+-----------------------------------------------
+Build: the official macOS build of mpv's release v0.42.0, made by mpv's own
+continuous integration, file mpv-v0.42.0-macos-15-arm.zip (Apple silicon) or
+mpv-v0.42.0-macos-15-intel.zip (Intel)
+  https://github.com/mpv-player/mpv/releases/tag/v0.42.0
+mpv source: https://github.com/mpv-player/mpv/tree/v0.42.0
+How it is built (meson, with FFmpeg and the other libraries in
+mpv.app/Contents/MacOS/lib taken from Homebrew, at the versions Homebrew had
+then): .github/workflows/build.yml of that tag
+  https://github.com/mpv-player/mpv/blob/v0.42.0/.github/workflows/build.yml
+License: mpv is GPL-2.0-or-later (some parts LGPL-2.1-or-later). This build
+includes Homebrew's FFmpeg, configured with --enable-gpl and --enable-version3
+(it links opencore-amr), and other GPL libraries (x264, x265...), so mpv.app
+as distributed here is under the GNU General Public License
+version 3: licenses/GPL-3.0.txt (and licenses/LGPL-2.1.txt for the LGPL
+parts). Each library in mpv.app/Contents/MacOS/lib keeps its own license; the
+source of each is that of its Homebrew formula.
+
+
+Not in this disk image
+----------------------
+uosc (or suji, when chosen), thumbfast and Anime4K are downloaded by the
+installer during the install, from their official releases, at the versions
+hikari pins and checked by SHA256, exactly as the hikari.sh installer does
+from the Terminal. Each comes with its own license: uosc LGPL-2.1
+(https://github.com/tomasklaen/uosc), suji LGPL-2.1
+(https://github.com/SCEPTICG/suji), thumbfast MPL-2.0
+(https://github.com/po5/thumbfast), Anime4K MIT
+(https://github.com/bloc97/Anime4K).

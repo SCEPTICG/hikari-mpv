@@ -5,6 +5,43 @@ description: "Install hikari, a uosc-based theme for mpv, on macOS and Linux wit
 
 # Install on macOS and Linux
 
+On macOS there are two ways:
+
+- **Rather click than type?** The [macOS installer](#macos-installer) asks the same questions as the Windows one and installs hikari, and mpv too if your Mac has none.
+- **Using the Terminal, or on Linux?** The [one-line installer](#install-from-the-terminal) below, the same on macOS and Linux.
+
+## macOS installer
+
+Download the disk image for your Mac from the [latest release](https://github.com/SCEPTICG/hikari-mpv/releases/latest): `hikari-setup-X.Y.Z-macos-arm.dmg` for a Mac with Apple silicon (M1 and later), `hikari-setup-X.Y.Z-macos-intel.dmg` for an Intel Mac (*Apple menu, About This Mac* says which). Open it and open **Install hikari** inside. It needs macOS 15 or later (what the official mpv builds need) and an internet connection; on an older macOS, use the one-line installer with mpv from Homebrew.
+
+!!! warning "Apple could not verify it"
+    The installer is not notarized by Apple (that needs a paid Apple developer account), so the first time macOS says that *Apple could not verify "Install hikari" is free of malware* and offers only **Done**. Click **Done**, open *System Settings, Privacy & Security*, scroll down to *Security*, where it says *"Install hikari" was blocked*, and click **Open Anyway** (macOS asks for your password or Touch ID to confirm that, not the installer). Then open **Install hikari** again and choose **Open Anyway**. If you want to be sure the disk image is the one published here, check its signature first (see [Checking the macOS installer](#checking-the-macos-installer)).
+
+It asks two questions, in the language of your Mac (the 14 languages of the Windows installer, English otherwise):
+
+- **Interface**: the controls drawn over the video, **uosc** (recommended, the default) or **suji**, hikari's own interface (see [hikari with suji](../compatibility.md#hikari-with-suji)). Run it again and choose the other one to switch: your settings stay.
+- **Open videos with hikari** (*Yes* by default): mpv becomes the app that opens video files (`mkv`, `mp4`, `m4v`, `webm`, `avi`, `mov`, `wmv`, `flv`, `ts`, `m2ts`, `mts`, `ogv`, `mpg`, `mpeg`, `3gp`) when you double-click them. If macOS asks you to confirm a change, your answer stands. You can change it back for any kind of file in the Finder: *Get Info* on a file, *Open with*, *Change All*.
+
+Then it works for your user only, with no administrator password:
+
+- **mpv**: if your Mac already has mpv (from Homebrew or MacPorts, or an `mpv.app` in *Applications*), hikari is added to that one and no other mpv is installed. Otherwise it installs `mpv.app`, the official build of mpv, in the *Applications* folder of your home folder (`~/Applications`). A later run replaces that copy with the mpv of the new installer, but never an mpv it did not install.
+- **hikari**: it runs the same installer as the one-line command, without questions and with the interface you chose, on the usual config folder (`~/.config/mpv`), so everything below about the config folder, backups, Anime4K and updates is the same. hikari gets the first language of *System Settings*. uosc or suji, thumbfast and Anime4K are downloaded during the install at the versions hikari pins, checked by SHA256.
+- If something fails, it says so and the details are in `~/Library/Logs/hikari-installer.log`. mpv must be closed while it runs.
+
+To **update** hikari, run the one-line installer below (or a newer disk image): the update check inside mpv (see [Update check](../features/update-check.md)) tells you when a new version is out, but *Update now* is only for the Windows installer. The `mpv.app` the installer put in `~/Applications` is not updated by itself: a newer disk image brings the mpv it was built with. To **uninstall**, run the one-line uninstall command below, then drag `mpv.app` from `~/Applications` to the Trash if the installer put it there (and you do not use it for anything else).
+
+### Checking the macOS installer
+
+Each disk image has its signature next to it in the release, `hikari-setup-X.Y.Z-macos-arm.dmg.minisig` (or `-intel`), made with the same key as the Windows installer. With [minisign](https://jedisct1.github.io/minisign/) (`brew install minisign`):
+
+```
+minisign -Vm hikari-setup-X.Y.Z-macos-arm.dmg -P RWRQrNbFHRyNvAR3dM9cFqikZ9CoRPMvftRcgS3pbzTazidB5V3xjf49
+```
+
+It must say `Signature and comment signature verified` and `Trusted comment: ` with the name of the file you downloaded.
+
+## Install from the Terminal
+
 Open Terminal and run:
 
 ```

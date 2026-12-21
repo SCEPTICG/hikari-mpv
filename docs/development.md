@@ -16,6 +16,7 @@ for f in tests/test_*.lua; do lua "$f"; done
 pwsh -NoProfile -File tests/install.Tests.ps1
 bash tests/install.test.sh
 bash tests/make-release.test.sh
+bash tests/macos-installer.test.sh
 ```
 
 The Lua tests (`test_confs`, `test_i18n`, `test_language`, `test_media_language`, `test_palettes`, `test_release`, `test_resume`, `test_screenshots`, `test_skip`, `test_speed`, `test_sublines`, `test_subs`, `test_title`, `test_update`, `test_upscale`) load each script with a small stand-in for mpv's API (`tests/mock_mp.lua`); they need Lua 5.1 or LuaJIT, as mpv uses. When `lua` is there, both installer test files also check that the installers write `hikari-language.conf` byte for byte as `hikari-language.lua` does, and read locale names with the same rules as `hikari-i18n.lua`.
@@ -32,9 +33,10 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 | --- | --- | --- |
 | Lua | Ubuntu, Lua 5.1 and LuaJIT | `tests/test_*.lua` |
 | hikari.sh | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/install.test.sh`, with Lua 5.1 on Ubuntu and LuaJIT on macOS |
-| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh`, and the scripts of the AUR package |
+| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh tests/macos-installer.test.sh`, and the scripts of the AUR package |
 | hikari.ps1 | Windows (PowerShell 7 and Windows PowerShell 5.1), Ubuntu (PowerShell 7) | `tests/install.Tests.ps1` |
 | make-release.sh | Ubuntu, PowerShell 7 | `tests/make-release.test.sh` |
+| macOS installer | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/macos-installer.test.sh`; on macOS also `osacompile` of the dialogs and of `default-app.js`, and a try of `default-app.js` on QuickTime Player (informative only, see [macOS installer](#macos-installer)) |
 | Website | Ubuntu | `mkdocs build --strict` with the versions of `docs/requirements.txt` |
 | AUR package | Arch Linux (`archlinux:latest` container) | `tests/aur.test.sh` (see [AUR package](#aur-package)) |
 
@@ -96,9 +98,18 @@ The one-line installs download `https://github.com/SCEPTICG/hikari-mpv/releases/
 
    This leaves `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`.
 
+   Then build the macOS installers on the Mac, at the same commit with the same tag (see [macOS installer](#macos-installer)), copy both disk images with their `.built` notes into `dist/` of the machine that signs, and sign them there:
+
+   ```
+   tools/build-macos-installer.sh v0.1.0        # on the Mac
+   tools/sign-installer.sh v0.1.0 macos         # where the key is
+   ```
+
+   This leaves `dist/hikari-setup-0.1.0-macos-arm.dmg`, `dist/hikari-setup-0.1.0-macos-intel.dmg` and their `.minisig`.
+
 4. On GitHub, create the release **from that existing tag** (choose `v0.1.0` in the tag list; do not let GitHub create a new tag, which would point to the tip of the default branch instead of the commit the files were built from).
 
-5. Attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with exactly those names, and `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`: `hikari.ps1` and `hikari.sh` look for `hikari.zip` under that tag, the install lines look for `hikari.ps1` and `hikari.sh`, and *Update now* looks for `hikari-setup-<version>.exe` and its `.minisig` under `v<version>`.
+5. Attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with exactly those names, `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`, and the two disk images with their `.minisig`: `hikari.ps1` and `hikari.sh` look for `hikari.zip` under that tag, the install lines look for `hikari.ps1` and `hikari.sh`, and *Update now* looks for `hikari-setup-<version>.exe` and its `.minisig` under `v<version>`.
 
 6. Publish it as the **Latest** release: not a draft and not a pre-release. `releases/latest/download/...` only sees the release marked Latest. The installer must be attached before: as soon as the release is Latest, hikari installed with the Windows installer offers *Update now*, which downloads it.
 
@@ -143,7 +154,7 @@ To publish a new preview build:
 
 3. Push the moved tag (`git push -f origin preview`) and wait until GitHub has `preview` on the new commit and its *Windows installer* run has passed. Then `tools/fetch-installer.sh preview` and `tools/sign-installer.sh preview` (`dist/hikari-setup-preview.exe` and its `.minisig`).
 
-4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe` and `dist/hikari-setup-preview.exe.minisig` with those names, and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
+4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe`, `dist/hikari-setup-preview-macos-arm.dmg` and `dist/hikari-setup-preview-macos-intel.dmg`, each with its `.minisig`, with those names (the disk images built on the Mac with `tools/build-macos-installer.sh preview` and signed with `tools/sign-installer.sh preview macos`, as for a release), and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
 
 ## Windows installer
 
@@ -162,3 +173,15 @@ To publish a new preview build:
 **Testing.** `tests/installer.windows.ps1` (Windows only, run by the workflow on `windows-latest`) installs it silently into an empty folder, checks the files, the record, the HKCU keys, the shortcuts and the language written, plays a one-second `lavfi` test clip with `mpv.com --vo=null --ao=null` (again with suji below) and checks in the log that the `portable_config` next to `mpv.exe` was read, that every hikari script loaded and that hikari, the interface and thumbfast logged no error; then it installs over it (the user's files and language choice stay, the leftovers of an older version go, an unticked component stays off, a `hikari-language.conf` without a choice gets one), switches to suji and back with `/INTERFACE=` (only the files of the chosen interface are left, and a silent update keeps it), uninstalls silently and checks that only the user's files are left, and last installs with suji into a new folder. It changes the user's HKCU keys and Start menu: run it on a throw-away machine or account. On Linux, `makensis` compiles the script; installing and playing are only tested on Windows.
 
 **Code signing.** The installer is not code-signed yet, so Windows SmartScreen warns about it (the install page says what to do). Everything is in place to ask for a free certificate from SignPath Foundation: only hikari's own installer would be signed (mpv, minisign and the rest go inside unchanged), it is built on GitHub's runners from this repository only, with no cache, it has an uninstaller and says what it changes in the system, and nothing it does sends data without the user knowing (see [Privacy](privacy.md)). Once it is code-signed, the minisign signature must be made on the code-signed file, the one users download.
+
+## macOS installer
+
+`hikari-setup-X.Y.Z-macos-arm.dmg` (Apple silicon) and `hikari-setup-X.Y.Z-macos-intel.dmg` (Intel) hold **Install hikari.app**: the questions of the Windows installer (interface, *Open videos with hikari*) in native dialogs, for people who would rather not use the Terminal, and mpv for those without one. `install/hikari.sh` stays the way to install from the Terminal, and the app uses it underneath. Users read about it in [Install on macOS and Linux](install/macos-linux.md#macos-installer).
+
+**How it works.** The app is a thin AppleScript (`installer/macos/installer.applescript`, compiled with `osacompile`: no Xcode, no Swift) that only shows the dialogs. Everything else is in `installer/macos/install.sh`, inside the app, which the dialogs call: the texts in the language of macOS (`installer/macos/languages.txt`, the 14 languages of `installer/languages.nsh`), the checks (macOS 15 or later, as the official mpv builds need, and the processor the disk image is for), the interface hikari has now (the default answer), and the install. The install, with no administrator password: an mpv of Homebrew or MacPorts, `/Applications/mpv.app` or a `~/Applications/mpv.app` it did not put there is used as it is; otherwise it unpacks the official `mpv.app` into `~/Applications/mpv.app`, takes the quarantine attribute off that copy only, and records the SHA256 of its code signature in `~/Library/Application Support/hikari/mpv-app.txt`, which is how a later run knows that copy is its own and may replace it. Then it runs the `hikari.sh` inside the app with `--install --yes --interface uosc|suji`, so the config folder, backups, record, Anime4K and the language in `hikari-language.conf` are exactly those of a Terminal install (`hikari.sh` downloads uosc or suji, thumbfast and Anime4K there). Last, for *Open videos with hikari*, `installer/macos/default-app.js` (JavaScript for Automation, through `osascript`) makes that `mpv.app` the default app of the video types of the Windows list, through Launch Services (`NSWorkspace`, which lets macOS ask the user; only the types that are videos, so `.ts` as TypeScript is left alone). An mpv without an app (Homebrew's) is not set, and the last dialog says so. The record says no `hikari_install`, as a Terminal install: `hikari-update.lua` tells about new versions, and *Update now* stays a Windows thing. Everything is logged in `~/Library/Logs/hikari-installer.log`.
+
+**How it is built.** On a Mac, not on GitHub: `tools/build-macos-installer.sh vX.Y.Z` (or `preview`). It runs `tools/make-release.sh` with the same tag first (so it needs PowerShell 7 too: `brew install powershell`), so the same checks apply and the app holds exactly that release's `hikari.zip`, next to a copy of `install/hikari.sh` with only its version filled in, as in a copy of the repository. It downloads the official macOS builds of mpv (`mpv-player/mpv`'s own release, one per processor, pinned with their SHA256 at the top of the script) and puts their `mpv.tar.gz` in the app unchanged (it keeps mpv's code signature; the app never re-signs mpv). mpv's icon is the app's. The app is signed ad hoc (`codesign -s -`): it is whole, but not notarized, which would need a paid Apple developer account; the install page says how to allow it in *Privacy & Security*. Each disk image (`hdiutil`, compressed) holds the app, `installer/macos/THIRD-PARTY-NOTICES.txt` and the licenses of hikari and mpv (`GPL-3.0.txt`, `LGPL-2.1.txt`). The build stops if the notices do not name the pinned mpv. Next to each disk image it writes `<disk image>.built` (its SHA256, the tag, the commit, the processor). `HIKARI_DOWNLOADS=<folder>` takes the mpv zips from that folder instead of downloading them, still checking their SHA256. Renovate opens a pull request when a new mpv release is out; as for the others, the two SHA256 and the notices are updated by hand.
+
+**Signing.** The disk images are signed with minisign like the Windows installer, on the machine that holds the key: copy both, with their `.built` notes, into its `dist/`, and run `tools/sign-installer.sh <tag> macos`. It signs only when both disk images are there and each note names that tag, the commit the local tag points to, its processor and its SHA256 (the trusted comment is the file name, as for the `.exe`).
+
+**Testing.** `tests/macos-installer.test.sh` runs `install.sh` on Linux and macOS with stand-ins for `sw_vers`, `sysctl`, `defaults`, `pgrep`, `xattr` and `osascript`, a fake system root (`HIKARI_MAC_ROOT`) and a stand-in for `hikari.sh`: the language of each macOS language list, every text in every language, the checks, the default interface, each case of an mpv there or not (and of its own copy, which it replaces, and someone else's, which it never touches), what stops it (mpv open, `hikari.sh` failing, a broken `mpv.tar.gz`) and the usage errors. It also checks the macOS part of `tools/sign-installer.sh` with a stand-in for minisign. The dialogs, the build and a real install can only be tried on a Mac: the CI compiles the AppleScript and `default-app.js` on `macos-latest`, and the rest is tried by hand with the disk image before a release.

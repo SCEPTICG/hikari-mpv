@@ -1,14 +1,16 @@
 // Renovate watches what hikari is built on and opens a pull request against dev
 // when a new version comes out: uosc, thumbfast and Anime4K (pinned in both
 // installers), mpv (the macOS row of docs/compatibility.md, which says what
-// hikari was last tested with), and the mpv build and minisign of the Windows
-// installer (tools/build-installer.sh).
+// hikari was last tested with), the mpv build and minisign of the Windows
+// installer (tools/build-installer.sh) and the official mpv builds of the
+// macOS installer (tools/build-macos-installer.sh).
 //
 // The pull request is only a notice. It changes the version and the URL, not the
 // SHA256 next to them, so merged as it is the installers would refuse the new
 // download. Updating means: new SHA256 in install/hikari.sh and
 // install/hikari.ps1 (or tools/build-installer.sh, with its other pins and
-// installer/THIRD-PARTY-NOTICES.txt), the tests, a real try on macOS and
+// installer/THIRD-PARTY-NOTICES.txt, or tools/build-macos-installer.sh, with
+// installer/macos/THIRD-PARTY-NOTICES.txt), the tests, a real try on macOS and
 // Windows, then merge.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
@@ -19,7 +21,7 @@
   dependencyDashboard: true,
   automerge: false,
   prBodyNotes: [
-    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
+    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `tools/build-macos-installer.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
   ],
   packageRules: [
     {
@@ -106,6 +108,19 @@
       packageNameTemplate: 'jedisct1/minisign',
       datasourceTemplate: 'github-releases',
       versioningTemplate: 'loose',
+    },
+    {
+      customType: 'regex',
+      description: 'mpv for the macOS installer: the official builds of an mpv release (both processors, two SHA256)',
+      managerFilePatterns: ['/^tools/build-macos-installer\\.sh$/'],
+      matchStrings: [
+        "MPV_VERSION='(?<currentValue>\\d+\\.\\d+\\.\\d+)'",
+        'mpv-player/mpv/releases/download/v(?<currentValue>[^/]+)/',
+      ],
+      depNameTemplate: 'mpv-macos',
+      packageNameTemplate: 'mpv-player/mpv',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
     },
   ],
 }

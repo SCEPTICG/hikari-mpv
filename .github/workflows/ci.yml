@@ -1,8 +1,9 @@
 # Runs every test of hikari on the systems it is for: the Lua scripts (Lua 5.1
 # and LuaJIT, as mpv), install/hikari.sh on Linux (bash 5) and macOS (its own
 # /bin/bash 3.2), install/hikari.ps1 on Windows (PowerShell 7 and Windows
-# PowerShell 5.1) and Linux, tools/make-release.sh, the website build and the
-# AUR package (packaging/aur) on Arch Linux.
+# PowerShell 5.1) and Linux, tools/make-release.sh, the macOS installer
+# (installer/macos) on Linux and macOS, the website build and the AUR package
+# (packaging/aur) on Arch Linux.
 # Read-only: no secret, no publishing. Every third-party action is pinned to a
 # full commit SHA (its version in the comment).
 name: CI
@@ -113,7 +114,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck install/hikari.sh tools/*.sh
+          shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh tests/macos-installer.test.sh
       - name: ShellCheck (AUR package)
         run: shellcheck packaging/aur/hikari tests/aur.test.sh
 
@@ -176,6 +177,52 @@ jobs:
         run: |
           pwsh --version
           bash tests/make-release.test.sh
+
+  # The work of the macOS installer (installer/macos/install.sh) with
+  # stand-ins for the macOS commands, on Linux (bash 5) and on macOS (its own
+  # /bin/bash 3.2, the one the app runs it with). On macOS the dialogs and
+  # default-app.js are also compiled, and default-app.js is tried on an app
+  # every Mac has. The disk images are built on a Mac by hand
+  # (tools/build-macos-installer.sh), not here.
+  macos-installer:
+    name: macOS installer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            bash: bash
+          - os: macos-latest
+            bash: /bin/bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installer tests
+        run: |
+          "$TEST_BASH" --version | head -n 1
+          "$TEST_BASH" tests/macos-installer.test.sh
+        env:
+          TEST_BASH: ${{ matrix.bash }}
+          HIKARI_TEST_BASH: ${{ matrix.bash }}
+      - name: Compile the dialogs and default-app.js
+        if: runner.os == 'macOS'
+        run: |
+          osacompile -o "$RUNNER_TEMP/Install hikari.app" installer/macos/installer.applescript
+          osacompile -l JavaScript -o "$RUNNER_TEMP/default-app.scpt" installer/macos/default-app.js
+          /bin/bash installer/macos/install.sh lang
+          echo
+          /bin/bash installer/macos/install.sh text welcome
+      # Not mpv: QuickTime Player, already the default for these types, so the
+      # runner is left as it was. Only informative while it has not passed on
+      # a real Mac.
+      - name: Try default-app.js
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: osascript -l JavaScript installer/macos/default-app.js "/System/Applications/QuickTime Player.app" mp4 mov ts
 
   website:
     name: Website build

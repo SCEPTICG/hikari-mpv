@@ -1,0 +1,427 @@
+#!/usr/bin/env bash
+# Tests for the macOS installer: installer/macos/install.sh (the work of
+# "Install hikari.app"), its texts (installer/macos/languages.txt), the macOS
+# part of tools/sign-installer.sh and the checks of
+# tools/build-macos-installer.sh that run anywhere. Run from anywhere:
+#   bash tests/macos-installer.test.sh
+# On Linux and macOS alike: the macOS commands install.sh uses (sw_vers,
+# sysctl, defaults, pgrep, xattr, osascript) are stand-ins put first in PATH,
+# the system folders it looks at are under a fake root (HIKARI_MAC_ROOT), the
+# home folder is a temporary one and hikari.sh is a stand-in that records how
+# it was run. Nothing is downloaded and nothing outside a temporary folder is
+# touched. HIKARI_TEST_BASH: the bash that runs install.sh (default: the one
+# running this file; on macOS run it with /bin/bash, the 3.2 the app uses).
+# The dialogs (installer.applescript) and default-app.js only run on a real
+# Mac: the CI compiles them there (.github/workflows/ci.yml).
+# Exit code 0 when everything passes.
+#
+# shellcheck disable=SC2016 # the stand-ins and sed scripts: their $ are written as they are.
+set -uo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+test_bash="${HIKARI_TEST_BASH:-$BASH}"
+
+passed=0
+failed=0
+ok() { passed=$((passed + 1)); printf 'ok   %s\n' "$1"; }
+fail() { failed=$((failed + 1)); printf 'FAIL %s\n' "$1"; }
+check() { # check <name> <command...>
+    local name="$1"; shift
+    if "$@"; then ok "$name"; else fail "$name"; fi
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# --- texts --------------------------------------------------------------------
+texts="$repo/installer/macos/languages.txt"
+sections="$(sed -n 's/^\[\(.*\)\]$/\1/p' "$texts" | tr '\n' ' ')"
+check 'languages.txt has the 14 languages, English first' \
+    test "$sections" == 'en es pt-BR pt-PT de fr it pl ro ru tr uk zh-Hans zh-Hant '
+# keys <language>: the keys of a section, sorted.
+keys() {
+    awk -v sec="[$1]" '/^\[/ { insec = ($0 == sec); next } insec && /^[a-z_]+=/ { sub(/=.*/, ""); print }' "$texts" | LC_ALL=C sort
+}
+en_keys="$(keys en)"
+for lang in $sections; do
+    check "languages.txt: [$lang] has the keys of [en], no more" test "$(keys "$lang")" == "$en_keys"
+    # Every line of a section is a key, a comment or empty; no key twice.
+    check "languages.txt: [$lang] has no stray line or repeated key" test "$(awk -v sec="[$lang]" '
+        /^\[/ { insec = ($0 == sec); next }
+        insec && !/^[a-z_]+=./ && !/^#/ && !/^$/ { bad++ }
+        insec && /^[a-z_]+=/ { k = $0; sub(/=.*/, "", k); if (seen[k]++) bad++ }
+        END { print bad + 0 }' "$texts")" == 0
+    check "languages.txt: [$lang] has %s in failed only" test "$(awk -v sec="[$lang]" '
+        /^\[/ { insec = ($0 == sec); next }
+        insec && index($0, "%s") { k = $0; sub(/=.*/, "", k); print k }' "$texts")" == failed
+done
+check 'the extensions of install.sh are those of hikari.nsi' test \
+    "$(sed -n 's/^  !insertmacro \${MACRO} "\([a-z0-9]*\)"$/\1/p' "$repo/installer/hikari.nsi" | tr '\n' ' ')" == \
+    "$(sed -n 's/^VIDEO_EXTS=(\(.*\))$/\1/p' "$repo/installer/macos/install.sh") "
+
+# --- a fake app, home and system ------------------------------------------------
+res="$tmp/app/Contents/Resources/hikari-installer"
+mkdir -p "$res/hikari/install"
+cp "$repo/installer/macos/install.sh" "$repo/installer/macos/languages.txt" "$repo/installer/macos/default-app.js" "$res/"
+printf 'arch=arm\nmpv_version=0.42.0\nhikari_version=1.2.3\n' >"$res/bundle.txt"
+# mpv.app as the official tarball has it (with a code signature file).
+mkdir -p "$tmp/mpvsrc/mpv.app/Contents/MacOS" "$tmp/mpvsrc/mpv.app/Contents/_CodeSignature"
+printf '#!/bin/sh\nexit 0\n' >"$tmp/mpvsrc/mpv.app/Contents/MacOS/mpv"
+chmod 755 "$tmp/mpvsrc/mpv.app/Contents/MacOS/mpv"
+printf 'official signature\n' >"$tmp/mpvsrc/mpv.app/Contents/_CodeSignature/CodeResources"
+(cd "$tmp/mpvsrc" && tar -czf "$res/mpv.tar.gz" mpv.app)
+# hikari.sh stand-in: records its arguments and environment, exits FAKE_HIKARI_EXIT.
+cat >"$res/hikari/install/hikari.sh" <<'EOF'
+#!/bin/bash
+{ printf 'args=%s\n' "$*"; printf 'NO_COLOR=%s HIKARI_LANG=%s\n' "${NO_COLOR:-}" "${HIKARI_LANG:-}"; } >>"$FAKE_LOG/hikari.sh"
+[ -x "$HOME/Applications/mpv.app/Contents/MacOS/mpv" ] && echo 'saw ~/Applications/mpv.app' >>"$FAKE_LOG/hikari.sh"
+echo 'hikari.sh output'
+exit "${FAKE_HIKARI_EXIT:-0}"
+EOF
+
+stubs="$tmp/stubs"
+mkdir -p "$stubs"
+stub() { # stub <name> <body>
+    printf '#!/bin/sh\n%s\n' "$2" >"$stubs/$1"
+    chmod 755 "$stubs/$1"
+}
+stub sw_vers '[ "$1" = -productVersion ] && printf "%s\n" "$FAKE_MACOS"'
+stub sysctl '[ "$*" = "-n hw.optional.arm64" ] && [ -n "$FAKE_ARM64" ] && printf "%s\n" "$FAKE_ARM64"'
+stub defaults '[ "$*" = "read -g AppleLanguages" ] || exit 1; [ -n "$FAKE_LANGS" ] || exit 1; printf "(\n"; for l in $FAKE_LANGS; do printf "    \"%s\",\n" "$l"; done; printf ")\n"'
+stub pgrep 'echo "pgrep $*" >>"$FAKE_LOG/calls"; exit "${FAKE_PGREP:-1}"'
+stub xattr 'echo "xattr $*" >>"$FAKE_LOG/calls"'
+stub osascript 'echo "osascript $*" >>"$FAKE_LOG/calls"; exit "${FAKE_OSA_EXIT:-0}"'
+
+# fresh: a new home, fake root and log folder (and default answers).
+fresh() {
+    rm -rf "${tmp:?}/home" "${tmp:?}/root" "${tmp:?}/log"
+    mkdir -p "$tmp/home" "$tmp/root" "$tmp/log"
+    : >"$tmp/log/calls"
+    export FAKE_MACOS=15.2 FAKE_ARM64=1 FAKE_LANGS='en-US' FAKE_LOG="$tmp/log"
+    unset FAKE_PGREP FAKE_OSA_EXIT FAKE_HIKARI_EXIT HIKARI_INSTALLER_LANG
+}
+# inst <args...>: install.sh as the app runs it; OUT, ERR and CODE.
+inst() {
+    OUT="$(env HOME="$tmp/home" HIKARI_MAC_ROOT="$tmp/root" PATH="$stubs:$PATH" \
+        "$test_bash" "$res/install.sh" "$@" 2>"$tmp/err")"
+    CODE=$?
+    ERR="$(cat "$tmp/err")"
+}
+calls() { cat "$tmp/log/calls"; }
+hikari_calls() { cat "$tmp/log/hikari.sh" 2>/dev/null; }
+user_app="$tmp/home/Applications/mpv.app"
+marker="$tmp/home/Library/Application Support/hikari/mpv-app.txt"
+logfile="$tmp/home/Library/Logs/hikari-installer.log"
+sha() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
+official_sum="$(sha "$tmp/mpvsrc/mpv.app/Contents/_CodeSignature/CodeResources")"
+# fake_app <folder of mpv.app> [signature text]: an mpv.app that is not ours.
+fake_app() {
+    mkdir -p "$1/Contents/MacOS" "$1/Contents/_CodeSignature"
+    printf '#!/bin/sh\n' >"$1/Contents/MacOS/mpv"
+    chmod 755 "$1/Contents/MacOS/mpv"
+    printf '%s\n' "${2:-someone else}" >"$1/Contents/_CodeSignature/CodeResources"
+}
+
+# --- language -------------------------------------------------------------------
+fresh
+lang_of() { FAKE_LANGS="$1"; inst lang; printf '%s' "$OUT"; }
+for pair in 'en-US:en' 'es-ES:es' 'es-419:es' 'es-MX:es' 'pt-BR:pt-BR' 'pt:pt-BR' 'pt-PT:pt-PT' 'pt-AO:pt-PT' \
+    'de-DE:de' 'de:de' 'fr-CA:fr' 'it-IT:it' 'pl-PL:pl' 'ro-RO:ro' 'ru-RU:ru' 'tr-TR:tr' 'uk-UA:uk' \
+    'zh-Hans-CN:zh-Hans' 'zh-CN:zh-Hans' 'zh-Hant-TW:zh-Hant' 'zh-TW:zh-Hant' 'zh-HK:zh-Hant' 'zh-Hant-HK:zh-Hant' \
+    'ja-JP:en' 'nl-NL:en' 'ES_es:es'; do
+    check "language: ${pair%%:*} -> ${pair#*:}" test "$(lang_of "${pair%%:*}")" == "${pair#*:}"
+done
+check 'language: only the first one counts (ja-JP before es-ES -> en)' test "$(lang_of 'ja-JP es-ES')" == en
+check 'language: no list -> en' test "$(lang_of '')" == en
+FAKE_LANGS=en-US HIKARI_INSTALLER_LANG=uk inst lang
+check 'language: HIKARI_INSTALLER_LANG wins' test "$OUT" == uk
+FAKE_LANGS=de-DE HIKARI_INSTALLER_LANG=xx inst lang
+check 'language: an unknown HIKARI_INSTALLER_LANG is ignored' test "$OUT" == de
+
+# --- texts through install.sh -------------------------------------------------------
+fresh
+FAKE_LANGS=es-ES inst text mpv_running
+check 'text: Spanish' test "$OUT" == 'mpv está abierto. Ciérralo y vuelve a intentarlo.'
+# shellcheck disable=SC2088 # the text install.sh is given, not a path.
+FAKE_LANGS=es-ES inst text failed '~/Library/Logs/x & y.log'
+check 'text: %s filled in, & kept as it is' test "$OUT" == 'La instalación no ha terminado. Los detalles están en ~/Library/Logs/x & y.log.'
+inst text welcome
+check 'text: \n becomes a line break' test "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" -ge 5
+inst text no_such_key
+check 'text: an unknown key is a usage error' test "$CODE" == 2
+inst text
+check 'text: no key is a usage error' test "$CODE" == 2
+inst frobnicate
+check 'an unknown command is a usage error' test "$CODE" == 2
+
+# --- check ------------------------------------------------------------------------
+fresh
+inst check
+check 'check: macOS 15 on Apple silicon with the arm image passes' test "$CODE:$ERR" == '0:'
+FAKE_MACOS=26.1 inst check
+check 'check: macOS 26 passes' test "$CODE" == 0
+FAKE_MACOS=14.7.1 inst check
+check 'check: macOS 14 is refused' test "$CODE" == 3
+check 'check: ... with the need_macos text' test "$ERR" == "$(sed -n 's/^need_macos=//p' "$texts" | head -n 1)"
+FAKE_MACOS='' inst check
+check 'check: no macOS version is refused' test "$CODE" == 3
+FAKE_ARM64=0 inst check
+check 'check: the arm image on an Intel Mac is refused' test "$CODE" == 3
+check 'check: ... with the wrong_arch_arm text' test "$ERR" == "$(sed -n 's/^wrong_arch_arm=//p' "$texts" | head -n 1)"
+FAKE_ARM64='' inst check
+check 'check: the arm image where hw.optional.arm64 is missing (older Intel) is refused' test "$CODE" == 3
+sed -i.bak 's/^arch=arm$/arch=intel/' "$res/bundle.txt"
+inst check
+check 'check: the intel image on Apple silicon is refused' test "$CODE" == 3
+check 'check: ... with the wrong_arch_intel text' test "$ERR" == "$(sed -n 's/^wrong_arch_intel=//p' "$texts" | head -n 1)"
+FAKE_ARM64=0 inst check
+check 'check: the intel image on an Intel Mac passes' test "$CODE" == 0
+mv "$res/bundle.txt.bak" "$res/bundle.txt"
+
+# --- interface --------------------------------------------------------------------
+fresh
+inst interface
+check 'interface: uosc without hikari' test "$OUT" == uosc
+mkdir -p "$tmp/home/.config/mpv"
+printf 'hikari_version=1.0.0\r\ninterface=suji\r\n' >"$tmp/home/.config/mpv/hikari-installed.txt"
+inst interface
+check 'interface: suji from the record (CRLF too)' test "$OUT" == suji
+printf 'interface=other\n' >"$tmp/home/.config/mpv/hikari-installed.txt"
+inst interface
+check 'interface: anything else in the record -> uosc' test "$OUT" == uosc
+rm -rf "$tmp/home/.config/mpv"
+mkdir -p "$tmp/home/.mpv"
+printf 'interface=suji\n' >"$tmp/home/.mpv/hikari-installed.txt"
+inst interface
+check 'interface: ~/.mpv while ~/.config/mpv does not exist' test "$OUT" == suji
+
+# --- install: a Mac without mpv -------------------------------------------------------
+fresh
+inst install uosc yes
+check 'no mpv: exit 0' test "$CODE" == 0
+check 'no mpv: prints the done text' test "$OUT" == "$(sed -n 's/^done=//p' "$texts" | head -n 1)"
+check 'no mpv: mpv.app copied to ~/Applications' test -x "$user_app/Contents/MacOS/mpv"
+check 'no mpv: no temporary folder left in ~/Applications' test "$(ls -A "$tmp/home/Applications")" == mpv.app
+quarantine_call() { # the xattr call on the unpacked copy, before it is moved in
+    case "$(calls | grep '^xattr ')" in
+        "xattr -dr com.apple.quarantine $tmp/home/Applications/.hikari-mpv."*/mpv.app) return 0 ;;
+    esac
+    return 1
+}
+check 'no mpv: quarantine taken off that copy only' quarantine_call
+check 'no mpv: xattr run once' test "$(calls | grep -c '^xattr ')" == 1
+check 'no mpv: the record of the copy' test "$(cat "$marker")" == \
+    "$(printf 'path=%s\nmpv_version=0.42.0\ncode_resources_sha256=%s' "$user_app" "$official_sum")"
+check 'no mpv: hikari.sh run with --install --yes --interface uosc' grep -qxF 'args=--install --yes --interface uosc' "$tmp/log/hikari.sh"
+check 'no mpv: hikari.sh without colours, in English' grep -qxF 'NO_COLOR=1 HIKARI_LANG=en' "$tmp/log/hikari.sh"
+check 'no mpv: hikari.sh ran after mpv.app was in place' grep -qxF 'saw ~/Applications/mpv.app' "$tmp/log/hikari.sh"
+check 'no mpv: video files set to that mpv.app' grep -qxF \
+    "osascript -l JavaScript $res/default-app.js $user_app mkv mp4 m4v webm avi mov wmv flv ts m2ts mts ogv mpg mpeg 3gp" <(calls)
+check 'no mpv: mpv running was checked' grep -qxF 'pgrep -x mpv' <(calls)
+check 'no mpv: the log has the output of hikari.sh' grep -qxF 'hikari.sh output' "$logfile"
+check 'no mpv: nothing on stderr' test -z "$ERR"
+
+# Again: the copy is ours, so it is replaced by the new one.
+printf 'old build\n' >"$user_app/Contents/old-file"
+old_sum="$(sha "$user_app/Contents/_CodeSignature/CodeResources")"
+printf 'path=%s\nmpv_version=0.41.0\ncode_resources_sha256=%s\n' "$user_app" "$old_sum" >"$marker"
+: >"$tmp/log/calls"
+inst install suji no
+check 'ours: exit 0' test "$CODE" == 0
+check 'ours: replaced by the new copy' test ! -e "$user_app/Contents/old-file"
+check 'ours: record updated' grep -qxF 'mpv_version=0.42.0' "$marker"
+check 'ours: hikari.sh with suji' grep -qxF 'args=--install --yes --interface suji' "$tmp/log/hikari.sh"
+check 'ours: videos not asked for, osascript not run' test "$(calls | grep -c '^osascript')" == 0
+
+# --- install: the mpv of someone else -----------------------------------------------
+fresh
+fake_app "$user_app"
+inst install uosc yes
+check 'their ~/Applications/mpv.app: exit 0' test "$CODE" == 0
+check 'their ~/Applications/mpv.app: kept as it was' grep -qxF 'someone else' "$user_app/Contents/_CodeSignature/CodeResources"
+check 'their ~/Applications/mpv.app: no record written' test ! -e "$marker"
+check 'their ~/Applications/mpv.app: no xattr' test "$(calls | grep -c '^xattr')" == 0
+check 'their ~/Applications/mpv.app: video files set to it' grep -qF "default-app.js $user_app mkv" <(calls)
+
+fresh
+fake_app "$user_app" 'official signature'
+mkdir -p "$(dirname "$marker")"
+printf 'path=%s\ncode_resources_sha256=%s\n' "$user_app" "0000000000000000000000000000000000000000000000000000000000000000" >"$marker"
+inst install uosc no
+check 'a record for another signature: their mpv.app kept' test "$(calls | grep -c '^xattr')" == 0
+
+fresh
+fake_app "$tmp/root/Applications/mpv.app"
+inst install uosc yes
+check '/Applications/mpv.app: exit 0' test "$CODE" == 0
+check '/Applications/mpv.app: nothing copied' test ! -e "$tmp/home/Applications"
+check '/Applications/mpv.app: video files set to it' grep -qF "default-app.js $tmp/root/Applications/mpv.app mkv" <(calls)
+
+fresh
+fake_app "$tmp/root/Applications/mpv.app"
+fake_app "$user_app"
+inst install uosc yes
+check 'both mpv.app: /Applications first for video files' grep -qF "default-app.js $tmp/root/Applications/mpv.app mkv" <(calls)
+
+for bin in opt/homebrew/bin/mpv usr/local/bin/mpv opt/local/bin/mpv; do
+    fresh
+    mkdir -p "$tmp/root/$(dirname "$bin")"
+    printf '#!/bin/sh\n' >"$tmp/root/$bin"
+    chmod 755 "$tmp/root/$bin"
+    inst install uosc yes
+    check "/$bin: exit 0" test "$CODE" == 0
+    check "/$bin: nothing copied" test ! -e "$tmp/home/Applications"
+    check "/$bin: no app for video files, said so" test "$OUT" == \
+        "$(sed -n 's/^done=//p' "$texts" | head -n 1)"$'\n\n'"$(sed -n 's/^done_videos_no_app=//p' "$texts" | head -n 1)"
+    check "/$bin: osascript not run" test "$(calls | grep -c '^osascript')" == 0
+done
+
+# Homebrew's mpv with our old copy: the copy is left as it is (and used for videos).
+fresh
+mkdir -p "$tmp/root/opt/homebrew/bin" "$(dirname "$marker")"
+printf '#!/bin/sh\n' >"$tmp/root/opt/homebrew/bin/mpv"
+chmod 755 "$tmp/root/opt/homebrew/bin/mpv"
+fake_app "$user_app" 'our old one'
+printf 'code_resources_sha256=%s\n' "$(sha "$user_app/Contents/_CodeSignature/CodeResources")" >"$marker"
+inst install uosc yes
+check 'Homebrew and our copy: the copy is not replaced' grep -qxF 'our old one' "$user_app/Contents/_CodeSignature/CodeResources"
+check 'Homebrew and our copy: video files set to the copy' grep -qF "default-app.js $user_app mkv" <(calls)
+
+# --- install: what stops it ----------------------------------------------------------
+fresh
+FAKE_PGREP=0 inst install uosc yes
+check 'mpv open: exit 3' test "$CODE" == 3
+check 'mpv open: the mpv_running text' test "$ERR" == "$(sed -n 's/^mpv_running=//p' "$texts" | head -n 1)"
+check 'mpv open: nothing installed' test ! -e "$tmp/home/Applications"
+check 'mpv open: hikari.sh not run' test -z "$(hikari_calls)"
+
+fresh
+FAKE_MACOS=14.0 inst install uosc yes
+check 'macOS 14: exit 3, nothing done' test "$CODE:$(hikari_calls)" == '3:'
+check 'macOS 14: no log written' test ! -e "$logfile"
+
+fresh
+FAKE_HIKARI_EXIT=1 inst install uosc yes
+check 'hikari.sh failed: exit 1' test "$CODE" == 1
+check 'hikari.sh failed: the failed text with the log' test "$ERR" == \
+    'The install did not finish. The details are in ~/Library/Logs/hikari-installer.log.'
+check 'hikari.sh failed: no done text' test -z "$OUT"
+check 'hikari.sh failed: the log says it' grep -qxF -- '--- hikari.sh exit code 1' "$logfile"
+check 'hikari.sh failed: videos not touched' test "$(calls | grep -c '^osascript')" == 0
+
+fresh
+FAKE_OSA_EXIT=1 inst install uosc yes
+check 'video files not set: still exit 0' test "$CODE" == 0
+check 'video files not set: said so' test "$OUT" == \
+    "$(sed -n 's/^done=//p' "$texts" | head -n 1)"$'\n\n'"$(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1)"
+
+fresh
+FAKE_LANGS=es-ES inst install uosc no
+check 'Spanish: done text in Spanish' test "$OUT" == 'hikari está instalado. Abre un vídeo con mpv para verlo.'
+check 'Spanish: hikari.sh in Spanish' grep -qxF 'NO_COLOR=1 HIKARI_LANG=es' "$tmp/log/hikari.sh"
+
+fresh
+mv "$res/mpv.tar.gz" "$res/mpv.tar.gz.real"
+(mkdir -p "$tmp/empty/nothing" && cd "$tmp/empty" && tar -czf "$res/mpv.tar.gz" nothing)
+inst install uosc yes
+check 'a tarball without mpv.app: exit 1' test "$CODE" == 1
+check 'a tarball without mpv.app: no mpv.app, no temporary folder' test "$(ls -A "$tmp/home/Applications")" == ''
+check 'a tarball without mpv.app: hikari.sh not run' test -z "$(hikari_calls)"
+mv "$res/mpv.tar.gz.real" "$res/mpv.tar.gz"
+
+fresh
+for bad in 'install' 'install uosc' 'install other yes' 'install uosc maybe' 'install uosc yes extra' 'check extra' 'lang x'; do
+    # shellcheck disable=SC2086 # the words of each case.
+    inst $bad
+    check "usage error: $bad" test "$CODE" == 2
+done
+check 'usage errors: nothing installed' test ! -e "$tmp/home/Applications"
+
+# --- tools/build-macos-installer.sh --------------------------------------------------
+for bad in v1.2 1.2.3 v1.2.3-rc1 '' Preview; do
+    out="$(bash "$repo/tools/build-macos-installer.sh" "$bad" 2>&1)"
+    check "build-macos-installer: refuses tag '$bad'" grep -qF 'must look like vX.Y.Z' <<<"$out"
+done
+if [[ "$(uname -s)" != Darwin ]]; then
+    out="$(bash "$repo/tools/build-macos-installer.sh" v1.2.3 2>&1)"
+    check 'build-macos-installer: refuses to run outside macOS' grep -qF 'only runs on macOS' <<<"$out"
+else
+    printf 'skip build-macos-installer outside macOS (this is macOS)\n'
+fi
+for f in "${repo}/installer/licenses/GPL-3.0.txt" "${repo}/installer/licenses/LGPL-2.1.txt"; do
+    check "build-macos-installer: $(basename "$f") is there" test -s "$f"
+done
+for pin in "$(sed -n "s/^readonly MPV_VERSION='\(.*\)'$/mpv \1/p" "$repo/tools/build-macos-installer.sh")" \
+    "$(sed -n "s|^readonly MPV_ARM_URL='.*/\(.*\)'$|\1|p" "$repo/tools/build-macos-installer.sh")" \
+    "$(sed -n "s|^readonly MPV_INTEL_URL='.*/\(.*\)'$|\1|p" "$repo/tools/build-macos-installer.sh")"; do
+    check "build-macos-installer: the notices name '$pin'" grep -qF -- "$pin" "$repo/installer/macos/THIRD-PARTY-NOTICES.txt"
+done
+
+# --- tools/sign-installer.sh <tag> macos ---------------------------------------------
+if command -v git >/dev/null 2>&1; then
+    sr="$tmp/signrepo"
+    mkdir -p "$sr/tools" "$sr/installer" "$sr/dist" "$tmp/signbin"
+    cp "$repo/tools/sign-installer.sh" "$sr/tools/"
+    cp "$repo/installer/minisign.pub" "$sr/installer/"
+    # minisign stand-in: the "signature" is the trusted comment and the SHA256.
+    cat >"$tmp/signbin/minisign" <<'EOF'
+#!/bin/bash
+sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
+mode='' m='' x='' t=''
+while [ $# -gt 0 ]; do
+    case $1 in -S) mode=S ;; -V) mode=V ;; -m) m=$2; shift ;; -x) x=$2; shift ;; -t) t=$2; shift ;; -s|-p) shift ;; esac
+    shift
+done
+if [ "$mode" = S ]; then printf '%s\n%s\n' "$t" "$(sum "$m")" >"$x"; exit 0; fi
+[ "$(sed -n 2p "$x")" = "$(sum "$m")" ] || exit 1
+sed -n 1p "$x"
+EOF
+    chmod 755 "$tmp/signbin/minisign"
+    touch "$tmp/sign.key"
+    (cd "$sr" && git init -q && git -c user.name=t -c user.email=t@example.invalid add -A &&
+        git -c user.name=t -c user.email=t@example.invalid commit -q -m t && git tag v1.2.3)
+    sc="$(cd "$sr" && git rev-parse HEAD)"
+    sign() { (cd "$sr" && PATH="$tmp/signbin:$PATH" HIKARI_MINISIGN_KEY="$tmp/sign.key" bash tools/sign-installer.sh "$@" 2>&1); }
+    make_dmg() { # make_dmg <arch> [tag] [commit] [note arch]
+        local d="$sr/dist/hikari-setup-1.2.3-macos-$1.dmg"
+        printf 'disk image %s\n' "$1" >"$d"
+        printf 'sha256=%s\ntag=%s\ncommit=%s\narch=%s\n' "$(sha "$d")" "${2:-v1.2.3}" "${3:-$sc}" "${4:-$1}" >"$d.built"
+    }
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses without the disk images' grep -qF 'macos-arm.dmg not found' <<<"$out"
+    make_dmg arm
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses with only one of the two' grep -qF 'macos-intel.dmg not found' <<<"$out"
+    check 'sign macos: ... and signs neither' test ! -e "$sr/dist/hikari-setup-1.2.3-macos-arm.dmg.minisig"
+    make_dmg intel v1.2.4
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses a note of another tag' grep -qF 'is for another tag' <<<"$out"
+    make_dmg intel v1.2.3 0123456789012345678901234567890123456789
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses a note of another commit' grep -qF 'build it again' <<<"$out"
+    make_dmg intel v1.2.3 "$sc" arm
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses a note of another processor' grep -qF 'another processor' <<<"$out"
+    make_dmg intel
+    printf 'changed\n' >>"$sr/dist/hikari-setup-1.2.3-macos-intel.dmg"
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses a disk image changed after the build' grep -qF 'is not the file' <<<"$out"
+    rm -f "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg.built"
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: refuses a disk image without its note' grep -qF '.built not found' <<<"$out"
+    make_dmg intel
+    out="$(sign v1.2.3 macos)"
+    check 'sign macos: signs both' test -s "$sr/dist/hikari-setup-1.2.3-macos-arm.dmg.minisig" -a \
+        -s "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg.minisig"
+    check 'sign macos: the trusted comment is the file name' test \
+        "$(sed -n 1p "$sr/dist/hikari-setup-1.2.3-macos-intel.dmg.minisig")" == hikari-setup-1.2.3-macos-intel.dmg
+    out="$(sign v1.2.3 windows)"
+    check 'sign: refuses another second argument' grep -qF 'usage:' <<<"$out"
+    out="$(sign v1.2.3)"
+    check 'sign: without macos it still wants the Windows installer' grep -qF 'hikari-setup-1.2.3.exe not found' <<<"$out"
+else
+    printf 'skip sign-installer.sh macos (no git)\n'
+fi
+
+printf '\n%d passed, %d failed\n' "$passed" "$failed"
+[[ $failed -eq 0 ]]
