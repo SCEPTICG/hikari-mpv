@@ -59,10 +59,6 @@ It publishes itself: every push to `main` that changes `docs/`, `overrides/` or 
 
 As a fallback, if the workflow cannot run, `mkdocs gh-deploy` still builds and pushes the site to the `gh-pages` branch, but GitHub only serves that branch after switching Pages back to *Deploy from a branch*; switch it back to GitHub Actions afterwards.
 
-## Forgejo
-
-The repository lives on Forgejo and is mirrored to GitHub, where the workflows run. Forgejo Actions can also read `.github/workflows/`, but these workflows are meant for GitHub (GitHub Pages, macOS and Windows runners) and are not used on Forgejo. If Actions is enabled for the repository there, turn it off in the repository settings so that no jobs wait in its queue.
-
 ## Script options
 
 The `script-opts/hikari-*.conf` files are kept on update, so whatever they say stays in every install that has them. Ship only `enabled=yes` as an active line and every other option commented out with the script's own default (`#font_size=18`, no space after the `#`; explanations start with `# `), so a later change of a default reaches updated installs. `tests/test_confs.lua` checks that every `#key=value` line names an option of the script's `opts` table with its default, and that every option of the table is in the file.
