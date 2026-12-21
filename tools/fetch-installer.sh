@@ -34,6 +34,11 @@ else die "the tag must look like vX.Y.Z (e.g. v0.1.0) or be preview, not '$tag'"
 fi
 if [[ -n "${GITHUB_TOKEN_FILE:-}" ]]; then
     [[ -f "$GITHUB_TOKEN_FILE" && -r "$GITHUB_TOKEN_FILE" ]] || die "GITHUB_TOKEN_FILE: cannot read that file"
+    # Only a warning: the token still works, but others on this machine may read it.
+    mode="$(stat -c '%a' -- "$GITHUB_TOKEN_FILE" 2>/dev/null || stat -f '%Lp' -- "$GITHUB_TOKEN_FILE" 2>/dev/null || true)"
+    if [[ "$mode" =~ ^[0-7]+$ ]] && (( 8#$mode & 8#077 )); then
+        printf 'fetch-installer: warning: GITHUB_TOKEN_FILE can be read by others (mode %s); chmod 600 it\n' "$mode" >&2
+    fi
     IFS= read -r token <"$GITHUB_TOKEN_FILE" || [[ -n "${token:-}" ]] || die "GITHUB_TOKEN_FILE: the file is empty"
 else
     [[ -t 0 ]] || die "set GITHUB_TOKEN_FILE to a file with a token that can read the repository's Actions"

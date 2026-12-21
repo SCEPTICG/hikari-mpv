@@ -450,18 +450,65 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
+; $R0 = 1 when $R1 is only digits and dots, with a digit at each end (a
+; version, as hikari-update.lua names its folders), 0 otherwise.
+Function HikariIsVersionName
+  StrCpy $R0 0
+  StrLen $R2 $R1
+  ${If} $R2 == 0
+    Return
+  ${EndIf}
+  StrCpy $R3 0
+  ${DoWhile} $R3 < $R2
+    StrCpy $R4 $R1 1 $R3
+    ${If} $R4 != "."
+      ; One of 0123456789, or not a version.
+      StrCpy $R6 0
+      ${DoWhile} $R6 < 10
+        ${If} $R4 == $R6
+          ${ExitDo}
+        ${EndIf}
+        IntOp $R6 $R6 + 1
+      ${Loop}
+      ${If} $R6 == 10
+        Return
+      ${EndIf}
+    ${EndIf}
+    IntOp $R3 $R3 + 1
+  ${Loop}
+  StrCpy $R4 $R1 1
+  StrCpy $R5 $R1 1 -1
+  ${If} $R4 == "."
+  ${OrIf} $R5 == "."
+    Return
+  ${EndIf}
+  StrCpy $R0 1
+FunctionEnd
+
 ; The installers that hikari-update.lua downloaded for earlier versions
-; (%LOCALAPPDATA%\hikari\update\<version>) go; this version's folder stays,
+; (%LOCALAPPDATA%\hikari\update\<X.Y.Z>) go; this version's folder stays,
 ; as this installer may be running from it (the next update removes it).
+; Only folders named as a version. A link (junction or symbolic link,
+; FILE_ATTRIBUTE_REPARSE_POINT) is never followed: only the link itself is
+; removed (RMDir without /r), never what it points to.
 ; An update started by hikari-update.lua opens hikari again.
 Function .onInstSuccess
   FindFirst $0 $1 "$LOCALAPPDATA\hikari\update\*"
   ${DoWhile} $1 != ""
-    ${If} $1 != "."
-    ${AndIf} $1 != ".."
+    StrCpy $R1 $1
+    Call HikariIsVersionName
+    ${If} $R0 == 1
     ${AndIf} $1 != "${HIKARI_VERSION}"
-    ${AndIf} ${FileExists} "$LOCALAPPDATA\hikari\update\$1\*.*"
-      RMDir /r "$LOCALAPPDATA\hikari\update\$1"
+      System::Call 'kernel32::GetFileAttributesW(w "$LOCALAPPDATA\hikari\update\$1") i .r2'
+      ${If} $2 != -1
+        IntOp $3 $2 & 0x400
+        IntOp $4 $2 & 0x10
+        ${If} $3 != 0
+          RMDir "$LOCALAPPDATA\hikari\update\$1"
+        ${ElseIf} $4 != 0
+          RMDir /r "$LOCALAPPDATA\hikari\update\$1"
+        ${EndIf}
+      ${EndIf}
     ${EndIf}
     FindNext $0 $1
   ${Loop}

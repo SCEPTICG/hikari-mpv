@@ -159,8 +159,16 @@ Set-ItemProperty -LiteralPath $hikariKey -Name 'Videos' -Value 1 -Type DWord
 # only that /D= can bring it to this folder.
 $elsewhere = Join-Path $env:TEMP ('hikari-elsewhere-' + [guid]::NewGuid().ToString('N'))
 Set-ItemProperty -LiteralPath $hikariKey -Name 'InstallDir' -Value $elsewhere
-Check 'update again: exit code 0' ((Invoke-Setup @('/S', '/RELAUNCH', ('"/D=' + $Folder + '"'))) -eq 0)
-Get-Process -Name mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Folder) } | Stop-Process -Force
+# Only the installer is waited for: Start-Process -Wait would also wait for
+# the mpv it opens again (/RELAUNCH), which never ends on its own.
+$setupProcess = Start-Process -FilePath $Setup -ArgumentList @('/S', '/RELAUNCH', ('"/D=' + $Folder + '"')) -PassThru
+$setupProcess.WaitForExit()
+Check 'update again: exit code 0' ($setupProcess.ExitCode -eq 0)
+$relaunched = @(Get-Process -Name mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Folder) })
+Check 'update again: hikari opened again (/RELAUNCH)' ($relaunched.Count -ge 1)
+$relaunched | Stop-Process -Force
+$relaunched | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
+Check 'update again: the reopened mpv is closed' (@(Get-Process -Name mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Folder) }).Count -eq 0)
 Check 'update again: quoted /D= used' (((Get-RegValue $hikariKey 'InstallDir') -eq $Folder) -and -not (Test-Path -LiteralPath $elsewhere))
 Check 'update again: videos back on' ($null -ne (Get-RegValue $mkvKey 'hikari.video'))
 
