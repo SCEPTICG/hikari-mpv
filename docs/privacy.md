@@ -25,7 +25,7 @@ To turn it off, set `aniskip=no` in `script-opts/hikari-skip.conf` (or add `scri
 
 ## Installing
 
-The installers download what they install from GitHub: the PowerShell and shell installers download hikari, uosc, thumbfast and Anime4K, each checked against its SHA256 before use. The Windows installer carries everything inside and downloads nothing while it installs. None of them sends anything about you or your system.
+The installers download what they install from GitHub: the PowerShell and shell installers download hikari, uosc, thumbfast and Anime4K, each checked against its SHA256 before use. The Windows installer carries everything inside and downloads nothing while it installs. The macOS installer carries hikari inside; the shell installer inside it downloads uosc or suji, thumbfast and Anime4K, and on a Mac without mpv it downloads the official build of mpv from mpv's own release on GitHub, each checked against its SHA256. None of them sends anything about you or your system.
 
 ## Everything else
 
