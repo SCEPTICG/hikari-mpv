@@ -50,14 +50,16 @@ jobs:
           fetch-depth: 0
       # The NSIS that releases are built with: Debian trixie's 3.11-1, the
       # same as on the machine that builds them by hand (Ubuntu 24.04 has
-      # 3.09). Pinned by SHA256, taken from trixie's signed package index.
+      # 3.09). Pinned by SHA256, taken from trixie's signed package index;
+      # from snapshot.debian.org, which keeps every package for good (the
+      # pool drops a version when a newer one comes).
       - name: Install NSIS 3.11 and 7-Zip
         run: |
           mkdir -p "$RUNNER_TEMP/nsis"
           cd "$RUNNER_TEMP/nsis"
-          pool=https://deb.debian.org/debian/pool/main/n/nsis
-          curl -fsSL --proto '=https' -o nsis-common.deb "$pool/nsis-common_${NSIS_DEB}_all.deb"
-          curl -fsSL --proto '=https' -o nsis.deb "$pool/nsis_${NSIS_DEB}_amd64.deb"
+          pool=https://snapshot.debian.org/archive/debian/20250402T083453Z/pool/main/n/nsis
+          curl -fsSL --proto '=https' --retry 3 -o nsis-common.deb "$pool/nsis-common_${NSIS_DEB}_all.deb"
+          curl -fsSL --proto '=https' --retry 3 -o nsis.deb "$pool/nsis_${NSIS_DEB}_amd64.deb"
           printf '%s  %s\n' "$NSIS_COMMON_SHA256" nsis-common.deb "$NSIS_SHA256" nsis.deb | sha256sum -c -
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends ./nsis-common.deb ./nsis.deb p7zip-full
