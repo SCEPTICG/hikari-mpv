@@ -1,0 +1,40 @@
+# Maintainer: SCEPTICG <114002154+SCEPTICG@users.noreply.github.com>
+#
+# A package cannot write in anyone's home folder, so this one puts hikari in
+# /usr/share/hikari-mpv and adds the hikari command, which runs the installer
+# from there into your own mpv config folder (see packaging/aur/README.md in
+# the hikari repository).
+#
+# uosc and thumbfast (and suji and Anime4K, when chosen) are not in this
+# package nor in its dependencies: the hikari command downloads them into the
+# mpv config folder at the versions pinned in install/hikari.sh, each checked
+# against its SHA256, as the other ways of installing hikari do.
+
+pkgname=hikari-mpv
+pkgver=0.15.0
+pkgrel=1
+pkgdesc='A modern theme for the mpv video player, built on uosc'
+arch=('any')
+url='https://github.com/SCEPTICG/hikari-mpv'
+license=('MIT')
+depends=('bash' 'curl' 'mpv' 'unzip')
+optdepends=('pciutils: pick the Anime4K quality from the graphics card')
+install=hikari-mpv.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        'hikari')
+sha256sums=('8bc5f42e63167015c26237892c42b1e6de123cc73da008372de46f5f3a761139'
+            'd64ff4f7ddef419bc009272c0bc8f2dbc628921ab241768ec96eb9b1a2f4ce9a')
+
+package() {
+    cd "$pkgname-$pkgver"
+    local share="$pkgdir/usr/share/$pkgname" file
+    install -Dm644 install/hikari.sh "$share/install/hikari.sh"
+    while IFS= read -r -d '' file; do
+        install -Dm644 "$file" "$share/$file"
+    done < <(find portable_config -type f -print0)
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    # The command, with the version of this package written in.
+    sed "s/^HIKARI_PACKAGE_VERSION='@PKGVER@'\$/HIKARI_PACKAGE_VERSION='$pkgver'/" "$srcdir/hikari" >"$srcdir/hikari.out"
+    grep -qx "HIKARI_PACKAGE_VERSION='$pkgver'" "$srcdir/hikari.out"
+    install -Dm755 "$srcdir/hikari.out" "$pkgdir/usr/bin/hikari"
+}

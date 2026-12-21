@@ -32,10 +32,11 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 | --- | --- | --- |
 | Lua | Ubuntu, Lua 5.1 and LuaJIT | `tests/test_*.lua` |
 | hikari.sh | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/install.test.sh`, with Lua 5.1 on Ubuntu and LuaJIT on macOS |
-| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/make-release.sh` |
+| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/make-release.sh`, and the scripts of the AUR package |
 | hikari.ps1 | Windows (PowerShell 7 and Windows PowerShell 5.1), Ubuntu (PowerShell 7) | `tests/install.Tests.ps1` |
 | make-release.sh | Ubuntu, PowerShell 7 | `tests/make-release.test.sh` |
 | Website | Ubuntu | `mkdocs build --strict` with the versions of `docs/requirements.txt` |
+| AUR package | Arch Linux (`archlinux:latest` container) | `tests/aur.test.sh` (see [AUR package](#aur-package)) |
 
 The Windows runners of GitHub run as administrator. As administrator the installer, on purpose, takes with `-Yes` only folders under Program Files or ProgramData, and asks before going on without `-Yes`; the tests do not weaken that. When they run elevated they put their folders under `%ProgramData%` instead of `%TEMP%` and answer that question, so on Windows the CI tests the elevated code of the installer, and one more case checks that a folder in the user's `%TEMP%` is refused (skipped when not elevated). The code for a normal user is the one tested on Ubuntu and on a development machine.
 
@@ -100,6 +101,12 @@ To try it before it becomes the Latest release, publish it first as a pre-releas
 irm https://github.com/SCEPTICG/hikari-mpv/releases/download/v0.1.0/hikari.ps1 | iex
 ```
 
+
+## AUR package
+
+`packaging/aur` holds the files of the Arch Linux package `hikari-mpv` (`PKGBUILD`, `.SRCINFO`, the `hikari` command and `hikari-mpv.install`); its `README.md` says how they work and how to publish them on the AUR. A package cannot write in a home folder, so it installs hikari in `/usr/share/hikari-mpv`, and the `hikari` command runs `install/hikari.sh` from there with `HIKARI_PACKAGE=aur` and `HIKARI_PACKAGE_VERSION=X.Y.Z`: the installer takes that version as its own and writes `hikari_install=aur` in the record, and `hikari-update.lua` then says to update with the package manager. Only a copy of the repository takes those two variables (a release or preview build ignores them), and anything but `aur` with a plain `X.Y.Z` stops the installer (exit 2). uosc and thumbfast are downloaded by the installer, as in every other install.
+
+After a release, once its tag is on GitHub, `tools/update-aur.sh vX.Y.Z` downloads the tarball of the tag and writes its version and SHA256 in `PKGBUILD` and `.SRCINFO`; commit that before publishing the package. `tests/aur.test.sh` checks the package on a throw-away Arch Linux, as root (it installs packages and adds a user): `.SRCINFO` against `makepkg --printsrcinfo`, the SHA256 against the published tarball, a build of the current commit with `makepkg` and `namcap`, then installs it and runs `hikari --yes`, `--version` and `--uninstall --yes` as a normal user. The CI runs it in an `archlinux:latest` container; by hand: `docker run --rm -v "$PWD":/src:ro archlinux:latest bash /src/tests/aur.test.sh`.
 
 ## Preview builds
 

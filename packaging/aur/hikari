@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+# hikari: installs, updates or removes hikari in your own mpv config folder
+# (~/.config/mpv, or $MPV_HOME, or --target <folder>). The command of the AUR
+# package hikari-mpv: a package cannot write in your home folder, so it puts
+# hikari in /usr/share/hikari-mpv and this runs its installer for you, as your
+# own user (never with sudo). The options are the installer's:
+#
+#     hikari                 install or update (asks, with menus)
+#     hikari --yes           the same, without questions
+#     hikari --version       the hikari version in each mpv config folder
+#     hikari --uninstall     take hikari out of the mpv config folder
+#     hikari --help
+#
+# HIKARI_PACKAGE_VERSION is the package's version (the PKGBUILD writes it in):
+# the installer records it, so hikari-update.lua knows which release is
+# installed and says to update with the package manager.
+HIKARI_PACKAGE_VERSION='@PKGVER@'
+export HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION
+exec /usr/bin/bash /usr/share/hikari-mpv/install/hikari.sh "$@"
