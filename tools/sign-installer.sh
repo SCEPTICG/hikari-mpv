@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Signs the Windows installer or the macOS installers in dist/ with minisign,
+# Signs the Windows installer or the macOS installer in dist/ with minisign,
 # on the machine that holds the secret key. It uploads nothing.
 #
 #   tools/sign-installer.sh vX.Y.Z          dist/hikari-setup-X.Y.Z.exe
 #   tools/sign-installer.sh preview         dist/hikari-setup-preview.exe
-#   tools/sign-installer.sh vX.Y.Z macos    dist/hikari-setup-X.Y.Z-macos-arm.dmg
-#                                           and dist/hikari-setup-X.Y.Z-macos-intel.dmg
-#   tools/sign-installer.sh preview macos   dist/hikari-setup-preview-macos-arm.dmg
-#                                           and dist/hikari-setup-preview-macos-intel.dmg
+#   tools/sign-installer.sh vX.Y.Z macos    dist/hikari-setup-X.Y.Z-macos.dmg
+#   tools/sign-installer.sh preview macos   dist/hikari-setup-preview-macos.dmg
 #
-# Writes <installer>.minisig next to each. The trusted comment (which the
+# Writes <installer>.minisig next to it. The trusted comment (which the
 # signature covers) is the installer's file name: hikari-update.lua accepts a
 # signature only when it names the version it downloaded, so an older
 # installer, validly signed, cannot pass for a newer one. The result is
@@ -21,11 +19,9 @@
 # tag, the commit the local tag points to and the installer's SHA256. A local
 # build (tools/build-installer.sh) has no such note and is refused.
 #
-# The macOS installers are built on a Mac (tools/build-macos-installer.sh) and
-# copied here with the note it writes next to each, dist/<installer>.built:
-# both disk images must be there, each with a note that names this tag, the
-# commit the local tag points to, its processor and its SHA256. Nothing is
-# signed unless both pass.
+# The macOS installer is built on a Mac (tools/build-macos-installer.sh) and
+# copied here with the note it writes next to it, dist/<installer>.built,
+# which must name this tag, the commit the local tag points to and its SHA256.
 #
 # HIKARI_MINISIGN_KEY: the secret key (default ~/.config/minisign/hikari.key),
 # made without a password (minisign -G -W) so that signing needs no one at the
@@ -70,26 +66,20 @@ sign() {
 }
 
 if [[ $macos == 1 ]]; then
-    # The note of tools/build-macos-installer.sh next to each disk image.
+    dmg_name="hikari-setup-$name_part-macos.dmg"
+    dmg="dist/$dmg_name"
+    built="$dmg.built"
+    [[ -s "$dmg" ]] || die "$dmg not found (tools/build-macos-installer.sh $tag builds it on a Mac)"
+    [[ -f "$built" ]] || die "$built not found: copy it from the Mac with the disk image"
+    [[ ! -L "$dmg" && ! -L "$built" ]] || die "$dmg or $built is a link: copy the files themselves"
+    # The note of tools/build-macos-installer.sh: this tag, its commit, this file.
     built_note() { sed -n "s/^$1=//p" "$built" | head -n 1; }
-    dmgs=()
-    for arch in arm intel; do
-        dmg="dist/hikari-setup-$name_part-macos-$arch.dmg"
-        built="$dmg.built"
-        [[ -s "$dmg" ]] || die "$dmg not found (tools/build-macos-installer.sh $tag builds it on a Mac)"
-        [[ -f "$built" ]] || die "$built not found: copy it from the Mac with the disk image"
-        [[ ! -L "$dmg" && ! -L "$built" ]] || die "$dmg or $built is a link: copy the files themselves"
-        [[ "$(built_note tag)" == "$tag" ]] || die "$built is for another tag ($(built_note tag))"
-        [[ "$(built_note commit)" == "$commit" ]] || die "$built is for commit $(built_note commit), but $tag is $commit: build it again"
-        [[ "$(built_note arch)" == "$arch" ]] || die "$built is for another processor ($(built_note arch))"
-        [[ "$(built_note sha256)" =~ ^[0-9a-f]{64}$ && "$(sha256 "$dmg")" == "$(built_note sha256)" ]] ||
-            die "$dmg is not the file tools/build-macos-installer.sh built"
-        dmgs+=("$dmg")
-    done
-    for dmg in "${dmgs[@]}"; do
-        sign "$dmg" "${dmg#dist/}"
-        printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$dmg" "$dmg" "${dmg#dist/}"
-    done
+    [[ "$(built_note tag)" == "$tag" ]] || die "$built is for another tag ($(built_note tag))"
+    [[ "$(built_note commit)" == "$commit" ]] || die "$built is for commit $(built_note commit), but $tag is $commit: build it again"
+    [[ "$(built_note sha256)" =~ ^[0-9a-f]{64}$ && "$(sha256 "$dmg")" == "$(built_note sha256)" ]] ||
+        die "$dmg is not the file tools/build-macos-installer.sh built"
+    sign "$dmg" "$dmg_name"
+    printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$dmg" "$dmg" "$dmg_name"
     exit 0
 fi
 

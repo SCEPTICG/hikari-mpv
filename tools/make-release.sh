@@ -206,23 +206,23 @@ if [[ $preview == 1 ]]; then
 Nothing was uploaded. Next: $push_cmd, wait until GitHub has the moved tag
 and its "Windows installer" run has passed, then tools/fetch-installer.sh $tag
 and tools/sign-installer.sh $tag. On the Mac, at this commit with the tag:
-tools/build-macos-installer.sh $tag; copy dist/hikari-setup-preview-macos-arm.dmg
-and -intel.dmg, with their .built notes, into dist/ here and run
-tools/sign-installer.sh $tag macos. Delete the old preview release, create it
-again from that tag, attach the four files with these names,
-dist/hikari-setup-preview.exe and the two .dmg, each with its .minisig, and
-publish it as a pre-release (never as Latest).
+tools/build-macos-installer.sh $tag; copy dist/hikari-setup-preview-macos.dmg,
+with its .built note, into dist/ here and run tools/sign-installer.sh $tag macos.
+Delete the old preview release, create it again from that tag, attach the four
+files with these names, dist/hikari-setup-preview.exe and
+dist/hikari-setup-preview-macos.dmg, each with its .minisig, and publish it as
+a pre-release (never as Latest).
 EOF
 else
     cat <<EOF
 Nothing was uploaded. Next: $push_cmd, wait until its "Windows installer" run
 has passed, then tools/fetch-installer.sh $tag and tools/sign-installer.sh $tag.
 On the Mac, at this commit with the tag: tools/build-macos-installer.sh $tag;
-copy dist/hikari-setup-$version-macos-arm.dmg and -intel.dmg, with their .built
-notes, into dist/ here and run tools/sign-installer.sh $tag macos.
+copy dist/hikari-setup-$version-macos.dmg, with its .built note, into dist/
+here and run tools/sign-installer.sh $tag macos.
 Create the GitHub release from that tag, attach the four files with these names,
-dist/hikari-setup-$version.exe and the two .dmg, each with its .minisig, and
-publish it as Latest. Attach the installers first: "Update now" looks for the
+dist/hikari-setup-$version.exe and dist/hikari-setup-$version-macos.dmg, each
+with its .minisig, and publish it as Latest. Attach the installers first: "Update now" looks for the
 Windows one as soon as it is Latest.
 EOF
 fi

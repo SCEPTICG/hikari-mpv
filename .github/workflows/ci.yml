@@ -182,7 +182,7 @@ jobs:
   # stand-ins for the macOS commands, on Linux (bash 5) and on macOS (its own
   # /bin/bash 3.2, the one the app runs it with). On macOS the dialogs and
   # default-app.js are also compiled, and default-app.js is tried on an app
-  # every Mac has. The disk images are built on a Mac by hand
+  # every Mac has. The disk image is built on a Mac by hand
   # (tools/build-macos-installer.sh), not here.
   macos-installer:
     name: macOS installer (${{ matrix.os }})

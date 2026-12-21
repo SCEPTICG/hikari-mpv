@@ -2,14 +2,14 @@
 // when a new version comes out: uosc, thumbfast and Anime4K (pinned in both
 // installers), mpv (the macOS row of docs/compatibility.md, which says what
 // hikari was last tested with), the mpv build and minisign of the Windows
-// installer (tools/build-installer.sh) and the official mpv builds of the
-// macOS installer (tools/build-macos-installer.sh).
+// installer (tools/build-installer.sh) and the official mpv builds the macOS
+// installer downloads (installer/macos/install.sh).
 //
 // The pull request is only a notice. It changes the version and the URL, not the
 // SHA256 next to them, so merged as it is the installers would refuse the new
 // download. Updating means: new SHA256 in install/hikari.sh and
 // install/hikari.ps1 (or tools/build-installer.sh, with its other pins and
-// installer/THIRD-PARTY-NOTICES.txt, or tools/build-macos-installer.sh, with
+// installer/THIRD-PARTY-NOTICES.txt, or installer/macos/install.sh, with
 // installer/macos/THIRD-PARTY-NOTICES.txt), the tests, a real try on macOS and
 // Windows, then merge.
 {
@@ -21,7 +21,7 @@
   dependencyDashboard: true,
   automerge: false,
   prBodyNotes: [
-    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `tools/build-macos-installer.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
+    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `installer/macos/install.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
   ],
   packageRules: [
     {
@@ -111,8 +111,8 @@
     },
     {
       customType: 'regex',
-      description: 'mpv for the macOS installer: the official builds of an mpv release (both processors, two SHA256)',
-      managerFilePatterns: ['/^tools/build-macos-installer\\.sh$/'],
+      description: 'mpv that the macOS installer downloads: the official builds of an mpv release (both processors, two SHA256)',
+      managerFilePatterns: ['/^installer/macos/install\\.sh$/'],
       matchStrings: [
         "MPV_VERSION='(?<currentValue>\\d+\\.\\d+\\.\\d+)'",
         'mpv-player/mpv/releases/download/v(?<currentValue>[^/]+)/',
