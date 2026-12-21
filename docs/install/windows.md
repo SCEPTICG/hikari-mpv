@@ -5,6 +5,48 @@ description: "Install hikari, a uosc-based theme for mpv, on Windows with one Po
 
 # Install on Windows
 
+There are two ways:
+
+- **No mpv yet?** The [Windows installer](#windows-installer) puts mpv and hikari on your computer in one go, like any other program, and can update itself from inside hikari.
+- **Already using mpv, mpv.net or AnimeJaNai?** The [PowerShell installer](#requirements) adds hikari to that player.
+
+## Windows installer
+
+Download `hikari-setup-X.Y.Z.exe` from the [latest release](https://github.com/SCEPTICG/hikari-mpv/releases/latest) and open it. It installs mpv (the Windows build that [mpv.io](https://mpv.io/installation/) links to) with hikari, uosc, thumbfast and Anime4K already in place, for your Windows user only: no administrator rights, in `%LOCALAPPDATA%\Programs\hikari` unless you choose another folder. Windows 10 or 11, 64-bit.
+
+!!! warning "Windows SmartScreen"
+    The installer is not code-signed yet, so Windows may show *Windows protected your PC* the first time. Click **More info**, check that it says `hikari-setup-X.Y.Z.exe`, then **Run anyway**. If you want to be sure the file is the one published here, check its signature first (see [Checking the Windows installer](#checking-the-windows-installer)).
+
+What it changes on your system, besides its own folder:
+
+- a **hikari** shortcut in the Start menu, and one on the desktop if you tick it (off by default);
+- an entry in *Settings, Apps* to uninstall it;
+- **Open videos with hikari** (ticked by default): hikari appears in *Open with* for video files (`mkv`, `mp4`, `m4v`, `webm`, `avi`, `mov`, `wmv`, `flv`, `ts`, `m2ts`, `mts`, `ogv`, `mpg`, `mpeg`, `3gp`) and in *Settings, Apps, Default apps*. Windows does not let a program make itself the default: the first time you open a video, Windows asks which app to use, and you decide. Untick it to leave your file types alone.
+
+Everything is registered for your user only (`HKEY_CURRENT_USER`), and the uninstaller removes all of it.
+
+- **Update**: when a new version is out, hikari tells you inside mpv (see [Update check](../features/update-check.md)). In its menu (`Alt+u`), **Update now** downloads the new installer, checks its signature and, only if it is good, closes mpv, installs the update and opens hikari again. You can also download the new installer and run it over the old one. Either way, your settings, your palette and subtitle choices, the continue watching list and your saved positions are kept, and what you ticked the first time (videos, desktop shortcut) stays as it was.
+- **Uninstall**: *Settings, Apps*, hikari, *Uninstall*. It removes mpv, hikari, the shortcuts and the *Open with* entries. Your settings and history (the `portable_config` folder) are only deleted if you tick **My settings and history**; otherwise they stay for a later install.
+- **Already have mpv with your own config?** Use the PowerShell installer below instead. The Windows installer refuses a folder that already holds an mpv it did not install, so it never mixes its config with yours.
+
+The silent options, for scripts: `/S` installs without questions (with what you chose the last time, or the defaults), `/D=<folder>` (last, without quotes) installs elsewhere, and `uninstall.exe /S` uninstalls without questions, keeping your settings.
+
+### Checking the Windows installer
+
+Each release has, next to `hikari-setup-X.Y.Z.exe`, its signature `hikari-setup-X.Y.Z.exe.minisig`, made with [minisign](https://jedisct1.github.io/minisign/) and this public key:
+
+```
+RWRQrNbFHRyNvAR3dM9cFqikZ9CoRPMvftRcgS3pbzTazidB5V3xjf49
+```
+
+Download both files and [minisign](https://github.com/jedisct1/minisign/releases) (or use the `minisign.exe` that the installer puts in its `minisign` folder), then, in the folder with both files:
+
+```
+minisign -Vm hikari-setup-X.Y.Z.exe -P RWRQrNbFHRyNvAR3dM9cFqikZ9CoRPMvftRcgS3pbzTazidB5V3xjf49
+```
+
+It must say `Signature and comment signature verified` and `Trusted comment: hikari-setup-X.Y.Z.exe`, with the name of the file you downloaded. **Update now** makes the same check before it runs anything. The key is also in the repository, in `installer/minisign.pub`. Like the SHA256 check below, this proves that the file is the one signed for hikari, not that the account that published it was never compromised; unlike it, the key that signs is not kept on GitHub.
+
 ## Requirements
 
 - **Windows** 10 or 11, **macOS** or **Linux** (the Linux installer is new and still being tested; see [macOS and Linux](../install/macos-linux.md)).
