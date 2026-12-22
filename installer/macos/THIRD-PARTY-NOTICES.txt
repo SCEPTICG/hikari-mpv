@@ -1,17 +1,16 @@
 hikari for macOS: third-party notices
 =====================================
 
-This disk image holds "Install hikari.app", which installs hikari and, on a
-Mac without mpv, downloads mpv.app. Everything hikari wrote in the disk image
-is MIT licensed (the app's launcher is the one osacompile puts in every
-AppleScript app): the app's script, its scripts and texts, hikari itself (its scripts
-and their settings) and its icon. License: licenses/hikari-LICENSE.txt.
+This package (hikari-setup-<version>-macos.pkg) installs hikari and, on a Mac
+without mpv, downloads mpv.app. Everything in the package is hikari's and MIT
+licensed (the license above): its pages, its scripts and texts, and hikari
+itself (its scripts and their settings).
 Source: https://github.com/SCEPTICG/hikari-mpv
 
 
-mpv (not in this disk image)
-----------------------------
-mpv is not hikari's and this disk image does not hold it. When the Mac has no
+mpv (not in this package)
+-------------------------
+mpv is not hikari's and this package does not hold it. When the Mac has no
 mpv, the installer downloads mpv.app during the install, unchanged, from the
 official macOS build of mpv 0.42.0 in mpv's own release, checked against its
 SHA256:
@@ -28,8 +27,8 @@ release and its repository:
   https://github.com/mpv-player/mpv/tree/v0.42.0
 
 
-Downloaded by hikari's installer (not in this disk image)
----------------------------------------------------------
-hikari's own installer (hikari.sh, which the app runs) downloads on the Mac,
+Downloaded by hikari's installer (not in this package)
+------------------------------------------------------
+hikari's own installer (hikari.sh, which the package runs) downloads on the Mac,
 each from its own project at a pinned version and under its own license:
 uosc or suji, thumbfast and Anime4K.

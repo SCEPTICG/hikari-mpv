@@ -1,32 +1,38 @@
 #!/bin/bash
 # shellcheck shell=bash
 #
-# The work of "Install hikari.app", the macOS installer of hikari. The app
-# (installer/macos/installer.applescript) only shows the dialogs and runs this
-# file, from Contents/Resources/hikari-installer/, where
-# tools/build-macos-installer.sh puts it next to:
+# The work of the macOS installer of hikari, hikari-setup-<version>-macos.pkg.
+# The package (tools/build-macos-installer.sh, installer/macos/distribution.xml)
+# only shows the pages and the choices of the Installer. Its postinstall
+# (installer/macos/postinstall) runs this file as the user who installs, from
+# hikari-installer/ in the package's scripts, where it sits next to:
 #
-#   languages.txt   the texts of the dialogs (installer/macos/languages.txt)
+#   languages.txt   the texts (installer/macos/languages.txt)
 #   default-app.js  makes an mpv.app the default app of video files
 #   hikari/         hikari.sh with its version filled in (hikari/install) and
 #                   the files of the release zip (hikari/portable_config...)
 #
-# The disk image holds no mpv: when it is needed, mpv.app is downloaded during
+# The package holds no mpv: when it is needed, mpv.app is downloaded during
 # the install from mpv's own release (pinned below, checked by SHA256).
 #
-#   install.sh lang                    the language of the dialogs
+#   install.sh lang                    the language of the messages
 #   install.sh text <key> [value]      a text of languages.txt in that language
 #                                      (value fills in its %s)
 #   install.sh check                   fails (exit 3, the reason on stderr) when
 #                                      this Mac is older than macOS 15
-#   install.sh interface               the interface hikari has now: uosc or suji
-#                                      (uosc when hikari is not installed)
 #   install.sh install uosc|suji yes|no
 #                                      installs: mpv.app when this Mac has no mpv,
 #                                      then hikari with that interface, then (yes)
 #                                      mpv.app as the app of video files. Prints
 #                                      the last message; on failure exit 1 (3 when
 #                                      mpv is open) with the message on stderr.
+#
+# The Installer has no place for a message of a script: what stops the install
+# (mpv open, the download of mpv, hikari.sh failing) and what it could not do
+# (open videos with mpv) are also shown in a dialog of the user's session
+# (osascript, display alert), which waits for OK at most 5 minutes; without a
+# window session (installer run over SSH) that only fails. The Installer then
+# says the install failed, or finishes; everything is in the log.
 #
 # It asks nothing and needs no administrator password: it only writes in the
 # user's home folder (~/Applications/mpv.app, the mpv config folder through
@@ -86,7 +92,7 @@ if [ -n "$ROOT" ]; then
     fi
 fi
 
-# The language of the dialogs: the first language of macOS when it is one of
+# The language of the messages: the first language of macOS when it is one of
 # LANGS (es-MX is es, pt is pt-BR, zh-TW is zh-Hant...), else English. The
 # first one only, as hikari.sh does for hikari's own language.
 installer_language() {
@@ -121,7 +127,7 @@ lookup() {
         insec && index($0, key) == 1 { print substr($0, length(key) + 1); exit }' "$HERE/languages.txt"
 }
 
-# text <key> [value]: the text in the language of the dialogs (English when
+# text <key> [value]: the text in the language of the messages (English when
 # that language lacks it), \n as line breaks, value in place of %s.
 text() {
     local s pat='%s'
@@ -133,11 +139,25 @@ text() {
     printf '%s' "$s"
 }
 
-# stop <exit code> <key> [value]: the text on stderr (the app shows it), and out.
+# alert critical|informational <text>: the text in a dialog of the user's
+# session, only while installing (ALERTS=1). The text goes as an argument,
+# never into the script. Waits for OK, at most 5 minutes.
+alert() {
+    local kind=informational
+    [ "${ALERTS:-0}" = 1 ] || return 0
+    [ "$1" != critical ] || kind=critical
+    osascript -e 'on run argv' -e 'activate' \
+        -e "display alert (item 1 of argv) message (item 2 of argv) as $kind giving up after 300" \
+        -e 'end run' hikari "$2" </dev/null >>"${LOG:-/dev/null}" 2>&1 || true
+}
+
+# stop <exit code> <key> [value]: the text on stderr (in the Installer's log)
+# and in a dialog while installing, and out.
 stop() {
     local code=$1
     shift
     text "$@" >&2
+    alert critical "$(text "$@")"
     [ -z "${LOG:-}" ] || printf 'stopped: %s\n' "$1" >>"$LOG"
     exit "$code"
 }
@@ -159,16 +179,6 @@ check() {
     case ${HOME:-} in /?*) [ -d "$HOME" ] || { printf 'install.sh: no home folder\n' >&2; exit 1; } ;;
         *) printf 'install.sh: no home folder\n' >&2; exit 1 ;;
     esac
-}
-
-# The interface of the hikari install mpv reads (the record of hikari.sh in
-# ~/.config/mpv, or ~/.mpv while that folder does not exist), uosc otherwise.
-current_interface() {
-    local dir=$HOME/.config/mpv found
-    if [ ! -d "$dir" ] && [ -d "$HOME/.mpv" ]; then dir=$HOME/.mpv; fi
-    found=$(LC_ALL=C grep -E '^interface=(uosc|suji)'$'\r''?$' "$dir/hikari-installed.txt" 2>/dev/null |
-        head -n 1 | LC_ALL=C tr -d '\r')
-    case $found in interface=suji) printf suji ;; *) printf uosc ;; esac
 }
 
 # The ~/Applications/mpv.app this installer put there: the SHA256 of its code
@@ -285,12 +295,31 @@ fetch_mpv() {
     fi
 }
 
+# unquarantine <folder>: takes the quarantine attribute off the files in it
+# that have it (find -xattrname, macOS's find), so that Gatekeeper does not
+# stop mpv at every start. curl and unzip set none, so usually there is
+# nothing to do. xattr needs write access: a read-only file (the libraries of
+# mpv.app) gets it for the owner for that moment only.
+unquarantine() {
+    local f
+    find "$1" -xattrname com.apple.quarantine -print0 2>>"$LOG" | while IFS= read -r -d '' f; do
+        if [ -w "$f" ]; then
+            xattr -d com.apple.quarantine "$f" >>"$LOG" 2>&1 || log "quarantine stays on $f"
+        elif chmod u+w "$f" 2>>"$LOG"; then
+            xattr -d com.apple.quarantine "$f" >>"$LOG" 2>&1 || log "quarantine stays on $f"
+            chmod u-w "$f" 2>>"$LOG"
+        else
+            log "quarantine stays on $f"
+        fi
+    done
+    return 0
+}
+
 # The mpv.app of fetch_mpv into ~/Applications/mpv.app (in place of ours).
 install_mpv() {
     local sum
-    # Only this copy: what came from the download may carry the quarantine
-    # attribute, and Gatekeeper would stop mpv at every start.
-    xattr -dr com.apple.quarantine "$TMP_APP/x/mpv.app" >>"$LOG" 2>&1 || true
+    # Only this copy.
+    unquarantine "$TMP_APP/x/mpv.app"
     sum=$(sha256 "$TMP_APP/x/mpv.app/Contents/_CodeSignature/CodeResources") || return 1
     if [ -e "$USER_APP" ]; then
         # find_mpv only lets this happen for ours.
@@ -318,6 +347,7 @@ install_all() {
     case $iface in uosc | suji) ;; *) usage ;; esac
     case $videos in yes | no) ;; *) usage ;; esac
     [ $# -eq 2 ] || usage
+    ALERTS=1
     check
     USER_APP=$HOME/Applications/mpv.app
     MARKER="$HOME/Library/Application Support/hikari/mpv-app.txt"
@@ -367,12 +397,15 @@ install_all() {
         fi
     fi
     text 'done'
-    [ -z "$note" ] || printf '\n\n%s' "$(text "$note")"
+    if [ -n "$note" ]; then
+        printf '\n\n%s' "$(text "$note")"
+        alert informational "$(text "$note")"
+    fi
     printf '\ndone\n' >>"$LOG"
 }
 
 usage() {
-    printf 'usage: install.sh lang | text <key> [value] | check | interface | install uosc|suji yes|no\n' >&2
+    printf 'usage: install.sh lang | text <key> [value] | check | install uosc|suji yes|no\n' >&2
     exit 2
 }
 
@@ -383,7 +416,6 @@ case ${1:-} in
         case $# in 2) text "$2" || usage ;; 3) text "$2" "$3" || usage ;; *) usage ;; esac
         ;;
     check) [ $# -eq 1 ] || usage; check ;;
-    interface) [ $# -eq 1 ] || usage; current_interface ;;
     install) shift; install_all "$@" ;;
     *) usage ;;
 esac

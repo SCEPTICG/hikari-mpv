@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Installer pages and choices of hikari-setup-<version>-macos.pkg.
+  tools/build-macos-installer.sh fills in @VERSION@ and builds it with
+  productbuild, with the four packages below and the .lproj folders of
+  installer/macos/pkg-resources.sh (welcome, license, conclusion and the
+  names of the choices, CHOICE_* in Localizable.strings, in 14 languages).
+
+  Only for the current user, in their home folder: no administrator password,
+  and the Installer runs the scripts as that user. macOS 15 or later, as the
+  official mpv builds need (install.sh checks it too).
+
+  The choices (Installation Type, Customize): suji, unticked, and uosc, which
+  follows it (dimmed: it is ticked whenever suji is not), so exactly one
+  interface; and "Open videos with hikari", ticked. The visible choices hold
+  no package. Four hidden ones, one per combination, each with its package
+  (its postinstall runs install.sh with that combination): exactly one of them
+  is selected, so nothing depends on the order the packages are installed in
+  or on anything passed between them.
+-->
+<installer-gui-script minSpecVersion="2">
+    <title>hikari</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="license.txt" mime-type="text/plain"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="allow" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="15.0"/>
+        </allowed-os-versions>
+    </volume-check>
+    <choices-outline>
+        <line choice="uosc"/>
+        <line choice="suji"/>
+        <line choice="videos"/>
+        <line choice="uosc_yes"/>
+        <line choice="uosc_no"/>
+        <line choice="suji_yes"/>
+        <line choice="suji_no"/>
+    </choices-outline>
+    <choice id="uosc" title="uosc" description="CHOICE_UOSC_DESC" enabled="false" selected="!choices.suji.selected"/>
+    <choice id="suji" title="suji" description="CHOICE_SUJI_DESC" start_selected="false"/>
+    <choice id="videos" title="CHOICE_VIDEOS" description="CHOICE_VIDEOS_DESC" start_selected="true"/>
+    <choice id="uosc_yes" visible="false" selected="!choices.suji.selected &amp;&amp; choices.videos.selected">
+        <pkg-ref id="io.github.scepticg.hikari.uosc-yes"/>
+    </choice>
+    <choice id="uosc_no" visible="false" selected="!choices.suji.selected &amp;&amp; !choices.videos.selected">
+        <pkg-ref id="io.github.scepticg.hikari.uosc-no"/>
+    </choice>
+    <choice id="suji_yes" visible="false" selected="choices.suji.selected &amp;&amp; choices.videos.selected">
+        <pkg-ref id="io.github.scepticg.hikari.suji-yes"/>
+    </choice>
+    <choice id="suji_no" visible="false" selected="choices.suji.selected &amp;&amp; !choices.videos.selected">
+        <pkg-ref id="io.github.scepticg.hikari.suji-no"/>
+    </choice>
+    <!-- mpv.app must be closed (install.sh also stops when any mpv runs). -->
+    <pkg-ref id="io.github.scepticg.hikari.uosc-yes" version="@VERSION@">hikari-uosc-yes.pkg</pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.uosc-yes">
+        <must-close><app id="io.mpv"/></must-close>
+    </pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.uosc-no" version="@VERSION@">hikari-uosc-no.pkg</pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.uosc-no">
+        <must-close><app id="io.mpv"/></must-close>
+    </pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.suji-yes" version="@VERSION@">hikari-suji-yes.pkg</pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.suji-yes">
+        <must-close><app id="io.mpv"/></must-close>
+    </pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.suji-no" version="@VERSION@">hikari-suji-no.pkg</pkg-ref>
+    <pkg-ref id="io.github.scepticg.hikari.suji-no">
+        <must-close><app id="io.mpv"/></must-close>
+    </pkg-ref>
+</installer-gui-script>
