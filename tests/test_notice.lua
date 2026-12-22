@@ -119,7 +119,7 @@ test('a suji that died with its properties left: the OSD', function()
 	mock.suji = false
 	n.show('Copied', 4)
 	n.show('Address:\nhttps://example.org', 10)
-	eq(all(), 'osd Copied|4; osd |0; osd Address:\nhttps://example.org|10')
+	eq(all(), 'osd Copied|4; osd Address:\nhttps://example.org|10')
 end)
 
 test('what does not fit on a card goes whole to the OSD', function()
@@ -130,42 +130,7 @@ test('what does not fit on a card goes whole to the OSD', function()
 	end
 	eq(sent(('é'):rep(300)), 'card', '300 characters, 600 bytes')
 	eq(sent(('é'):rep(301)), 'osd', '301 characters')
-	eq(sent('a\nb\nc'), 'card', 'three lines')
-	eq(sent('a\nb\nc\nd'), 'osd', 'four lines')
-	eq(sent('a\n' .. ('é'):rep(80)), 'card', 'a line of 80 characters')
-	eq(sent('a\n' .. ('é'):rep(81)), 'osd', 'a line of 81')
-end)
-
-test('a text with line breaks: a card only in a window with room for the widest one', function()
-	for _, case in ipairs({
-		{962, nil, nil, 'card'}, {961, nil, nil, 'osd'}, {1920, 2, nil, 'osd'}, {1924, 2, nil, 'card'},
-		{1442, nil, '1.5', 'osd'}, {1443, nil, '1.5', 'card'},
-	}) do
-		local n = fresh('0.10.0')
-		mock.props['osd-dimensions'] = {w = case[1], h = 720}
-		mock.props['display-hidpi-scale'] = case[2]
-		mock.props['options/script-opts'] = {['suji-scale'] = case[3]}
-		n.show('a\nb', 3)
-		eq(all():match('^%a+'), case[4], table.concat({case[1], tostring(case[2]), tostring(case[3])}, ' '))
-		n = fresh('0.10.0')
-		mock.props['osd-dimensions'] = {w = 300, h = 200}
-		n.show('no line breaks', 3)
-		eq(all():match('^%a+'), 'card', 'one line, any window')
-	end
-end)
-
-test('the texts with something to read whole: on a card in the 13 languages, but for the install command', function()
-	local i18n = require('hikari-i18n')
-	local vars = {url = 'https://github.com/SCEPTICG/hikari-mpv/releases/tag/v10.10.10',
-		command = 'curl -fsSL https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.sh | bash'}
-	for key, where in pairs({update_browser_failed = 'card', update_aur_help = 'card', update_deb_help = 'card',
-		update_copy_failed_terminal = 'osd', update_copy_failed_powershell = 'osd'}) do
-		for _, language in ipairs(i18n.LANGUAGES) do
-			local n = fresh('0.10.0')
-			n.show(i18n.t(key, vars, language.code), 10)
-			eq(all():match('^%a+'), where, key .. ' ' .. language.code)
-		end
-	end
+	eq(sent('a\nb'), 'osd', 'a line break')
 end)
 
 test('a card after an OSD message clears it first, only while it is up', function()
@@ -203,13 +168,42 @@ test('an OSD message after a card: the card goes first', function()
 	eq(all(), 'card old|info|8; osd ' .. LONG .. '|10')
 end)
 
-test('a long notice is sent once, with all its seconds', function()
+test('a long notice is sent again until its time is up', function()
+	local n = fresh('0.10.0')
+	n.show('Downloading', 70)
+	mock.advance(30)
+	mock.advance(30)
+	mock.advance(300)
+	eq(all(), 'card Downloading|info|70; card Downloading|info|40; card Downloading|info|10')
+	n = fresh('0.10.0')
+	n.show('Short', 30)
+	mock.advance(300)
+	eq(all(), 'card Short|info|30', 'not a short one')
+end)
+
+test('the next notice and clear stop a long one for good', function()
 	local n = fresh('0.10.0')
 	n.show('Downloading', 600)
-	mock.advance(599)
-	eq(all(), 'card Downloading|info|600')
+	mock.advance(30)
 	n.show('Installing', 5)
-	eq(all(), 'card Downloading|info|600; card Installing|info|5')
+	mock.advance(600)
+	eq(all(), 'card Downloading|info|600; card Downloading|info|570; card Installing|info|5')
+	n = fresh('0.10.0')
+	n.show('Downloading', 600)
+	n.clear()
+	mock.advance(600)
+	eq(all(), 'card Downloading|info|600; clear hikari_test')
+end)
+
+test('picture in picture, or suji turned off, during a long notice: the rest on the OSD', function()
+	for prop, value in pairs({['user-data/suji/pip'] = true, ['user-data/suji/enabled'] = false}) do
+		local n = fresh('0.10.0')
+		n.show('Downloading', 600)
+		mock.props[prop] = value
+		mock.advance(30)
+		mock.advance(0.31)
+		eq(all(), 'card Downloading|info|600; clear hikari_test; osd Downloading|570', prop)
+	end
 end)
 
 test('clear: only what is up, with the id of the script, and how long it takes', function()

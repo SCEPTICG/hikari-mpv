@@ -22,29 +22,30 @@
 --   (suji shows no cards there, and hands only errors to the OSD). With
 --   messages=no suji hands the text to mp.osd_message itself.
 -- - A card has at most 300 characters in three lines, and suji cuts the rest
---   with "…". The texts with line breaks have something to read whole (an
---   address, what to run): they go on a card only when they are sure to fit
---   (see fits), and to the OSD, which shows them whole, otherwise.
+--   with "…": how much fits depends on the window, the font and suji's size,
+--   which a script cannot know. So a text with line breaks (an address, a
+--   command or steps to read whole) goes to the OSD, which never cuts it.
+-- - suji's own cards (the volume, a track...) take the place of a notice, which
+--   does not come back by itself: a long one ("Downloading") is sent again
+--   every RESEND seconds, until its time is up or another notice of the same
+--   script comes.
 -- - Only the last notice of a script is on screen. Each card carries the name
 --   of the script as its id, so a script only ever takes its own away. A card
 --   replaces a card, and an OSD message another one; a card after an OSD
 --   message clears it first, and an OSD message after a card waits for it to
 --   go: with messages=no suji would clear the new text with the old one.
--- - Known limits: in a narrow window suji cuts a text without line breaks that
---   does not fit; and when picture in picture starts or suji is turned off
---   during a long notice, its card goes and does not come back.
+-- - Known limits: in a narrow window suji cuts a text that does not fit; and a
+--   long notice whose card goes (another card, picture in picture, suji turned
+--   off) only comes back, on a card or on the OSD, when it is next sent again.
 
 local M = {}
 
 local SUJI = 'suji'
 local MIN_MAJOR, MIN_MINOR = 0, 10
--- suji's limits (docs/api.md in its repository).
-local MAX_CHARS, MAX_LINES = 300, 3
--- For a text with line breaks: the longest line, in characters (hikari's
--- install command is longer, and would be split where it cannot be typed), and
--- the narrowest window, in px at scale 1. That is the 641 px of suji's widest
--- card and its margins, at 150 %, the largest size in suji's More menu.
-local MAX_LINE, MIN_WIDTH = 80, 962
+-- suji's limit (docs/api.md in its repository).
+local MAX_CHARS = 300
+-- Seconds until a longer notice is sent again.
+local RESEND = 30
 -- Seconds a card takes to go: suji's fade (0.15), and some room to draw it.
 local CARD_GONE = 0.3
 
@@ -52,7 +53,7 @@ local script_name = mp.get_script_name()
 
 -- When the last notice of this script is off the screen, by where it was sent.
 local osd_until, card_until = 0, 0
--- The timer of an OSD message that waits for a card to go.
+-- The timer of a card to send again or an OSD message to come.
 local pending
 
 function M.cards()
@@ -66,22 +67,10 @@ function M.cards()
 	return type(window) == 'table' and (tonumber(window.w) or 0) > 0
 end
 
-local function length(text)
-	return select(2, text:gsub('[^\128-\191]', ''))
-end
-
--- Whether a card shows `text` whole (see the header).
+-- Whether `text` can go on a card (see the header).
 local function fits(text)
-	if length(text) > MAX_CHARS then return false end
-	if not text:find('\n', 1, true) then return true end
-	local lines = 0
-	for line in text:gmatch('[^\n]+') do
-		lines = lines + 1
-		if lines > MAX_LINES or length(line) > MAX_LINE then return false end
-	end
-	local script_opts = mp.get_property_native('options/script-opts') or {}
-	local scale = (mp.get_property_number('display-hidpi-scale') or 1) * (tonumber(script_opts['suji-scale']) or 1)
-	return mp.get_property_native('osd-dimensions').w >= MIN_WIDTH * scale
+	local _, chars = text:gsub('[^\128-\191]', '')
+	return chars <= MAX_CHARS and not text:find('\n', 1, true)
 end
 
 local function cancel_pending()
@@ -118,6 +107,9 @@ function M.show(text, seconds, kind)
 		-- False when no script is called suji.
 		if mp.commandv('script-message-to', SUJI, 'suji-message', text, kind or 'info', tostring(seconds), script_name) then
 			card_until = mp.get_time() + seconds + CARD_GONE
+			if seconds > RESEND then
+				pending = mp.add_timeout(RESEND, function() M.show(text, seconds - RESEND, kind) end)
+			end
 			return
 		end
 	end
