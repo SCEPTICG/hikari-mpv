@@ -465,16 +465,44 @@ test('no cards (no suji, old, off, PiP, no window, messages=no): as mpv\'s key, 
 	end
 end)
 
-test('enabled=no, input-builtin-bindings=no or no hikari-notice: no keys', function()
+test('enabled=no or no hikari-notice: no keys; input-builtin-bindings=no: only the commands', function()
 	load_suji({[OPT .. 'enabled'] = 'no'})
 	eq(next(mock.bindings), nil, 'enabled=no')
 	load_suji(nil, {['input-builtin-bindings'] = false})
-	eq(next(mock.bindings), nil, 'input-builtin-bindings=no')
+	eq(next(mock.keys), nil, 'input-builtin-bindings=no: no keys')
+	for _, name in ipairs({'screenshot', 'screenshot-video', 'screenshot-window'}) do
+		start(FRIEREN)
+		mock.bindings[name]()
+		mock.finish_async(true, {filename = '/a/1.png'})
+		mock.advance(3)
+	end
+	eq(#cards(), 3, 'the three commands')
 	package.preload['hikari-notice'] = function() error('missing') end
 	load_suji()
 	package.preload['hikari-notice'] = nil
 	eq(next(mock.bindings), nil, 'no module')
 	eq(start(FRIEREN), PICS .. '/Sousou no Frieren', 'the folders still work')
+end)
+
+test('osd-level=0 of the user with suji-messages=no: silent, as mpv', function()
+	load_suji({['suji-messages'] = 'no'})
+	start(FRIEREN)
+	mock.bindings.screenshot()
+	eq(select(2, pending()), true, 'left to mpv')
+	mock.finish_async(true, {filename = '/a/1.png'})
+	eq(#cards() + #mock.osd, 0, 'nothing of hikari\'s')
+end)
+
+test('several at once: the error of one is not lost, nor kept for the next', function()
+	load_suji()
+	start(FRIEREN)
+	mock.bindings.screenshot()
+	mock.bindings.screenshot()
+	mock.finish_async(false, nil, 'error')
+	eq(#cards(), 0, 'waits for the other one')
+	mock.finish_async(true, {filename = '/a/2.png'})
+	eq(table.concat(cards(), '|'), 'error 2 Could not take the screenshot')
+	eq(card_of('/a/3.png'), 'success 2 Screenshot saved · 3.png', 'the next one')
 end)
 
 test('window: waits for the last card to go; the others do not', function()
@@ -543,6 +571,9 @@ test('card on a stream: no name made from its address by the user\'s template', 
 	mock.props['screenshot-template'] = '%f'
 	eq(card_of(file), 'success 2 Screenshot saved', 'template changed while it plays')
 	start(FILM)
+	mock.props['screenshot-template'] = '%{path} %n'
+	eq(card_of('/a/Film 0001.png'), 'success 2 Screenshot saved', 'a local file, with a property')
+	mock.props['screenshot-template'] = '%F %n'
 	eq(card_of('/a/Film 0001.png'), 'success 2 Screenshot saved · Film 0001.png', 'a local file')
 end)
 

@@ -77,18 +77,24 @@
 --   template was refused).
 -- - The keys are mp.add_key_binding's, not forced: a key in the user's
 --   input.conf wins, and only mpv's own defaults give way. With
---   input-builtin-bindings=no those are off, and so are these. mpv's
---   screenshot of every frame (each-frame) is left alone.
+--   input-builtin-bindings=no those are off, and so are these; the commands
+--   stay. mpv's screenshot of every frame (each-frame) is left alone.
 -- - A card only when suji can show one and osd-level is 0. At any other level
 --   (messages=no, or the O key) mpv's own message is on screen. In picture in
 --   picture there is neither: suji shows no cards there and mpv is silent.
+--   With an osd-level=0 of the user's the card still shows, as hikari's other
+--   messages do, unless script-opts has suji-messages=no. A messages=no in
+--   suji.conf is not seen then, and the text goes to the OSD: read_options
+--   would warn about every other option of suji.
 -- - The command is asynchronous (writing a large PNG takes a while), and the
 --   card comes once no screenshot is on its way, so that it is in none. Only
 --   `window` takes what is drawn over the video: with the last card still on
---   screen, that one waits CARD_GONE seconds for it to go.
+--   screen, that one waits CARD_GONE seconds for it to go. Of several at
+--   once, one card: the last one's, or the error when any of them failed.
 -- - The card names the file, never its folder. A template of the user's can put
---   the address of a stream in the name (%f, %{path}...), token included: on a
---   stream, a name made with anything but %n is left out.
+--   the address of a stream in the name (%f, %{path}...), token included, or
+--   the whole path of a file (%{path}): a name made with a property (%{...}),
+--   or on a stream with anything but %n, is left out.
 
 local msg = require('mp.msg')
 local options = require('mp.options')
@@ -384,8 +390,9 @@ end
 
 -- Cards -----------------------------------------------------------------------
 
--- Screenshots on their way, the last card and when it goes.
-local running = 0
+-- Screenshots on their way, whether one of them failed, the last card and when
+-- it goes.
+local running, failed = 0, false
 local card
 local card_until = 0
 
@@ -401,6 +408,7 @@ local function name_is_safe()
 	-- hikari's own, made from the release name.
 	if template == ours[TEMPLATE_PROP] and template ~= own[TEMPLATE_PROP] then return true end
 	if not template:gsub('%%#?%d*n', ''):find('%', 1, true) then return true end
+	if template:find('%{', 1, true) then return false end
 	local path = mp.get_property('path') or ''
 	if links and links.unwrap(path) then return false end
 	local scheme = path:match('^(%a[%w+.-]*)://')
@@ -420,18 +428,27 @@ local function capture(mode)
 	local safe = name_is_safe()
 	mp.command_native_async({name = 'screenshot', flags = mode}, function(success, result)
 		running = running - 1
+		failed = failed or not success
+		-- With another one on its way, the card is that one's.
+		if running > 0 then return end
 		local text, kind = i18n.t('screenshot_failed'), 'error'
-		if success then
+		if not failed then
 			local name = safe and type(result) == 'table' and card_name(result.filename)
 			text, kind = i18n.t('screenshot_saved') .. (name and ' · ' .. name or ''), 'success'
 		end
-		-- With another one on its way, the card is that one's.
-		if running == 0 then show_card(text, kind, CARD_SECONDS) end
+		failed = false
+		show_card(text, kind, CARD_SECONDS)
 	end)
 end
 
+-- Whether the card is hikari's to show (see Decisions).
+local function use_card()
+	local script_opts = mp.get_property_native('options/script-opts') or {}
+	return notice.cards() and mp.get_property_number('osd-level') == 0 and script_opts['suji-messages'] ~= 'no'
+end
+
 local function take(mode)
-	if not notice.cards() or mp.get_property_number('osd-level') ~= 0 then
+	if not use_card() then
 		-- As from mpv's own key, with its message.
 		mp.command_native_async({name = 'screenshot', flags = mode, _flags = {'osd-auto'}}, function() end)
 		return
@@ -440,6 +457,7 @@ local function take(mode)
 	local now = mp.get_time()
 	if mode == 'window' and card_until > now then
 		-- suji has no message to take a card away: the same one, ending at once.
+		-- If another card has replaced it since, this one shows again for a moment.
 		if card then
 			notice.show(card.text, 0.1, card.kind)
 			card, card_until = nil, now + CARD_GONE
@@ -451,9 +469,10 @@ local function take(mode)
 end
 
 if opts.enabled then
-	if notice and mp.get_property_native('input-builtin-bindings') ~= false then
+	if notice then
+		local builtin = mp.get_property_native('input-builtin-bindings') ~= false
 		for _, binding in ipairs(KEYS) do
-			mp.add_key_binding(binding.key, binding.name, function() take(binding.mode) end)
+			mp.add_key_binding(builtin and binding.key or nil, binding.name, function() take(binding.mode) end)
 		end
 	end
 	own[DIR_PROP], own[TEMPLATE_PROP] = mp.get_property(DIR_PROP), mp.get_property(TEMPLATE_PROP)

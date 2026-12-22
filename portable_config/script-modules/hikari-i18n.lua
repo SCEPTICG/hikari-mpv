@@ -1337,7 +1337,7 @@ local STRINGS = {
 	},
 	screenshot_failed = {
 		en = 'Could not take the screenshot', es = 'No se pudo hacer la captura',
-		de = 'Screenshot konnte nicht erstellt werden', fr = 'Impossible de faire la capture',
+		de = 'Bild konnte nicht gespeichert werden', fr = 'Impossible de faire la capture',
 		it = 'Impossibile catturare la schermata', pl = 'Nie udało się zrobić zrzutu',
 		pt = 'Não foi possível fazer a captura', ro = 'Captura nu a putut fi făcută',
 		ru = 'Не удалось сделать скриншот', tr = 'Ekran görüntüsü alınamadı', uk = 'Не вдалося зробити знімок',
