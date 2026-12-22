@@ -264,6 +264,7 @@ local function menu_data()
 		local is_current = variant.code == current
 		items[#items + 1] = {
 			title = variant.name,
+			lang = variant.code, -- suji draws its flag; uosc and the selector ignore it
 			hint = is_current and i18n.t('current') or nil,
 			active = is_current,
 			value = {'script-message-to', script_name, 'select-language', variant.code},
