@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Installer pages of hikari-setup-<version>-macos.pkg.
+  tools/build-macos-installer.sh fills in @VERSION@ and builds it with
+  productbuild, with the package below and the .lproj folders of
+  installer/macos/pkg-resources.sh (welcome, license, conclusion, in 14
+  languages).
+
+  Only for the current user, in their home folder: no administrator password,
+  and the Installer runs the scripts as that user. macOS 15 or later, as the
+  official mpv builds need (install.sh checks it too).
+
+  No choices in the Installer: the postinstall asks the questions of the
+  Windows installer (interface, open videos) in dialogs (install.sh pkg).
+-->
+<installer-gui-script minSpecVersion="2">
+    <title>hikari</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="license.txt" mime-type="text/plain"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="15.0"/>
+        </allowed-os-versions>
+    </volume-check>
+    <choices-outline>
+        <line choice="hikari"/>
+    </choices-outline>
+    <choice id="hikari" title="hikari">
+        <pkg-ref id="io.github.scepticg.hikari"/>
+    </choice>
+    <pkg-ref id="io.github.scepticg.hikari" version="@VERSION@">hikari.pkg</pkg-ref>
+    <!-- mpv.app must be closed (install.sh also stops when any mpv runs). -->
+    <pkg-ref id="io.github.scepticg.hikari">
+        <must-close><app id="io.mpv"/></must-close>
+    </pkg-ref>
+</installer-gui-script>

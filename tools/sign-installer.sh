@@ -4,8 +4,8 @@
 #
 #   tools/sign-installer.sh vX.Y.Z          dist/hikari-setup-X.Y.Z.exe
 #   tools/sign-installer.sh preview         dist/hikari-setup-preview.exe
-#   tools/sign-installer.sh vX.Y.Z macos    dist/hikari-setup-X.Y.Z-macos.dmg
-#   tools/sign-installer.sh preview macos   dist/hikari-setup-preview-macos.dmg
+#   tools/sign-installer.sh vX.Y.Z macos    dist/hikari-setup-X.Y.Z-macos.pkg
+#   tools/sign-installer.sh preview macos   dist/hikari-setup-preview-macos.pkg
 #
 # Writes <installer>.minisig next to it. The trusted comment (which the
 # signature covers) is the installer's file name: hikari-update.lua accepts a
@@ -66,20 +66,20 @@ sign() {
 }
 
 if [[ $macos == 1 ]]; then
-    dmg_name="hikari-setup-$name_part-macos.dmg"
-    dmg="dist/$dmg_name"
-    built="$dmg.built"
-    [[ -s "$dmg" ]] || die "$dmg not found (tools/build-macos-installer.sh $tag builds it on a Mac)"
-    [[ -f "$built" ]] || die "$built not found: copy it from the Mac with the disk image"
-    [[ ! -L "$dmg" && ! -L "$built" ]] || die "$dmg or $built is a link: copy the files themselves"
+    pkg_name="hikari-setup-$name_part-macos.pkg"
+    pkg="dist/$pkg_name"
+    built="$pkg.built"
+    [[ -s "$pkg" ]] || die "$pkg not found (tools/build-macos-installer.sh $tag builds it on a Mac)"
+    [[ -f "$built" ]] || die "$built not found: copy it from the Mac with the package"
+    [[ ! -L "$pkg" && ! -L "$built" ]] || die "$pkg or $built is a link: copy the files themselves"
     # The note of tools/build-macos-installer.sh: this tag, its commit, this file.
     built_note() { sed -n "s/^$1=//p" "$built" | head -n 1; }
     [[ "$(built_note tag)" == "$tag" ]] || die "$built is for another tag ($(built_note tag))"
     [[ "$(built_note commit)" == "$commit" ]] || die "$built is for commit $(built_note commit), but $tag is $commit: build it again"
-    [[ "$(built_note sha256)" =~ ^[0-9a-f]{64}$ && "$(sha256 "$dmg")" == "$(built_note sha256)" ]] ||
-        die "$dmg is not the file tools/build-macos-installer.sh built"
-    sign "$dmg" "$dmg_name"
-    printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$dmg" "$dmg" "$dmg_name"
+    [[ "$(built_note sha256)" =~ ^[0-9a-f]{64}$ && "$(sha256 "$pkg")" == "$(built_note sha256)" ]] ||
+        die "$pkg is not the file tools/build-macos-installer.sh built"
+    sign "$pkg" "$pkg_name"
+    printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$pkg" "$pkg" "$pkg_name"
     exit 0
 fi
 

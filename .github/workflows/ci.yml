@@ -114,7 +114,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh tests/macos-installer.test.sh
+          shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh
       - name: ShellCheck (AUR package)
         run: shellcheck packaging/aur/hikari tests/aur.test.sh
 
@@ -180,9 +180,11 @@ jobs:
 
   # The work of the macOS installer (installer/macos/install.sh) with
   # stand-ins for the macOS commands, on Linux (bash 5) and on macOS (its own
-  # /bin/bash 3.2, the one the app runs it with). On macOS the dialogs and
-  # default-app.js are also compiled, and default-app.js is tried on an app
-  # every Mac has. The disk image is built on a Mac by hand
+  # /bin/bash 3.2, the one the package runs it with). On macOS also:
+  # default-app.js compiled and run with --check (it changes nothing) and
+  # tried on an app every Mac has, and a package built from
+  # installer/macos/distribution.xml and the pages, with packages that only
+  # print (not installed). The real package is built on a Mac by hand
   # (tools/build-macos-installer.sh), not here.
   macos-installer:
     name: macOS installer (${{ matrix.os }})
@@ -208,11 +210,16 @@ jobs:
         env:
           TEST_BASH: ${{ matrix.bash }}
           HIKARI_TEST_BASH: ${{ matrix.bash }}
-      - name: Compile the dialogs and default-app.js
+      - name: Compile and check default-app.js
         if: runner.os == 'macOS'
         run: |
-          osacompile -o "$RUNNER_TEMP/Install hikari.app" installer/macos/installer.applescript
           osacompile -l JavaScript -o "$RUNNER_TEMP/default-app.scpt" installer/macos/default-app.js
+          # The AppleScript of the dialogs of install.sh, as it runs them.
+          for d in alert ask; do
+            /bin/bash installer/macos/install.sh script "$d" >"$RUNNER_TEMP/$d.applescript"
+            osacompile -o "$RUNNER_TEMP/$d.scpt" "$RUNNER_TEMP/$d.applescript"
+          done
+          osascript -l JavaScript installer/macos/default-app.js --check "/System/Applications/QuickTime Player.app" mp4 mov ts
           /bin/bash installer/macos/install.sh lang
           echo
           /bin/bash installer/macos/install.sh text welcome
@@ -223,6 +230,32 @@ jobs:
         if: runner.os == 'macOS'
         continue-on-error: true
         run: osascript -l JavaScript installer/macos/default-app.js "/System/Applications/QuickTime Player.app" mp4 mov ts
+      - name: Build a package from the distribution
+        if: runner.os == 'macOS'
+        run: |
+          w="$RUNNER_TEMP/pkg"
+          installer/macos/pkg-resources.sh "$w/resources"
+          sed 's/@VERSION@/0.0.0/g' installer/macos/distribution.xml >"$w/distribution.xml"
+          mkdir -p "$w/packages" "$w/scripts" "$w/hikari.iconset"
+          printf '#!/bin/sh\necho hikari\n' >"$w/scripts/postinstall"
+          chmod 755 "$w/scripts/postinstall"
+          pkgbuild --quiet --nopayload --scripts "$w/scripts" --identifier io.github.scepticg.hikari \
+            --version 0.0.0 "$w/packages/hikari.pkg"
+          productbuild --distribution "$w/distribution.xml" --package-path "$w/packages" \
+            --resources "$w/resources" "$w/hikari-setup-test-macos.pkg"
+          pkgutil --expand "$w/hikari-setup-test-macos.pkg" "$w/expanded"
+          ls "$w/expanded" "$w/expanded/Resources"
+          test -f "$w/expanded/Distribution"
+          # Every package the distribution names is in the product.
+          pkgs=$(sed -n 's|.*>\([^<>]*\.pkg\)</pkg-ref>.*|\1|p' "$w/distribution.xml")
+          test -n "$pkgs"
+          for p in $pkgs; do test -d "$w/expanded/$p"; done
+          # hikari's icon for the dialogs, as tools/build-macos-installer.sh makes it.
+          for size in 16 32 128 256 512; do
+            sips -z "$size" "$size" docs/images/icon-512.png --out "$w/hikari.iconset/icon_${size}x${size}.png" >/dev/null
+          done
+          iconutil -c icns "$w/hikari.iconset" -o "$w/hikari.icns"
+          test -s "$w/hikari.icns"
 
   website:
     name: Website build

@@ -1,0 +1,26 @@
+#!/bin/bash
+# postinstall of hikari-setup-<version>-macos.pkg (tools/build-macos-installer.sh
+# puts it in the package's scripts with hikari-installer/: installer/macos/
+# install.sh and what it needs). install.sh asks the questions in dialogs of
+# the user's session and installs (install.sh pkg).
+#
+# The distribution only allows an install in the user's home folder, which the
+# Installer does as that user, not as root: install.sh then writes only what
+# the user owns. Should it run as root anyway, it stops.
+set -u
+# A known PATH (the tests keep theirs, with stand-ins for the macOS commands).
+if [ -z "${HIKARI_MAC_ROOT:-}" ]; then
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    export PATH
+fi
+here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
+if [ "$(id -u)" = 0 ]; then
+    printf 'hikari: running as root; this installer only installs for the user (Install for me only)\n' >&2
+    exit 1
+fi
+# The user's own home folder, also if the Installer passed no HOME.
+if [ -z "${HOME:-}" ] || [ ! -d "$HOME" ] || [ ! -O "$HOME" ]; then
+    HOME=$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')
+    export HOME
+fi
+exec /bin/bash "$here/hikari-installer/install.sh" pkg
