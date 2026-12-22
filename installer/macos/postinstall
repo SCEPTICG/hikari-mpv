@@ -1,10 +1,8 @@
 #!/bin/bash
-# postinstall of the packages inside hikari-setup-<version>-macos.pkg.
-# tools/build-macos-installer.sh makes one package per combination of the
-# choices of the Installer, each with this file and hikari-installer/
-# (installer/macos/install.sh and what it needs), where choice.txt says which:
-# "uosc yes", "suji no"... installer/macos/distribution.xml selects exactly
-# one of them, from the choices the user left.
+# postinstall of hikari-setup-<version>-macos.pkg (tools/build-macos-installer.sh
+# puts it in the package's scripts with hikari-installer/: installer/macos/
+# install.sh and what it needs). install.sh asks the questions in dialogs of
+# the user's session and installs (install.sh pkg).
 #
 # The distribution only allows an install in the user's home folder, which the
 # Installer does as that user, not as root: install.sh then writes only what
@@ -16,11 +14,6 @@ if [ -z "${HIKARI_MAC_ROOT:-}" ]; then
     export PATH
 fi
 here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
-choice=$(cat "$here/hikari-installer/choice.txt" 2>/dev/null)
-case $choice in
-    'uosc yes' | 'uosc no' | 'suji yes' | 'suji no') ;;
-    *) printf 'hikari: unexpected choice "%s"\n' "$choice" >&2; exit 1 ;;
-esac
 if [ "$(id -u)" = 0 ]; then
     printf 'hikari: running as root; this installer only installs for the user (Install for me only)\n' >&2
     exit 1
@@ -30,5 +23,4 @@ if [ -z "${HOME:-}" ] || [ ! -d "$HOME" ] || [ ! -O "$HOME" ]; then
     HOME=$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')
     export HOME
 fi
-# shellcheck disable=SC2086 # two words, checked above
-exec /bin/bash "$here/hikari-installer/install.sh" install $choice
+exec /bin/bash "$here/hikari-installer/install.sh" pkg

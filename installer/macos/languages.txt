@@ -1,10 +1,10 @@
 # Texts of the macOS installer (hikari-setup-<version>-macos.pkg) in the 14
 # languages of the Windows installer (installer/languages.nsh): one Spanish,
 # both Portuguese and both Chinese ones. installer/macos/pkg-resources.sh makes
-# the pages and choice names of the Installer from them (one .lproj folder per
-# language: welcome, choices, conclusion), and installer/macos/install.sh shows
-# its messages in the section of the first language of macOS (English for any
-# other).
+# the pages of the Installer from them (one .lproj folder per language:
+# welcome, conclusion), and installer/macos/install.sh asks its questions and
+# shows its messages in the section of the first language of macOS (English
+# for any other).
 #
 # One [section] per language, then key=text lines (the text is everything after
 # the first =). \n is a line break and %s is filled in by install.sh. Every
@@ -12,12 +12,15 @@
 # The names of Finder's menus are those of macOS in each language.
 
 [en]
-welcome=This installs hikari, a theme for the mpv video player, for your macOS user only (no administrator password).\n\nIf this Mac has no mpv yet, it also downloads mpv.app, the official build of mpv, into the Applications folder of your home folder. If you already use mpv (Homebrew, MacPorts or mpv.app), hikari is added to that one.\n\nIt needs an internet connection: the parts hikari is built on (uosc or suji, thumbfast and Anime4K) are downloaded during the install.\n\nTo use suji instead of uosc, or not to open videos with hikari, click Customize in the Installation Type step.
-choice_uosc_desc=uosc (recommended): the controls, timeline and menus of uosc, with hikari's buttons. The usual choice.
-choice_suji_desc=suji: hikari's own interface, instead of uosc: hikari's buttons in its row of controls.
-choice_videos=Open videos with hikari
-choice_videos_desc=mpv becomes the app that opens video files (mkv, mp4, avi...) when you double-click them. You can change it later in the Finder (Get Info, Open with).
+welcome=This installs hikari, a theme for the mpv video player, for your macOS user only (no administrator password).\n\nIf this Mac has no mpv yet, it also downloads mpv.app, the official build of mpv, into the Applications folder of your home folder. If you already use mpv (Homebrew, MacPorts or mpv.app), hikari is added to that one.\n\nIt needs an internet connection: the parts hikari is built on (uosc or suji, thumbfast and Anime4K) are downloaded during the install.\n\nDuring the install it asks which interface to use (uosc or suji) and whether to open videos with hikari.
+interface=Interface: the controls drawn over the video.\n\nuosc (recommended): the controls, timeline and menus of uosc, with hikari's buttons. The usual choice.\n\nsuji: hikari's own interface, instead of uosc: hikari's buttons in its row of controls.
+videos=Open videos with hikari?\n\nmpv becomes the app that opens video files (mkv, mp4, avi...) when you double-click them. You can change it later in the Finder (Get Info, Open with).
+button_cancel=Cancel
+button_yes=Yes
+button_no=No
+button_ok=OK
 done=hikari is installed. Open a video with mpv to see it.
+cancelled=The install was cancelled. Nothing was changed.
 see_log=The details of the install are in %s.
 done_videos_no_app=Your mpv has no app in Applications (it is the mpv of Homebrew or MacPorts), so video files were not set to open with it.
 done_videos_failed=Video files could not be set to open with mpv. You can do it in the Finder: Get Info on a video, Open with, mpv, Change All.
@@ -27,12 +30,15 @@ need_macos=This installer needs macOS 15 or later. On an older macOS, install mp
 download_failed=mpv could not be downloaded from its official release, or the file was not the expected one. Nothing was changed. Check the internet connection and try again. The details are in %s.
 
 [es]
-welcome=Esto instala hikari, un tema para el reproductor de vídeo mpv, solo para tu usuario de macOS (sin contraseña de administrador).\n\nSi este Mac aún no tiene mpv, descarga también mpv.app, la versión oficial de mpv, en la carpeta Aplicaciones de tu carpeta de inicio. Si ya usas mpv (Homebrew, MacPorts o mpv.app), hikari se añade a ese.\n\nNecesita conexión a internet: las piezas sobre las que funciona hikari (uosc o suji, thumbfast y Anime4K) se descargan durante la instalación.\n\nPara usar suji en lugar de uosc, o para no abrir los vídeos con hikari, pulsa Personalizar en el paso Tipo de instalación.
-choice_uosc_desc=uosc (recomendada): los controles, la línea de tiempo y los menús de uosc, con los botones de hikari. La opción habitual.
-choice_suji_desc=suji: la interfaz propia de hikari, en lugar de uosc: los botones de hikari en su fila de controles.
-choice_videos=Abrir vídeos con hikari
-choice_videos_desc=mpv pasa a ser la aplicación que abre los archivos de vídeo (mkv, mp4, avi...) al hacer doble clic. Puedes cambiarlo luego en el Finder (Obtener información, Abrir con).
+welcome=Esto instala hikari, un tema para el reproductor de vídeo mpv, solo para tu usuario de macOS (sin contraseña de administrador).\n\nSi este Mac aún no tiene mpv, descarga también mpv.app, la versión oficial de mpv, en la carpeta Aplicaciones de tu carpeta de inicio. Si ya usas mpv (Homebrew, MacPorts o mpv.app), hikari se añade a ese.\n\nNecesita conexión a internet: las piezas sobre las que funciona hikari (uosc o suji, thumbfast y Anime4K) se descargan durante la instalación.\n\nDurante la instalación pregunta qué interfaz usar (uosc o suji) y si abrir los vídeos con hikari.
+interface=Interfaz: los controles que se dibujan sobre el vídeo.\n\nuosc (recomendada): los controles, la línea de tiempo y los menús de uosc, con los botones de hikari. La opción habitual.\n\nsuji: la interfaz propia de hikari, en lugar de uosc: los botones de hikari en su fila de controles.
+videos=¿Abrir vídeos con hikari?\n\nmpv pasa a ser la aplicación que abre los archivos de vídeo (mkv, mp4, avi...) al hacer doble clic. Puedes cambiarlo luego en el Finder (Obtener información, Abrir con).
+button_cancel=Cancelar
+button_yes=Sí
+button_no=No
+button_ok=Aceptar
 done=hikari está instalado. Abre un vídeo con mpv para verlo.
+cancelled=Se ha cancelado la instalación. No se ha cambiado nada.
 see_log=Los detalles de la instalación están en %s.
 done_videos_no_app=Tu mpv no tiene aplicación en Aplicaciones (es el mpv de Homebrew o de MacPorts), así que los archivos de vídeo no se han puesto para abrirse con él.
 done_videos_failed=No se ha podido poner mpv para abrir los archivos de vídeo. Puedes hacerlo en el Finder: Obtener información en un vídeo, Abrir con, mpv, Cambiar todo.
@@ -42,12 +48,15 @@ need_macos=Este instalador necesita macOS 15 o posterior. En un macOS anterior, 
 download_failed=No se ha podido descargar mpv de su publicación oficial, o el archivo no era el esperado. No se ha cambiado nada. Comprueba la conexión a internet y vuelve a intentarlo. Los detalles están en %s.
 
 [pt-BR]
-welcome=Isto instala o hikari, um tema para o reprodutor de vídeo mpv, só para o seu usuário do macOS (sem senha de administrador).\n\nSe este Mac ainda não tem o mpv, ele também baixa o mpv.app, a versão oficial do mpv, na pasta Aplicativos da sua pasta pessoal. Se você já usa o mpv (Homebrew, MacPorts ou mpv.app), o hikari é adicionado a esse.\n\nÉ preciso ter conexão com a internet: as partes em que o hikari se baseia (uosc ou suji, thumbfast e Anime4K) são baixadas durante a instalação.\n\nPara usar o suji em vez do uosc, ou para não abrir os vídeos com o hikari, clique em Personalizar na etapa Tipo de Instalação.
-choice_uosc_desc=uosc (recomendada): os controles, a linha do tempo e os menus do uosc, com os botões do hikari. A opção habitual.
-choice_suji_desc=suji: a interface própria do hikari, em vez do uosc: os botões do hikari na sua linha de controles.
-choice_videos=Abrir vídeos com o hikari
-choice_videos_desc=O mpv passa a ser o app que abre os arquivos de vídeo (mkv, mp4, avi...) com um clique duplo. Você pode mudar isso depois no Finder (Obter Informações, Abrir com).
+welcome=Isto instala o hikari, um tema para o reprodutor de vídeo mpv, só para o seu usuário do macOS (sem senha de administrador).\n\nSe este Mac ainda não tem o mpv, ele também baixa o mpv.app, a versão oficial do mpv, na pasta Aplicativos da sua pasta pessoal. Se você já usa o mpv (Homebrew, MacPorts ou mpv.app), o hikari é adicionado a esse.\n\nÉ preciso ter conexão com a internet: as partes em que o hikari se baseia (uosc ou suji, thumbfast e Anime4K) são baixadas durante a instalação.\n\nDurante a instalação, ele pergunta qual interface usar (uosc ou suji) e se deve abrir os vídeos com o hikari.
+interface=Interface: os controles desenhados sobre o vídeo.\n\nuosc (recomendada): os controles, a linha do tempo e os menus do uosc, com os botões do hikari. A opção habitual.\n\nsuji: a interface própria do hikari, em vez do uosc: os botões do hikari na sua linha de controles.
+videos=Abrir vídeos com o hikari?\n\nO mpv passa a ser o app que abre os arquivos de vídeo (mkv, mp4, avi...) com um clique duplo. Você pode mudar isso depois no Finder (Obter Informações, Abrir com).
+button_cancel=Cancelar
+button_yes=Sim
+button_no=Não
+button_ok=OK
 done=O hikari está instalado. Abra um vídeo com o mpv para vê-lo.
+cancelled=A instalação foi cancelada. Nada foi alterado.
 see_log=Os detalhes da instalação estão em %s.
 done_videos_no_app=O seu mpv não tem um app em Aplicativos (é o mpv do Homebrew ou do MacPorts), então os arquivos de vídeo não foram configurados para abrir com ele.
 done_videos_failed=Não foi possível configurar o mpv para abrir os arquivos de vídeo. Você pode fazer isso no Finder: Obter Informações de um vídeo, Abrir com, mpv, Alterar Tudo.
@@ -57,12 +66,15 @@ need_macos=Este instalador precisa do macOS 15 ou posterior. Em um macOS mais an
 download_failed=Não foi possível baixar o mpv da sua versão oficial, ou o arquivo não era o esperado. Nada foi alterado. Verifique a conexão com a internet e tente novamente. Os detalhes estão em %s.
 
 [pt-PT]
-welcome=Isto instala o hikari, um tema para o leitor de vídeo mpv, apenas para o seu utilizador do macOS (sem palavra-passe de administrador).\n\nSe este Mac ainda não tem o mpv, transfere também o mpv.app, a versão oficial do mpv, para a pasta Aplicações da sua pasta pessoal. Se já usa o mpv (Homebrew, MacPorts ou mpv.app), o hikari é adicionado a esse.\n\nÉ precisa uma ligação à internet: as partes em que o hikari assenta (uosc ou suji, thumbfast e Anime4K) são transferidas durante a instalação.\n\nPara usar o suji em vez do uosc, ou para não abrir os vídeos com o hikari, clique em Personalizar no passo Tipo de instalação.
-choice_uosc_desc=uosc (recomendada): os controlos, a linha de tempo e os menus do uosc, com os botões do hikari. A opção habitual.
-choice_suji_desc=suji: a interface própria do hikari, em vez do uosc: os botões do hikari na sua linha de controlos.
-choice_videos=Abrir vídeos com o hikari
-choice_videos_desc=O mpv passa a ser a aplicação que abre os ficheiros de vídeo (mkv, mp4, avi...) com um duplo clique. Pode alterá-lo mais tarde no Finder (Obter informações, Abrir com).
+welcome=Isto instala o hikari, um tema para o leitor de vídeo mpv, apenas para o seu utilizador do macOS (sem palavra-passe de administrador).\n\nSe este Mac ainda não tem o mpv, transfere também o mpv.app, a versão oficial do mpv, para a pasta Aplicações da sua pasta pessoal. Se já usa o mpv (Homebrew, MacPorts ou mpv.app), o hikari é adicionado a esse.\n\nÉ precisa uma ligação à internet: as partes em que o hikari assenta (uosc ou suji, thumbfast e Anime4K) são transferidas durante a instalação.\n\nDurante a instalação, pergunta que interface usar (uosc ou suji) e se deve abrir os vídeos com o hikari.
+interface=Interface: os controlos desenhados sobre o vídeo.\n\nuosc (recomendada): os controlos, a linha de tempo e os menus do uosc, com os botões do hikari. A opção habitual.\n\nsuji: a interface própria do hikari, em vez do uosc: os botões do hikari na sua linha de controlos.
+videos=Abrir vídeos com o hikari?\n\nO mpv passa a ser a aplicação que abre os ficheiros de vídeo (mkv, mp4, avi...) com um duplo clique. Pode alterá-lo mais tarde no Finder (Obter informações, Abrir com).
+button_cancel=Cancelar
+button_yes=Sim
+button_no=Não
+button_ok=OK
 done=O hikari está instalado. Abra um vídeo com o mpv para o ver.
+cancelled=A instalação foi cancelada. Nada foi alterado.
 see_log=Os detalhes da instalação estão em %s.
 done_videos_no_app=O seu mpv não tem uma aplicação em Aplicações (é o mpv do Homebrew ou do MacPorts), por isso os ficheiros de vídeo não foram definidos para abrir com ele.
 done_videos_failed=Não foi possível definir o mpv para abrir os ficheiros de vídeo. Pode fazê-lo no Finder: Obter informações de um vídeo, Abrir com, mpv, Alterar tudo.
@@ -72,12 +84,15 @@ need_macos=Este instalador precisa do macOS 15 ou posterior. Num macOS mais anti
 download_failed=Não foi possível transferir o mpv da sua versão oficial, ou o ficheiro não era o esperado. Nada foi alterado. Verifique a ligação à internet e tente novamente. Os detalhes estão em %s.
 
 [de]
-welcome=Dies installiert hikari, ein Design für den Videoplayer mpv, nur für Ihren macOS-Benutzer (ohne Administratorpasswort).\n\nWenn dieser Mac noch kein mpv hat, wird auch mpv.app, die offizielle Version von mpv, in den Ordner „Programme“ Ihres Benutzerordners heruntergeladen. Wenn Sie bereits mpv verwenden (Homebrew, MacPorts oder mpv.app), wird hikari zu diesem hinzugefügt.\n\nEine Internetverbindung ist nötig: Die Teile, auf denen hikari aufbaut (uosc oder suji, thumbfast und Anime4K), werden während der Installation heruntergeladen.\n\nUm suji statt uosc zu verwenden oder Videos nicht mit hikari zu öffnen, klicken Sie im Schritt „Installationstyp“ auf „Anpassen“.
-choice_uosc_desc=uosc (empfohlen): Bedienelemente, Zeitleiste und Menüs von uosc, mit den Schaltflächen von hikari. Die übliche Wahl.
-choice_suji_desc=suji: die eigene Oberfläche von hikari, statt uosc: die Schaltflächen von hikari in ihrer Bedienleiste.
-choice_videos=Videos mit hikari öffnen
-choice_videos_desc=mpv wird zum Programm, das Videodateien (mkv, mp4, avi …) per Doppelklick öffnet. Sie können das später im Finder ändern („Informationen“, „Öffnen mit“).
+welcome=Dies installiert hikari, ein Design für den Videoplayer mpv, nur für Ihren macOS-Benutzer (ohne Administratorpasswort).\n\nWenn dieser Mac noch kein mpv hat, wird auch mpv.app, die offizielle Version von mpv, in den Ordner „Programme“ Ihres Benutzerordners heruntergeladen. Wenn Sie bereits mpv verwenden (Homebrew, MacPorts oder mpv.app), wird hikari zu diesem hinzugefügt.\n\nEine Internetverbindung ist nötig: Die Teile, auf denen hikari aufbaut (uosc oder suji, thumbfast und Anime4K), werden während der Installation heruntergeladen.\n\nWährend der Installation fragt es, welche Oberfläche verwendet werden soll (uosc oder suji) und ob Videos mit hikari geöffnet werden sollen.
+interface=Oberfläche: die Bedienelemente über dem Video.\n\nuosc (empfohlen): Bedienelemente, Zeitleiste und Menüs von uosc, mit den Schaltflächen von hikari. Die übliche Wahl.\n\nsuji: die eigene Oberfläche von hikari, statt uosc: die Schaltflächen von hikari in ihrer Bedienleiste.
+videos=Videos mit hikari öffnen?\n\nmpv wird zum Programm, das Videodateien (mkv, mp4, avi …) per Doppelklick öffnet. Sie können das später im Finder ändern („Informationen“, „Öffnen mit“).
+button_cancel=Abbrechen
+button_yes=Ja
+button_no=Nein
+button_ok=OK
 done=hikari ist installiert. Öffnen Sie ein Video mit mpv, um es zu sehen.
+cancelled=Die Installation wurde abgebrochen. Es wurde nichts geändert.
 see_log=Die Details der Installation stehen in %s.
 done_videos_no_app=Ihr mpv hat kein Programm im Ordner „Programme“ (es ist das mpv von Homebrew oder MacPorts), daher wurden Videodateien nicht damit verknüpft.
 done_videos_failed=Videodateien konnten nicht mit mpv verknüpft werden. Sie können das im Finder tun: „Informationen“ eines Videos, „Öffnen mit“, mpv, „Alle ändern“.
@@ -87,12 +102,15 @@ need_macos=Dieses Installationsprogramm benötigt macOS 15 oder neuer. Installie
 download_failed=mpv konnte nicht von seiner offiziellen Veröffentlichung heruntergeladen werden, oder die Datei war nicht die erwartete. Es wurde nichts geändert. Prüfen Sie die Internetverbindung und versuchen Sie es erneut. Die Details stehen in %s.
 
 [fr]
-welcome=Ceci installe hikari, un thème pour le lecteur vidéo mpv, pour votre utilisateur macOS uniquement (sans mot de passe administrateur).\n\nSi ce Mac n'a pas encore mpv, mpv.app, la version officielle de mpv, est aussi téléchargé dans le dossier Applications de votre dossier de départ. Si vous utilisez déjà mpv (Homebrew, MacPorts ou mpv.app), hikari est ajouté à celui-ci.\n\nUne connexion à Internet est nécessaire : les éléments sur lesquels hikari repose (uosc ou suji, thumbfast et Anime4K) sont téléchargés pendant l'installation.\n\nPour utiliser suji à la place d'uosc, ou pour ne pas ouvrir les vidéos avec hikari, cliquez sur Personnaliser à l'étape Type d'installation.
-choice_uosc_desc=uosc (recommandée) : les commandes, la barre de progression et les menus d'uosc, avec les boutons de hikari. Le choix habituel.
-choice_suji_desc=suji : l'interface propre à hikari, à la place d'uosc : les boutons de hikari dans sa rangée de commandes.
-choice_videos=Ouvrir les vidéos avec hikari
-choice_videos_desc=mpv devient l'app qui ouvre les fichiers vidéo (mkv, mp4, avi...) par un double-clic. Vous pourrez le changer plus tard dans le Finder (Lire les informations, Ouvrir avec).
+welcome=Ceci installe hikari, un thème pour le lecteur vidéo mpv, pour votre utilisateur macOS uniquement (sans mot de passe administrateur).\n\nSi ce Mac n'a pas encore mpv, mpv.app, la version officielle de mpv, est aussi téléchargé dans le dossier Applications de votre dossier de départ. Si vous utilisez déjà mpv (Homebrew, MacPorts ou mpv.app), hikari est ajouté à celui-ci.\n\nUne connexion à Internet est nécessaire : les éléments sur lesquels hikari repose (uosc ou suji, thumbfast et Anime4K) sont téléchargés pendant l'installation.\n\nPendant l'installation, il demande quelle interface utiliser (uosc ou suji) et s'il faut ouvrir les vidéos avec hikari.
+interface=Interface : les commandes affichées sur la vidéo.\n\nuosc (recommandée) : les commandes, la barre de progression et les menus d'uosc, avec les boutons de hikari. Le choix habituel.\n\nsuji : l'interface propre à hikari, à la place d'uosc : les boutons de hikari dans sa rangée de commandes.
+videos=Ouvrir les vidéos avec hikari ?\n\nmpv devient l'app qui ouvre les fichiers vidéo (mkv, mp4, avi...) par un double-clic. Vous pourrez le changer plus tard dans le Finder (Lire les informations, Ouvrir avec).
+button_cancel=Annuler
+button_yes=Oui
+button_no=Non
+button_ok=OK
 done=hikari est installé. Ouvrez une vidéo avec mpv pour le voir.
+cancelled=L'installation a été annulée. Rien n'a été modifié.
 see_log=Les détails de l'installation sont dans %s.
 done_videos_no_app=Votre mpv n'a pas d'app dans Applications (c'est le mpv de Homebrew ou de MacPorts) : les fichiers vidéo n'ont donc pas été associés à lui.
 done_videos_failed=Les fichiers vidéo n'ont pas pu être associés à mpv. Vous pouvez le faire dans le Finder : Lire les informations d'une vidéo, Ouvrir avec, mpv, Tout modifier.
@@ -102,12 +120,15 @@ need_macos=Ce programme d'installation nécessite macOS 15 ou ultérieur. Sur un
 download_failed=mpv n'a pas pu être téléchargé depuis sa publication officielle, ou le fichier n'était pas celui attendu. Rien n'a été modifié. Vérifiez la connexion à Internet et réessayez. Les détails sont dans %s.
 
 [it]
-welcome=Questo installa hikari, un tema per il lettore video mpv, solo per il tuo utente di macOS (senza password di amministratore).\n\nSe questo Mac non ha ancora mpv, scarica anche mpv.app, la versione ufficiale di mpv, nella cartella Applicazioni della tua cartella Inizio. Se usi già mpv (Homebrew, MacPorts o mpv.app), hikari viene aggiunto a quello.\n\nServe una connessione a internet: le parti su cui si basa hikari (uosc o suji, thumbfast e Anime4K) vengono scaricate durante l'installazione.\n\nPer usare suji al posto di uosc, o per non aprire i video con hikari, fai clic su Personalizza nel passaggio Tipo di installazione.
-choice_uosc_desc=uosc (consigliata): i controlli, la barra di avanzamento e i menu di uosc, con i pulsanti di hikari. La scelta abituale.
-choice_suji_desc=suji: l'interfaccia propria di hikari, al posto di uosc: i pulsanti di hikari nella sua fila di controlli.
-choice_videos=Aprire i video con hikari
-choice_videos_desc=mpv diventa l'app che apre i file video (mkv, mp4, avi...) con un doppio clic. Puoi cambiarlo più tardi nel Finder (Ottieni informazioni, Apri con).
+welcome=Questo installa hikari, un tema per il lettore video mpv, solo per il tuo utente di macOS (senza password di amministratore).\n\nSe questo Mac non ha ancora mpv, scarica anche mpv.app, la versione ufficiale di mpv, nella cartella Applicazioni della tua cartella Inizio. Se usi già mpv (Homebrew, MacPorts o mpv.app), hikari viene aggiunto a quello.\n\nServe una connessione a internet: le parti su cui si basa hikari (uosc o suji, thumbfast e Anime4K) vengono scaricate durante l'installazione.\n\nDurante l'installazione chiede quale interfaccia usare (uosc o suji) e se aprire i video con hikari.
+interface=Interfaccia: i controlli disegnati sul video.\n\nuosc (consigliata): i controlli, la barra di avanzamento e i menu di uosc, con i pulsanti di hikari. La scelta abituale.\n\nsuji: l'interfaccia propria di hikari, al posto di uosc: i pulsanti di hikari nella sua fila di controlli.
+videos=Aprire i video con hikari?\n\nmpv diventa l'app che apre i file video (mkv, mp4, avi...) con un doppio clic. Puoi cambiarlo più tardi nel Finder (Ottieni informazioni, Apri con).
+button_cancel=Annulla
+button_yes=Sì
+button_no=No
+button_ok=OK
 done=hikari è installato. Apri un video con mpv per vederlo.
+cancelled=L'installazione è stata annullata. Non è stato cambiato nulla.
 see_log=I dettagli dell'installazione sono in %s.
 done_videos_no_app=Il tuo mpv non ha un'app in Applicazioni (è l'mpv di Homebrew o di MacPorts), quindi i file video non sono stati associati a esso.
 done_videos_failed=Non è stato possibile associare i file video a mpv. Puoi farlo nel Finder: Ottieni informazioni su un video, Apri con, mpv, Modifica tutto.
@@ -117,12 +138,15 @@ need_macos=Questo programma di installazione richiede macOS 15 o successivo. Su 
 download_failed=Non è stato possibile scaricare mpv dalla sua pubblicazione ufficiale, oppure il file non era quello previsto. Non è stato cambiato nulla. Controlla la connessione a internet e riprova. I dettagli sono in %s.
 
 [pl]
-welcome=To instaluje hikari, motyw odtwarzacza wideo mpv, tylko dla twojego użytkownika macOS (bez hasła administratora).\n\nJeśli ten Mac nie ma jeszcze mpv, pobiera też mpv.app, oficjalną wersję mpv, do folderu Aplikacje twojego folderu domowego. Jeśli już używasz mpv (Homebrew, MacPorts lub mpv.app), hikari zostanie dodany do niego.\n\nPotrzebne jest połączenie z internetem: części, na których opiera się hikari (uosc albo suji, thumbfast i Anime4K), są pobierane w trakcie instalacji.\n\nAby używać suji zamiast uosc albo nie otwierać filmów w hikari, kliknij Dostosuj w kroku Typ instalacji.
-choice_uosc_desc=uosc (zalecany): elementy sterowania, oś czasu i menu uosc z przyciskami hikari. Zwykły wybór.
-choice_suji_desc=suji: własny interfejs hikari, zamiast uosc: przyciski hikari w jego pasku sterowania.
-choice_videos=Otwieraj filmy w hikari
-choice_videos_desc=mpv stanie się aplikacją, która otwiera pliki wideo (mkv, mp4, avi...) po dwukrotnym kliknięciu. Możesz to później zmienić w Finderze (Pokaż info, Otwórz za pomocą).
+welcome=To instaluje hikari, motyw odtwarzacza wideo mpv, tylko dla twojego użytkownika macOS (bez hasła administratora).\n\nJeśli ten Mac nie ma jeszcze mpv, pobiera też mpv.app, oficjalną wersję mpv, do folderu Aplikacje twojego folderu domowego. Jeśli już używasz mpv (Homebrew, MacPorts lub mpv.app), hikari zostanie dodany do niego.\n\nPotrzebne jest połączenie z internetem: części, na których opiera się hikari (uosc albo suji, thumbfast i Anime4K), są pobierane w trakcie instalacji.\n\nPodczas instalacji pyta, którego interfejsu używać (uosc czy suji) i czy otwierać filmy w hikari.
+interface=Interfejs: elementy sterowania wyświetlane na wideo.\n\nuosc (zalecany): elementy sterowania, oś czasu i menu uosc z przyciskami hikari. Zwykły wybór.\n\nsuji: własny interfejs hikari, zamiast uosc: przyciski hikari w jego pasku sterowania.
+videos=Otwierać filmy w hikari?\n\nmpv stanie się aplikacją, która otwiera pliki wideo (mkv, mp4, avi...) po dwukrotnym kliknięciu. Możesz to później zmienić w Finderze (Pokaż info, Otwórz za pomocą).
+button_cancel=Anuluj
+button_yes=Tak
+button_no=Nie
+button_ok=OK
 done=hikari jest zainstalowany. Otwórz film w mpv, aby go zobaczyć.
+cancelled=Instalacja została anulowana. Nic nie zostało zmienione.
 see_log=Szczegóły instalacji są w %s.
 done_videos_no_app=Twój mpv nie ma aplikacji w folderze Aplikacje (to mpv z Homebrew lub MacPorts), więc pliki wideo nie zostały z nim powiązane.
 done_videos_failed=Nie udało się powiązać plików wideo z mpv. Możesz to zrobić w Finderze: Pokaż info dla filmu, Otwórz za pomocą, mpv, Zmień wszystkie.
@@ -132,12 +156,15 @@ need_macos=Ten instalator wymaga systemu macOS 15 lub nowszego. Na starszym macO
 download_failed=Nie udało się pobrać mpv z jego oficjalnego wydania albo plik nie był tym oczekiwanym. Nic nie zostało zmienione. Sprawdź połączenie z internetem i spróbuj ponownie. Szczegóły są w %s.
 
 [ro]
-welcome=Aceasta instalează hikari, o temă pentru playerul video mpv, doar pentru utilizatorul tău de macOS (fără parolă de administrator).\n\nDacă acest Mac nu are încă mpv, descarcă și mpv.app, versiunea oficială a mpv, în dosarul Aplicații din dosarul tău de pornire. Dacă folosești deja mpv (Homebrew, MacPorts sau mpv.app), hikari este adăugat la acesta.\n\nEste nevoie de o conexiune la internet: componentele pe care se bazează hikari (uosc sau suji, thumbfast și Anime4K) sunt descărcate în timpul instalării.\n\nPentru a folosi suji în locul uosc sau pentru a nu deschide videoclipurile cu hikari, fă clic pe Personalizează la pasul Tip instalare.
-choice_uosc_desc=uosc (recomandată): comenzile, bara de timp și meniurile uosc, cu butoanele hikari. Alegerea obișnuită.
-choice_suji_desc=suji: interfața proprie a hikari, în locul uosc: butoanele hikari în rândul său de comenzi.
-choice_videos=Deschide videoclipurile cu hikari
-choice_videos_desc=mpv devine aplicația care deschide fișierele video (mkv, mp4, avi...) cu dublu clic. Poți schimba asta mai târziu în Finder (Obține informații, Deschide cu).
+welcome=Aceasta instalează hikari, o temă pentru playerul video mpv, doar pentru utilizatorul tău de macOS (fără parolă de administrator).\n\nDacă acest Mac nu are încă mpv, descarcă și mpv.app, versiunea oficială a mpv, în dosarul Aplicații din dosarul tău de pornire. Dacă folosești deja mpv (Homebrew, MacPorts sau mpv.app), hikari este adăugat la acesta.\n\nEste nevoie de o conexiune la internet: componentele pe care se bazează hikari (uosc sau suji, thumbfast și Anime4K) sunt descărcate în timpul instalării.\n\nÎn timpul instalării întreabă ce interfață să folosească (uosc sau suji) și dacă să deschidă videoclipurile cu hikari.
+interface=Interfață: comenzile afișate peste video.\n\nuosc (recomandată): comenzile, bara de timp și meniurile uosc, cu butoanele hikari. Alegerea obișnuită.\n\nsuji: interfața proprie a hikari, în locul uosc: butoanele hikari în rândul său de comenzi.
+videos=Deschizi videoclipurile cu hikari?\n\nmpv devine aplicația care deschide fișierele video (mkv, mp4, avi...) cu dublu clic. Poți schimba asta mai târziu în Finder (Obține informații, Deschide cu).
+button_cancel=Anulează
+button_yes=Da
+button_no=Nu
+button_ok=OK
 done=hikari este instalat. Deschide un video cu mpv ca să-l vezi.
+cancelled=Instalarea a fost anulată. Nu s-a schimbat nimic.
 see_log=Detaliile instalării sunt în %s.
 done_videos_no_app=mpv-ul tău nu are o aplicație în Aplicații (este mpv-ul din Homebrew sau MacPorts), așa că fișierele video nu au fost asociate cu el.
 done_videos_failed=Fișierele video nu au putut fi asociate cu mpv. Poți face asta în Finder: Obține informații pentru un video, Deschide cu, mpv, Modifică tot.
@@ -147,12 +174,15 @@ need_macos=Acest program de instalare necesită macOS 15 sau o versiune ulterioa
 download_failed=mpv nu a putut fi descărcat din versiunea sa oficială sau fișierul nu era cel așteptat. Nu s-a schimbat nimic. Verifică conexiunea la internet și încearcă din nou. Detaliile sunt în %s.
 
 [ru]
-welcome=Будет установлен hikari, тема для видеоплеера mpv, только для вашего пользователя macOS (без пароля администратора).\n\nЕсли на этом Mac ещё нет mpv, в папку «Программы» вашей домашней папки также будет загружен mpv.app, официальная сборка mpv. Если вы уже пользуетесь mpv (Homebrew, MacPorts или mpv.app), hikari будет добавлен к нему.\n\nНужно подключение к интернету: компоненты, на которых основан hikari (uosc или suji, thumbfast и Anime4K), загружаются во время установки.\n\nЧтобы использовать suji вместо uosc или не открывать видео в hikari, нажмите «Настроить» на шаге «Тип установки».
-choice_uosc_desc=uosc (рекомендуется): элементы управления, шкала времени и меню uosc с кнопками hikari. Обычный выбор.
-choice_suji_desc=suji: собственный интерфейс hikari, вместо uosc: кнопки hikari в его панели управления.
-choice_videos=Открывать видео в hikari
-choice_videos_desc=mpv станет программой, которая открывает видеофайлы (mkv, mp4, avi...) по двойному щелчку. Позже это можно изменить в Finder («Свойства», «Открывать в программе»).
+welcome=Будет установлен hikari, тема для видеоплеера mpv, только для вашего пользователя macOS (без пароля администратора).\n\nЕсли на этом Mac ещё нет mpv, в папку «Программы» вашей домашней папки также будет загружен mpv.app, официальная сборка mpv. Если вы уже пользуетесь mpv (Homebrew, MacPorts или mpv.app), hikari будет добавлен к нему.\n\nНужно подключение к интернету: компоненты, на которых основан hikari (uosc или suji, thumbfast и Anime4K), загружаются во время установки.\n\nВо время установки он спросит, какой интерфейс использовать (uosc или suji) и открывать ли видео в hikari.
+interface=Интерфейс: элементы управления поверх видео.\n\nuosc (рекомендуется): элементы управления, шкала времени и меню uosc с кнопками hikari. Обычный выбор.\n\nsuji: собственный интерфейс hikari, вместо uosc: кнопки hikari в его панели управления.
+videos=Открывать видео в hikari?\n\nmpv станет программой, которая открывает видеофайлы (mkv, mp4, avi...) по двойному щелчку. Позже это можно изменить в Finder («Свойства», «Открывать в программе»).
+button_cancel=Отменить
+button_yes=Да
+button_no=Нет
+button_ok=OK
 done=hikari установлен. Откройте видео в mpv, чтобы увидеть его.
+cancelled=Установка отменена. Ничего не изменено.
 see_log=Подробности установки в %s.
 done_videos_no_app=У вашего mpv нет программы в папке «Программы» (это mpv из Homebrew или MacPorts), поэтому видеофайлы не связаны с ним.
 done_videos_failed=Не удалось связать видеофайлы с mpv. Это можно сделать в Finder: «Свойства» видео, «Открывать в программе», mpv, «Изменить все».
@@ -162,12 +192,15 @@ need_macos=Для этого установщика нужна macOS 15 или �
 download_failed=Не удалось загрузить mpv с его официальной страницы выпуска, или файл оказался не тем, что ожидался. Ничего не изменено. Проверьте подключение к интернету и повторите попытку. Подробности в %s.
 
 [tr]
-welcome=Bu, mpv video oynatıcısı için bir tema olan hikari'yi yalnızca macOS kullanıcınız için kurar (yönetici parolası gerekmez).\n\nBu Mac'te henüz mpv yoksa, mpv'nin resmî derlemesi olan mpv.app'i de ana klasörünüzdeki Uygulamalar klasörüne indirir. Zaten mpv kullanıyorsanız (Homebrew, MacPorts veya mpv.app), hikari ona eklenir.\n\nİnternet bağlantısı gerekir: hikari'nin dayandığı parçalar (uosc ya da suji, thumbfast ve Anime4K) kurulum sırasında indirilir.\n\nuosc yerine suji kullanmak ya da videoları hikari ile açmamak için Yükleme Türü adımında Özelleştir'i tıklayın.
-choice_uosc_desc=uosc (önerilen): hikari düğmeleriyle uosc'un denetimleri, zaman çizelgesi ve menüleri. Olağan seçim.
-choice_suji_desc=suji: uosc yerine hikari'nin kendi arayüzü: hikari düğmeleri onun denetim satırında.
-choice_videos=Videoları hikari ile aç
-choice_videos_desc=mpv, video dosyalarını (mkv, mp4, avi...) çift tıklayınca açan uygulama olur. Bunu daha sonra Finder'da değiştirebilirsiniz (Bilgi Al, Birlikte Aç).
+welcome=Bu, mpv video oynatıcısı için bir tema olan hikari'yi yalnızca macOS kullanıcınız için kurar (yönetici parolası gerekmez).\n\nBu Mac'te henüz mpv yoksa, mpv'nin resmî derlemesi olan mpv.app'i de ana klasörünüzdeki Uygulamalar klasörüne indirir. Zaten mpv kullanıyorsanız (Homebrew, MacPorts veya mpv.app), hikari ona eklenir.\n\nİnternet bağlantısı gerekir: hikari'nin dayandığı parçalar (uosc ya da suji, thumbfast ve Anime4K) kurulum sırasında indirilir.\n\nKurulum sırasında hangi arayüzün kullanılacağını (uosc veya suji) ve videoların hikari ile açılıp açılmayacağını sorar.
+interface=Arayüz: videonun üzerinde çizilen denetimler.\n\nuosc (önerilen): hikari düğmeleriyle uosc'un denetimleri, zaman çizelgesi ve menüleri. Olağan seçim.\n\nsuji: uosc yerine hikari'nin kendi arayüzü: hikari düğmeleri onun denetim satırında.
+videos=Videolar hikari ile açılsın mı?\n\nmpv, video dosyalarını (mkv, mp4, avi...) çift tıklayınca açan uygulama olur. Bunu daha sonra Finder'da değiştirebilirsiniz (Bilgi Al, Birlikte Aç).
+button_cancel=Vazgeç
+button_yes=Evet
+button_no=Hayır
+button_ok=Tamam
 done=hikari kuruldu. Görmek için bir videoyu mpv ile açın.
+cancelled=Kurulum iptal edildi. Hiçbir şey değiştirilmedi.
 see_log=Kurulumun ayrıntıları %s içinde.
 done_videos_no_app=mpv'nizin Uygulamalar'da bir uygulaması yok (Homebrew ya da MacPorts mpv'si), bu yüzden video dosyaları onunla açılacak şekilde ayarlanmadı.
 done_videos_failed=Video dosyaları mpv ile açılacak şekilde ayarlanamadı. Bunu Finder'da yapabilirsiniz: bir videoda Bilgi Al, Birlikte Aç, mpv, Tümünü Değiştir.
@@ -177,12 +210,15 @@ need_macos=Bu yükleyici macOS 15 veya sonrasını gerektirir. Daha eski bir mac
 download_failed=mpv resmî sürümünden indirilemedi ya da dosya beklenen dosya değildi. Hiçbir şey değiştirilmedi. İnternet bağlantısını denetleyin ve yeniden deneyin. Ayrıntılar %s içinde.
 
 [uk]
-welcome=Буде встановлено hikari, тему для відеоплеєра mpv, лише для вашого користувача macOS (без пароля адміністратора).\n\nЯкщо на цьому Mac ще немає mpv, у папку «Програми» вашої домашньої папки також буде завантажено mpv.app, офіційну збірку mpv. Якщо ви вже користуєтеся mpv (Homebrew, MacPorts або mpv.app), hikari буде додано до нього.\n\nПотрібне з'єднання з інтернетом: складники, на яких побудовано hikari (uosc або suji, thumbfast і Anime4K), завантажуються під час встановлення.\n\nЩоб використовувати suji замість uosc або не відкривати відео в hikari, натисніть «Налаштувати» на кроці «Тип інсталяції».
-choice_uosc_desc=uosc (рекомендовано): елементи керування, шкала часу та меню uosc з кнопками hikari. Звичайний вибір.
-choice_suji_desc=suji: власний інтерфейс hikari, замість uosc: кнопки hikari в його панелі керування.
-choice_videos=Відкривати відео в hikari
-choice_videos_desc=mpv стане програмою, яка відкриває відеофайли (mkv, mp4, avi...) подвійним клацанням. Пізніше це можна змінити у Finder («Отримати інформацію», «Відкривати за допомогою»).
+welcome=Буде встановлено hikari, тему для відеоплеєра mpv, лише для вашого користувача macOS (без пароля адміністратора).\n\nЯкщо на цьому Mac ще немає mpv, у папку «Програми» вашої домашньої папки також буде завантажено mpv.app, офіційну збірку mpv. Якщо ви вже користуєтеся mpv (Homebrew, MacPorts або mpv.app), hikari буде додано до нього.\n\nПотрібне з'єднання з інтернетом: складники, на яких побудовано hikari (uosc або suji, thumbfast і Anime4K), завантажуються під час встановлення.\n\nПід час інсталяції він запитає, який інтерфейс використовувати (uosc чи suji) і чи відкривати відео в hikari.
+interface=Інтерфейс: елементи керування поверх відео.\n\nuosc (рекомендовано): елементи керування, шкала часу та меню uosc з кнопками hikari. Звичайний вибір.\n\nsuji: власний інтерфейс hikari, замість uosc: кнопки hikari в його панелі керування.
+videos=Відкривати відео в hikari?\n\nmpv стане програмою, яка відкриває відеофайли (mkv, mp4, avi...) подвійним клацанням. Пізніше це можна змінити у Finder («Отримати інформацію», «Відкривати за допомогою»).
+button_cancel=Скасувати
+button_yes=Так
+button_no=Ні
+button_ok=OK
 done=hikari встановлено. Відкрийте відео в mpv, щоб побачити його.
+cancelled=Інсталяцію скасовано. Нічого не змінено.
 see_log=Подробиці інсталяції в %s.
 done_videos_no_app=Ваш mpv не має програми в папці «Програми» (це mpv з Homebrew або MacPorts), тому відеофайли не пов'язано з ним.
 done_videos_failed=Не вдалося пов'язати відеофайли з mpv. Це можна зробити у Finder: «Отримати інформацію» про відео, «Відкривати за допомогою», mpv, «Змінити все».
@@ -192,12 +228,15 @@ need_macos=Для цього інсталятора потрібна macOS 15 а
 download_failed=Не вдалося завантажити mpv з його офіційного випуску, або файл виявився не тим, що очікувався. Нічого не змінено. Перевірте з'єднання з інтернетом і спробуйте ще раз. Подробиці в %s.
 
 [zh-Hans]
-welcome=这将为你的 macOS 用户安装 hikari（mpv 视频播放器的主题），无需管理员密码。\n\n如果这台 Mac 还没有 mpv，也会把 mpv 的官方版本 mpv.app 下载到你的个人文件夹中的“应用程序”文件夹。如果你已经在用 mpv（Homebrew、MacPorts 或 mpv.app），hikari 会添加到那个 mpv。\n\n需要联网：hikari 所依赖的组件（uosc 或 suji、thumbfast 和 Anime4K）会在安装时下载。\n\n如需使用 suji 代替 uosc，或不用 hikari 打开视频，请在“安装类型”步骤中点按“自定”。
-choice_uosc_desc=uosc（推荐）：uosc 的控件、时间轴和菜单，带有 hikari 的按钮。常用选择。
-choice_suji_desc=suji：hikari 自己的界面，代替 uosc：hikari 的按钮位于其控制栏中。
-choice_videos=用 hikari 打开视频
-choice_videos_desc=mpv 将成为双击视频文件（mkv、mp4、avi……）时打开它们的应用。之后可以在访达中更改（显示简介，打开方式）。
+welcome=这将为你的 macOS 用户安装 hikari（mpv 视频播放器的主题），无需管理员密码。\n\n如果这台 Mac 还没有 mpv，也会把 mpv 的官方版本 mpv.app 下载到你的个人文件夹中的“应用程序”文件夹。如果你已经在用 mpv（Homebrew、MacPorts 或 mpv.app），hikari 会添加到那个 mpv。\n\n需要联网：hikari 所依赖的组件（uosc 或 suji、thumbfast 和 Anime4K）会在安装时下载。\n\n安装过程中会询问使用哪个界面（uosc 或 suji），以及是否用 hikari 打开视频。
+interface=界面：显示在视频上的控件。\n\nuosc（推荐）：uosc 的控件、时间轴和菜单，带有 hikari 的按钮。常用选择。\n\nsuji：hikari 自己的界面，代替 uosc：hikari 的按钮位于其控制栏中。
+videos=用 hikari 打开视频？\n\nmpv 将成为双击视频文件（mkv、mp4、avi……）时打开它们的应用。之后可以在访达中更改（显示简介，打开方式）。
+button_cancel=取消
+button_yes=是
+button_no=否
+button_ok=好
 done=hikari 已安装。用 mpv 打开一个视频即可看到。
+cancelled=安装已取消。没有做任何更改。
 see_log=安装的详细信息在 %s 中。
 done_videos_no_app=你的 mpv 在“应用程序”中没有应用（它是 Homebrew 或 MacPorts 的 mpv），因此没有设置用它打开视频文件。
 done_videos_failed=无法设置用 mpv 打开视频文件。你可以在访达中设置：对视频“显示简介”，“打开方式”，选择 mpv，“全部更改”。
@@ -207,12 +246,15 @@ need_macos=此安装器需要 macOS 15 或更高版本。在较旧的 macOS 上�
 download_failed=无法从 mpv 的官方发布下载 mpv，或者文件不是预期的文件。没有做任何更改。请检查网络连接后重试。详细信息在 %s 中。
 
 [zh-Hant]
-welcome=這會為你的 macOS 使用者安裝 hikari（mpv 影片播放器的主題），不需要管理者密碼。\n\n如果這台 Mac 還沒有 mpv，也會把 mpv 的官方版本 mpv.app 下載到你的個人專屬檔案夾中的「應用程式」檔案夾。如果你已經在用 mpv（Homebrew、MacPorts 或 mpv.app），hikari 會加入那個 mpv。\n\n需要連上網路：hikari 所依賴的元件（uosc 或 suji、thumbfast 和 Anime4K）會在安裝時下載。\n\n如需使用 suji 取代 uosc，或不用 hikari 開啟影片，請在「安裝類型」步驟中按一下「自訂」。
-choice_uosc_desc=uosc（建議）：uosc 的控制項、時間軸和選單，附有 hikari 的按鈕。常用選擇。
-choice_suji_desc=suji：hikari 自己的介面，取代 uosc：hikari 的按鈕位於其控制列中。
-choice_videos=用 hikari 開啟影片
-choice_videos_desc=mpv 將成為按兩下影片檔（mkv、mp4、avi⋯）時開啟它們的 App。之後可以在 Finder 中更改（取得資訊，打開檔案的應用程式）。
+welcome=這會為你的 macOS 使用者安裝 hikari（mpv 影片播放器的主題），不需要管理者密碼。\n\n如果這台 Mac 還沒有 mpv，也會把 mpv 的官方版本 mpv.app 下載到你的個人專屬檔案夾中的「應用程式」檔案夾。如果你已經在用 mpv（Homebrew、MacPorts 或 mpv.app），hikari 會加入那個 mpv。\n\n需要連上網路：hikari 所依賴的元件（uosc 或 suji、thumbfast 和 Anime4K）會在安裝時下載。\n\n安裝過程中會詢問使用哪個介面（uosc 或 suji），以及是否用 hikari 開啟影片。
+interface=介面：顯示在影片上的控制項。\n\nuosc（建議）：uosc 的控制項、時間軸和選單，附有 hikari 的按鈕。常用選擇。\n\nsuji：hikari 自己的介面，取代 uosc：hikari 的按鈕位於其控制列中。
+videos=用 hikari 開啟影片？\n\nmpv 將成為按兩下影片檔（mkv、mp4、avi⋯）時開啟它們的 App。之後可以在 Finder 中更改（取得資訊，打開檔案的應用程式）。
+button_cancel=取消
+button_yes=是
+button_no=否
+button_ok=好
 done=hikari 已安裝。用 mpv 開啟一部影片即可看到。
+cancelled=安裝已取消。沒有做任何更改。
 see_log=安裝的詳細資訊在 %s 中。
 done_videos_no_app=你的 mpv 在「應用程式」中沒有 App（它是 Homebrew 或 MacPorts 的 mpv），因此沒有設定用它開啟影片檔。
 done_videos_failed=無法設定用 mpv 開啟影片檔。你可以在 Finder 中設定：對影片「取得資訊」，「打開檔案的應用程式」，選擇 mpv，「全部更改」。

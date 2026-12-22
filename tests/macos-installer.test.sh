@@ -152,7 +152,31 @@ REAL_FIND="$(command -v find)"
 export REAL_FIND
 stub find 'if [ "$2" = -xattrname ]; then echo "find $*" >>"$FAKE_LOG/calls"; for n in $FAKE_QUARANTINED; do "$REAL_FIND" "$1" -name "$n" -print0; done; exit 0; fi
 exec "$REAL_FIND" "$@"'
-stub osascript 'echo "osascript $*" >>"$FAKE_LOG/calls"; exit "${FAKE_OSA_EXIT:-0}"'
+# osascript: a question ("-- question") gets the next line of $FAKE_LOG/answers:
+# a button, CANCEL (the user cancelled) or NOGUI (no window session, also when
+# there are no answers left), and its last argument (the default button) goes
+# to $FAKE_LOG/defaults; anything else exits FAKE_OSA_EXIT.
+stub osascript 'echo "osascript $*" >>"$FAKE_LOG/calls"
+case "$*" in
+    *"-- question"*)
+        for d; do :; done
+        echo "$d" >>"$FAKE_LOG/defaults"
+        a=$(head -n 1 "$FAKE_LOG/answers" 2>/dev/null)
+        [ ! -f "$FAKE_LOG/answers" ] || sed -i.bak 1d "$FAKE_LOG/answers"
+        case $a in
+            CANCEL) echo "execution error: User canceled. (-128)" >&2; exit 1 ;;
+            "" | NOGUI) echo "execution error: no window session (-1)" >&2; exit 1 ;;
+        esac
+        printf "%s\n" "$a" ;;
+    *) exit "${FAKE_OSA_EXIT:-0}" ;;
+esac'
+# stat -f %Su /dev/console: the user at the Mac's screen, FAKE_CONSOLE (this
+# user, unless a test says otherwise).
+me="$(id -un)"
+REAL_STAT="$(command -v stat)"
+export REAL_STAT
+stub stat 'if [ "$*" = "-f %Su /dev/console" ]; then printf "%s\n" "$FAKE_CONSOLE"; exit 0; fi
+exec "$REAL_STAT" "$@"'
 REAL_TAR="$(command -v tar)"
 export REAL_TAR
 stub tar 'echo "tar $*" >>"$FAKE_LOG/calls"; exec "$REAL_TAR" "$@"'
@@ -167,6 +191,7 @@ fresh() {
     : >"$tmp/log/calls"
     export FAKE_MACOS=15.2 FAKE_ARM64=1 FAKE_LANGS='en-US' FAKE_LOG="$tmp/log" FAKE_ZIP="$tmp/mpv-good.zip"
     unset FAKE_PGREP FAKE_OSA_EXIT FAKE_HIKARI_EXIT FAKE_CURL_EXIT FAKE_SHA FAKE_QUARANTINED HIKARI_INSTALLER_LANG
+    export FAKE_CONSOLE="$me"
 }
 # inst <args...>: install.sh as the postinstall runs it; OUT, ERR and CODE. The SHA256
 # it expects is that of FAKE_ZIP, or FAKE_SHA.
@@ -236,6 +261,23 @@ FAKE_MACOS='' inst check
 check 'check: no macOS version is refused' test "$CODE" == 3
 FAKE_ARM64=0 inst check
 check 'check: an Intel Mac passes (the package is for both)' test "$CODE" == 0
+
+# --- interface --------------------------------------------------------------------
+fresh
+inst interface
+check 'interface: uosc without hikari' test "$OUT" == uosc
+mkdir -p "$tmp/home/.config/mpv"
+printf 'hikari_version=1.0.0\r\ninterface=suji\r\n' >"$tmp/home/.config/mpv/hikari-installed.txt"
+inst interface
+check 'interface: suji from the record (CRLF too)' test "$OUT" == suji
+printf 'interface=other\n' >"$tmp/home/.config/mpv/hikari-installed.txt"
+inst interface
+check 'interface: anything else in the record -> uosc' test "$OUT" == uosc
+rm -rf "$tmp/home/.config/mpv"
+mkdir -p "$tmp/home/.mpv"
+printf 'interface=suji\n' >"$tmp/home/.mpv/hikari-installed.txt"
+inst interface
+check 'interface: ~/.mpv while ~/.config/mpv does not exist' test "$OUT" == suji
 
 # --- install: a Mac without mpv -------------------------------------------------------
 fresh
@@ -383,7 +425,7 @@ check 'mpv open: the mpv_running text' test "$ERR" == "$(sed -n 's/^mpv_running=
 check 'mpv open: nothing installed' test ! -e "$tmp/home/Applications"
 check 'mpv open: hikari.sh not run' test -z "$(hikari_calls)"
 check 'mpv open: the text in a critical dialog' grep -qF \
-    "display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 300 -e end run hikari $(sed -n 's/^mpv_running=//p' "$texts" | head -n 1)" <(calls)
+    "set ic to stop -e try -e set ic to (POSIX file (item 1 of argv)) as alias -e end try -e display dialog (item 2 of argv) with title \"hikari\" buttons {item 3 of argv} default button 1 with icon ic giving up after 300 -e end run $res/hikari.icns $(sed -n 's/^mpv_running=//p' "$texts" | head -n 1) OK" <(calls)
 
 fresh
 FAKE_MACOS=14.0 inst install uosc yes
@@ -398,7 +440,7 @@ check 'hikari.sh failed: the failed text with the log' test "$ERR" == \
 check 'hikari.sh failed: no done text' test -z "$OUT"
 check 'hikari.sh failed: the log says it' grep -qxF -- '--- hikari.sh exit code 1' "$logfile"
 check 'hikari.sh failed: videos not touched' test "$(calls | grep -c '^osascript -l JavaScript')" == 0
-check 'hikari.sh failed: a critical dialog' grep -qF 'as critical giving up after 300 -e end run hikari The install did not finish.' <(calls)
+check 'hikari.sh failed: a critical dialog' grep -qE "set ic to stop .* giving up after 300 -e end run $res/hikari\.icns The install did not finish\." <(calls)
 
 fresh
 FAKE_OSA_EXIT=1 inst install uosc yes
@@ -406,7 +448,8 @@ check 'video files not set: still exit 0' test "$CODE" == 0
 check 'video files not set: said so' test "$OUT" == \
     "$(sed -n 's/^done=//p' "$texts" | head -n 1)"$'\n\n'"$(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1)"
 check 'video files not set: in a dialog, not a critical one' grep -qF \
-    "as informational giving up after 300 -e end run hikari $(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1)" <(calls)
+    "giving up after 300 -e end run $res/hikari.icns $(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1) OK" <(calls)
+check 'video files not set: ... with the note icon as fallback, not stop' grep -qF 'set ic to note -e try' <(calls)
 
 # Quarantine on some files (not set by curl or unzip, but if it were): taken
 # off those, a read-only one too, which stays read-only.
@@ -470,50 +513,100 @@ for bad in 'install' 'install uosc' 'install other yes' 'install uosc maybe' 'in
 done
 check 'usage errors: nothing installed' test ! -e "$tmp/home/Applications"
 
+# --- install.sh pkg: the questions --------------------------------------------------
+# answers <line>...: what the user clicks in the next dialogs.
+answers() { printf '%s\n' "$@" >"$tmp/log/answers"; }
+question_calls() { calls | grep -c -- '-- question'; }
+fresh
+answers suji No
+inst pkg
+check 'pkg: exit 0' test "$CODE" == 0
+check 'pkg: two questions' test "$(question_calls)" == 2
+check 'pkg: the interface question, uosc by default, hikari icon' grep -qF \
+    "$res/hikari.icns $(HIKARI_INSTALLER_LANG=en bash "$res/install.sh" text interface | head -n 1)" <(calls)
+check 'pkg: suji installed' grep -qxF 'args=--install --yes --interface suji' "$tmp/log/hikari.sh"
+check 'pkg: No: video files not touched' test "$(calls | grep -c '^osascript -l JavaScript')" == 0
+check 'pkg: the log says it asked' grep -qxF 'asked in dialogs' "$logfile"
+check 'pkg: uosc the default without hikari' test "$(sed -n 1p "$tmp/log/defaults")" == uosc
+fresh
+mkdir -p "$tmp/home/.config/mpv"
+printf 'interface=suji\n' >"$tmp/home/.config/mpv/hikari-installed.txt"
+answers uosc Yes
+inst pkg
+check 'pkg: suji the default when hikari has suji' test "$(sed -n 1p "$tmp/log/defaults")" == suji
+check 'pkg: uosc chosen, installed' grep -qxF 'args=--install --yes --interface uosc' "$tmp/log/hikari.sh"
+check 'pkg: Yes: video files set' test "$(calls | grep -c '^osascript -l JavaScript')" == 1
+check 'pkg: the videos question, Yes by default' test "$(sed -n 2p "$tmp/log/defaults")" == Yes
+fresh
+answers CANCEL
+inst pkg
+check 'pkg: cancel on the first question: exit 4' test "$CODE" == 4
+check 'pkg: ... the cancelled text' test "$ERR" == "$(sed -n 's/^cancelled=//p' "$texts" | head -n 1)"
+check 'pkg: ... nothing installed, no log' test "$(hikari_calls)" == '' -a ! -e "$tmp/home/Applications" -a ! -e "$logfile"
+check 'pkg: ... no message dialog' test "$(calls | grep -c '^osascript' )" == 1
+fresh
+answers suji CANCEL
+inst pkg
+check 'pkg: cancel on the second question: exit 4, nothing installed' test "$CODE:$(hikari_calls)" == '4:'
+# No window session: as hikari.sh.
+fresh
+mkdir -p "$tmp/home/.config/mpv"
+printf 'interface=suji\n' >"$tmp/home/.config/mpv/hikari-installed.txt"
+answers NOGUI
+inst pkg
+check 'pkg: no window session: exit 0' test "$CODE" == 0
+check 'pkg: no window session: the interface hikari had' grep -qxF 'args=--install --yes --interface suji' "$tmp/log/hikari.sh"
+check 'pkg: no window session: video files not touched' test "$(calls | grep -c '^osascript -l JavaScript')" == 0
+check 'pkg: a failed dialog: the log says so' grep -qxF 'no answer to the dialog (it failed, or 10 minutes passed): as hikari.sh' "$logfile"
+fresh
+answers NOGUI
+FAKE_PGREP=0 inst pkg
+check 'pkg: no window session, mpv open: exit 3 without a message dialog' test "$CODE:$(calls | grep -c '^osascript -e on run argv -e activate')" == '3:0'
+fresh
+answers suji Yes
+FAKE_CONSOLE=someone-else inst pkg
+check 'pkg: another user at the screen: no questions' test "$(question_calls)" == 0
+check 'pkg: ... the log says no window session' grep -qxF 'no window session: as hikari.sh' "$logfile"
+check 'pkg: ... uosc, no videos' test "$(grep -c 'interface uosc' "$tmp/log/hikari.sh"):$(calls | grep -c '^osascript -l JavaScript')" == '1:0'
+fresh
+answers suji Yes
+COMMAND_LINE_INSTALL=1 inst pkg
+check 'pkg: the installer command: no questions' test "$(question_calls)" == 0
+inst pkg extra
+check 'pkg: an argument is a usage error' test "$CODE" == 2
+
 # --- installer/macos/postinstall ------------------------------------------------------
-# scripts/: what tools/build-macos-installer.sh puts in each package.
+# scripts/: what tools/build-macos-installer.sh puts in the package.
 scripts="$tmp/scripts"
 mkdir -p "$scripts"
 cp "$repo/installer/macos/postinstall" "$scripts/postinstall"
 cp -R "$res" "$scripts/hikari-installer"
-# post <choice.txt> [env...]: runs the postinstall as the Installer would.
+# post: runs the postinstall as the Installer would.
 post() {
-    local choice=$1
-    shift
-    printf '%s\n' "$choice" >"$scripts/hikari-installer/choice.txt"
     OUT="$(env HOME="$tmp/home" HIKARI_MAC_ROOT="$tmp/root" PATH="$stubs:$PATH" HIKARI_TEST_CURL="$stubs/curl" \
-        HIKARI_TEST_MPV_SHA256="$(sha "$FAKE_ZIP")" "$@" \
+        HIKARI_TEST_MPV_SHA256="$(sha "$FAKE_ZIP")" \
         "$test_bash" "$scripts/postinstall" "$tmp/pkg" "$tmp/home" / / 2>"$tmp/err")"
     CODE=$?
     ERR="$(cat "$tmp/err")"
 }
 fresh
-post 'suji no'
+answers suji No
+post
 check 'postinstall: exit 0' test "$CODE" == 0
-check 'postinstall: install.sh with its choice' grep -qxF 'args=--install --yes --interface suji' "$tmp/log/hikari.sh"
-check 'postinstall: no videos for "no"' test "$(calls | grep -c '^osascript -l JavaScript')" == 0
+check 'postinstall: install.sh pkg, with the answers' grep -qxF 'args=--install --yes --interface suji' "$tmp/log/hikari.sh"
 fresh
-post 'uosc yes'
-check 'postinstall: uosc yes' test "$CODE:$(calls | grep -c '^osascript -l JavaScript')" == '0:1'
-for bad in '' 'uosc' 'uosc maybe' 'other yes' 'uosc yes; touch x'; do
-    fresh
-    post "$bad"
-    check "postinstall: refuses choice '$bad'" test "$CODE:$(hikari_calls)" == '1:'
-done
-fresh
-rm -f "$scripts/hikari-installer/choice.txt"
-OUT="$(env HOME="$tmp/home" HIKARI_MAC_ROOT="$tmp/root" PATH="$stubs:$PATH" "$test_bash" "$scripts/postinstall" 2>&1)"
-check 'postinstall: refuses without choice.txt' test "$?:$(hikari_calls)" == '1:'
+answers CANCEL
+post
+check 'postinstall: cancel fails the install' test "$CODE:$(hikari_calls)" == '4:'
 mkdir -p "$tmp/rootid"
 printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 && exit 0\nexit 1\n' >"$tmp/rootid/id"
 chmod 755 "$tmp/rootid/id"
 fresh
-printf 'uosc yes\n' >"$scripts/hikari-installer/choice.txt"
 OUT="$(env HOME="$tmp/home" HIKARI_MAC_ROOT="$tmp/root" PATH="$tmp/rootid:$stubs:$PATH" "$test_bash" "$scripts/postinstall" 2>&1)"
 check 'postinstall: refuses to run as root' test "$?:$(hikari_calls)" == '1:'
 check 'postinstall: ... and says why' grep -qF 'running as root' <<<"$OUT"
 
-# --- the pages and choices of the package ---------------------------------------------
+# --- the pages of the package ---------------------------------------------
 pres="$tmp/pkgres"
 check 'pkg-resources.sh: runs' "$repo/installer/macos/pkg-resources.sh" "$pres"
 # shellcheck disable=SC2012 # plain names, made by pkg-resources.sh.
@@ -522,13 +615,8 @@ check 'pkg-resources.sh: one .lproj per language' test "$(cd "$pres" && ls | tr 
 dist="$repo/installer/macos/distribution.xml"
 for lang in $sections; do
     d="$pres/$lang.lproj"
-    check "pkg-resources.sh: [$lang] has its four files" test -s "$d/welcome.html" -a -s "$d/conclusion.html" -a \
-        -s "$d/license.txt" -a -s "$d/Localizable.strings"
-    check "pkg-resources.sh: [$lang] Localizable.strings: one \"KEY\" = \"text\"; per line, quotes escaped" test \
-        "$(grep -cvE '^"[A-Z_]+" = "([^"\\]|\\.)*";$' "$d/Localizable.strings")" == 0
-    check "pkg-resources.sh: [$lang] every key of the distribution" test \
-        "$(grep -oE '"CHOICE_[A-Z_]+"' "$dist" | tr -d '"' | LC_ALL=C sort -u | tr '\n' ' ')" == \
-        "$(sed 's/^"\([A-Z_]*\)".*/\1/' "$d/Localizable.strings" | LC_ALL=C sort -u | tr '\n' ' ')"
+    check "pkg-resources.sh: [$lang] has its three files, nothing else" test \
+        "$(cd "$d" && echo *)" == 'conclusion.html license.txt welcome.html'
     check "pkg-resources.sh: [$lang] the welcome text" grep -qF \
         "$(HIKARI_INSTALLER_LANG=$lang bash "$repo/installer/macos/install.sh" text welcome | head -n 1 | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g')" "$d/welcome.html"
     check "pkg-resources.sh: [$lang] the conclusion names the log" grep -qF "$shown_log" "$d/conclusion.html"
@@ -540,30 +628,12 @@ check 'distribution.xml: well-formed XML' python3 -I -c 'import sys, xml.dom.min
 check 'distribution.xml: home folder only' grep -qF '<domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>' "$dist"
 check 'distribution.xml: macOS 15 or later' grep -qF '<os-version min="15.0"/>' "$dist"
 check 'distribution.xml: @VERSION@ for the build' grep -qF '@VERSION@' "$dist"
-for c in uosc-yes uosc-no suji-yes suji-no; do
-    check "distribution.xml: package hikari-$c.pkg, as the build names it" \
-        grep -qF "<pkg-ref id=\"io.github.scepticg.hikari.$c\" version=\"@VERSION@\">hikari-$c.pkg</pkg-ref>" "$dist"
-    check "build-macos-installer: builds hikari-$c.pkg with that identifier" test \
-        "$(grep -c -e 'hikari-$iface-$videos.pkg' -e 'io.github.scepticg.hikari.$iface-$videos' "$repo/tools/build-macos-installer.sh")" -ge 2
-done
-# The hidden choices: for each state of the visible ones, exactly one package.
-check 'distribution.xml: exactly one package for each state of the choices' python3 -I - "$dist" <<'PY'
-import itertools, re, sys, xml.dom.minidom
-doc = xml.dom.minidom.parse(sys.argv[1])
-hidden = [c for c in doc.getElementsByTagName('choice') if c.getAttribute('visible') == 'false']
-assert len(hidden) == 4
-for suji, videos in itertools.product([True, False], repeat=2):
-    state = {'suji': suji, 'videos': videos}
-    picked = []
-    for c in hidden:
-        expr = c.getAttribute('selected')
-        expr = re.sub(r'choices\.(\w+)\.selected', lambda m: repr(state[m.group(1)]), expr)
-        expr = expr.replace('&&', ' and ').replace('!', ' not ')
-        if eval(expr):
-            picked.append(c.getAttribute('id'))
-    want = ('suji' if suji else 'uosc') + '_' + ('yes' if videos else 'no')
-    assert picked == [want], (state, picked)
-PY
+check 'distribution.xml: no Customize' grep -qF '<options customize="never" hostArchitectures="arm64,x86_64"/>' "$dist"
+check 'distribution.xml: the package hikari.pkg, as the build names it' \
+    grep -qF '<pkg-ref id="io.github.scepticg.hikari" version="@VERSION@">hikari.pkg</pkg-ref>' "$dist"
+check 'build-macos-installer: builds hikari.pkg with that identifier' grep -qF \
+    'pkgbuild --quiet --nopayload --scripts "$scripts" --identifier io.github.scepticg.hikari --version "$release"' \
+    "$repo/tools/build-macos-installer.sh"
 
 # --- tools/build-macos-installer.sh --------------------------------------------------
 for bad in v1.2 1.2.3 v1.2.3-rc1 '' Preview; do

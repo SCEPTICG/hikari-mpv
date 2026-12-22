@@ -16,17 +16,17 @@
 # holds exactly that release's hikari.zip. Then:
 #
 #   1. hikari-installer/: installer/macos/install.sh (the work, with the pinned
-#      mpv download), its texts and default-app.js, and hikari: a copy of
+#      mpv download and the questions in dialogs), its texts, default-app.js,
+#      hikari's icon for the dialogs (hikari.icns, made from
+#      docs/images/icon-512.png with sips and iconutil), and hikari: a copy of
 #      install/hikari.sh with only its version filled in, next to the files of
 #      the release zip, as in a copy of the repository. So the user's Mac gets
 #      what hikari.sh installs, with its own logic; it downloads uosc or suji,
 #      thumbfast and Anime4K there, as from the Terminal.
-#   2. Four packages without payload (pkgbuild --nopayload), one per
-#      combination of the choices (uosc or suji, open videos or not): each has
-#      installer/macos/postinstall and hikari-installer/ as its scripts, with
-#      choice.txt saying its combination.
+#   2. A package without payload (pkgbuild --nopayload) with
+#      installer/macos/postinstall and hikari-installer/ as its scripts.
 #   3. The product (productbuild): installer/macos/distribution.xml (pages,
-#      choices, home folder only, macOS 15 or later) with the four packages and
+#      home folder only, macOS 15 or later) with that package and
 #      the .lproj folders of installer/macos/pkg-resources.sh (14 languages;
 #      the license page is hikari's license and installer/macos/
 #      THIRD-PARTY-NOTICES.txt). Not signed with an Apple certificate (that
@@ -34,8 +34,8 @@
 #      to allow it once (Privacy & Security, "Open Anyway";
 #      docs/install/macos-linux.md).
 #
-# Needs macOS with its own tools (pkgbuild, productbuild, pkgutil, xattr,
-# shasum), git, unzip, and PowerShell 7 for make-release.sh (pwsh in PATH,
+# Needs macOS with its own tools (pkgbuild, productbuild, pkgutil, sips,
+# iconutil, xattr, shasum), git, unzip, and PowerShell 7 for make-release.sh (pwsh in PATH,
 # $PWSH, or ~/.local/opt/powershell/pwsh; "brew install powershell").
 set -euo pipefail
 
@@ -55,7 +55,7 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 
-for tool in git unzip pkgbuild productbuild pkgutil xattr shasum; do
+for tool in git unzip pkgbuild productbuild pkgutil sips iconutil xattr shasum; do
     command -v "$tool" >/dev/null 2>&1 || die "$tool not found"
 done
 sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
@@ -98,18 +98,27 @@ bash -n "$src/install/hikari.sh" || die "the copy of install/hikari.sh does not 
 cp installer/macos/install.sh installer/macos/languages.txt installer/macos/default-app.js "$inst/"
 chmod 755 "$inst/install.sh"
 
-# 2. The four packages.
-mkdir -p "$work/packages"
-for iface in uosc suji; do
-    for videos in yes no; do
-        scripts="$work/scripts-$iface-$videos"
-        mkdir -p "$scripts"
-        cp -R "$inst" "$scripts/hikari-installer"
-        printf '%s %s\n' "$iface" "$videos" >"$scripts/hikari-installer/choice.txt"
-        cp installer/macos/postinstall "$scripts/postinstall"
-        chmod 755 "$scripts/postinstall"
-    done
+# hikari's icon for the dialogs, every size an .icns holds, from the 512 px
+# one of the docs.
+icon_png="docs/images/icon-512.png"
+[[ -f "$icon_png" && ! -L "$icon_png" ]] || die "$icon_png is not a plain file"
+iconset="$work/hikari.iconset"
+mkdir -p "$iconset"
+for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$icon_png" --out "$iconset/icon_${size}x${size}.png" >/dev/null || die "sips could not resize $icon_png"
+    if [[ "$size" != 512 ]]; then
+        sips -z "$((size * 2))" "$((size * 2))" "$icon_png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null ||
+            die "sips could not resize $icon_png"
+    fi
 done
+iconutil -c icns "$iconset" -o "$inst/hikari.icns" || die "iconutil could not make the icon"
+
+# 2. The package's scripts.
+scripts="$work/scripts"
+mkdir -p "$scripts"
+cp -R "$inst" "$scripts/hikari-installer"
+cp installer/macos/postinstall "$scripts/postinstall"
+chmod 755 "$scripts/postinstall"
 
 # 3. The pages and the distribution.
 resources="$work/resources"
@@ -127,23 +136,15 @@ done
 xattr -cr "$work"
 chmod -R go-w "$work"
 
-for iface in uosc suji; do
-    for videos in yes no; do
-        pkgbuild --quiet --nopayload --scripts "$work/scripts-$iface-$videos" \
-            --identifier "io.github.scepticg.hikari.$iface-$videos" --version "$release" \
-            "$work/packages/hikari-$iface-$videos.pkg" || die "pkgbuild failed ($iface $videos)"
-    done
-done
+mkdir -p "$work/packages"
+pkgbuild --quiet --nopayload --scripts "$scripts" --identifier io.github.scepticg.hikari --version "$release" \
+    "$work/packages/hikari.pkg" || die "pkgbuild failed"
 productbuild --quiet --distribution "$work/distribution.xml" --package-path "$work/packages" \
     --resources "$resources" "dist/$pkg_name" || die "productbuild could not make dist/$pkg_name"
-# What went in: the distribution, the four packages and their scripts.
+# What went in: the distribution, the package and its scripts.
 pkgutil --expand "dist/$pkg_name" "$work/expanded" || die "dist/$pkg_name does not expand"
 [[ -f "$work/expanded/Distribution" ]] || die "dist/$pkg_name has no Distribution"
-for iface in uosc suji; do
-    for videos in yes no; do
-        [[ -d "$work/expanded/hikari-$iface-$videos.pkg" ]] || die "dist/$pkg_name has no hikari-$iface-$videos.pkg"
-    done
-done
+[[ -d "$work/expanded/hikari.pkg" ]] || die "dist/$pkg_name has no hikari.pkg"
 pkg_sha="$(sha256 "dist/$pkg_name")"
 printf 'sha256=%s\ntag=%s\ncommit=%s\n' "$pkg_sha" "$tag" "$commit" >"dist/$pkg_name.built"
 

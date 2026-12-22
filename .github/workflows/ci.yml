@@ -230,21 +230,27 @@ jobs:
         run: |
           w="$RUNNER_TEMP/pkg"
           installer/macos/pkg-resources.sh "$w/resources"
-          for f in "$w"/resources/*.lproj/Localizable.strings; do plutil -lint "$f"; done
           sed 's/@VERSION@/0.0.0/g' installer/macos/distribution.xml >"$w/distribution.xml"
-          mkdir -p "$w/packages"
-          for c in uosc-yes uosc-no suji-yes suji-no; do
-            mkdir -p "$w/scripts-$c"
-            printf '#!/bin/sh\necho %s\n' "$c" >"$w/scripts-$c/postinstall"
-            chmod 755 "$w/scripts-$c/postinstall"
-            pkgbuild --quiet --nopayload --scripts "$w/scripts-$c" --identifier "io.github.scepticg.hikari.$c" \
-              --version 0.0.0 "$w/packages/hikari-$c.pkg"
-          done
+          mkdir -p "$w/packages" "$w/scripts" "$w/hikari.iconset"
+          printf '#!/bin/sh\necho hikari\n' >"$w/scripts/postinstall"
+          chmod 755 "$w/scripts/postinstall"
+          pkgbuild --quiet --nopayload --scripts "$w/scripts" --identifier io.github.scepticg.hikari \
+            --version 0.0.0 "$w/packages/hikari.pkg"
           productbuild --distribution "$w/distribution.xml" --package-path "$w/packages" \
             --resources "$w/resources" "$w/hikari-setup-test-macos.pkg"
           pkgutil --expand "$w/hikari-setup-test-macos.pkg" "$w/expanded"
           ls "$w/expanded" "$w/expanded/Resources"
           test -f "$w/expanded/Distribution"
+          # Every package the distribution names is in the product.
+          pkgs=$(sed -n 's|.*>\([^<>]*\.pkg\)</pkg-ref>.*|\1|p' "$w/distribution.xml")
+          test -n "$pkgs"
+          for p in $pkgs; do test -d "$w/expanded/$p"; done
+          # hikari's icon for the dialogs, as tools/build-macos-installer.sh makes it.
+          for size in 16 32 128 256 512; do
+            sips -z "$size" "$size" docs/images/icon-512.png --out "$w/hikari.iconset/icon_${size}x${size}.png" >/dev/null
+          done
+          iconutil -c icns "$w/hikari.iconset" -o "$w/hikari.icns"
+          test -s "$w/hikari.icns"
 
   website:
     name: Website build

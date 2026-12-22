@@ -3,12 +3,14 @@
 #
 # The work of the macOS installer of hikari, hikari-setup-<version>-macos.pkg.
 # The package (tools/build-macos-installer.sh, installer/macos/distribution.xml)
-# only shows the pages and the choices of the Installer. Its postinstall
-# (installer/macos/postinstall) runs this file as the user who installs, from
-# hikari-installer/ in the package's scripts, where it sits next to:
+# only shows the pages of the Installer. Its postinstall
+# (installer/macos/postinstall) runs "install.sh pkg" as the user who
+# installs, from hikari-installer/ in the package's scripts, where it sits
+# next to:
 #
 #   languages.txt   the texts (installer/macos/languages.txt)
 #   default-app.js  makes an mpv.app the default app of video files
+#   hikari.icns     hikari's icon, for the dialogs
 #   hikari/         hikari.sh with its version filled in (hikari/install) and
 #                   the files of the release zip (hikari/portable_config...)
 #
@@ -20,6 +22,18 @@
 #                                      (value fills in its %s)
 #   install.sh check                   fails (exit 3, the reason on stderr) when
 #                                      this Mac is older than macOS 15
+#   install.sh interface               the interface hikari has now: uosc or suji
+#                                      (uosc when hikari is not installed)
+#   install.sh pkg                     what the package runs: asks the questions
+#                                      of the Windows installer in dialogs of the
+#                                      user's session (the interface, with the
+#                                      one hikari has as default; open videos
+#                                      with hikari, Yes by default), then install
+#                                      with the answers. Cancel: exit 4, nothing
+#                                      changed. Without a window session (the
+#                                      installer command, SSH): as hikari.sh,
+#                                      the interface hikari has and no change to
+#                                      video files.
 #   install.sh install uosc|suji yes|no
 #                                      installs: mpv.app when this Mac has no mpv,
 #                                      then hikari with that interface, then (yes)
@@ -30,11 +44,11 @@
 # The Installer has no place for a message of a script: what stops the install
 # (mpv open, the download of mpv, hikari.sh failing) and what it could not do
 # (open videos with mpv) are also shown in a dialog of the user's session
-# (osascript, display alert), which waits for OK at most 5 minutes; without a
-# window session (installer run over SSH) that only fails. The Installer then
-# says the install failed, or finishes; everything is in the log.
+# (osascript, display dialog with hikari's icon), which waits for OK at most 5
+# minutes; not without a window session. The Installer then says the install
+# failed, or finishes; everything is in the log.
 #
-# It asks nothing and needs no administrator password: it only writes in the
+# It needs no administrator password: it only writes in the
 # user's home folder (~/Applications/mpv.app, the mpv config folder through
 # hikari.sh, ~/Library/Logs/hikari-installer.log and
 # ~/Library/Application Support/hikari/mpv-app.txt).
@@ -140,15 +154,75 @@ text() {
 }
 
 # alert critical|informational <text>: the text in a dialog of the user's
-# session, only while installing (ALERTS=1). The text goes as an argument,
+# session with hikari's icon (stop or note when it is missing), only while
+# installing with a window session (ALERTS=1). The text goes as an argument,
 # never into the script. Waits for OK, at most 5 minutes.
 alert() {
-    local kind=informational
+    local icon=note
     [ "${ALERTS:-0}" = 1 ] || return 0
-    [ "$1" != critical ] || kind=critical
-    osascript -e 'on run argv' -e 'activate' \
-        -e "display alert (item 1 of argv) message (item 2 of argv) as $kind giving up after 300" \
-        -e 'end run' hikari "$2" </dev/null >>"${LOG:-/dev/null}" 2>&1 || true
+    [ "$1" != critical ] || icon=stop
+    osascript -e 'on run argv' -e 'activate' -e "set ic to $icon" \
+        -e 'try' -e 'set ic to (POSIX file (item 1 of argv)) as alias' -e 'end try' \
+        -e 'display dialog (item 2 of argv) with title "hikari" buttons {item 3 of argv} default button 1 with icon ic giving up after 300' \
+        -e 'end run' "$HERE/hikari.icns" "$2" "$(text button_ok)" </dev/null >>"${LOG:-/dev/null}" 2>&1 || true
+}
+
+# ask <text> <button> <button> <default button>: a question in a dialog of the
+# user's session, with hikari's icon and Cancel first. Prints the button
+# chosen. Exit 2 when the user cancelled; 1 when there is no answer (no window
+# session, or no one answered in 10 minutes: the installer command over SSH
+# while someone uses the Mac).
+ask() {
+    local out
+    out=$(osascript -e 'on run argv' -e '-- question' -e 'activate' -e 'set ic to note' \
+        -e 'try' -e 'set ic to (POSIX file (item 1 of argv)) as alias' -e 'end try' \
+        -e 'set r to display dialog (item 2 of argv) with title "hikari" buttons {item 3 of argv, item 4 of argv, item 5 of argv} default button (item 6 of argv) cancel button (item 3 of argv) with icon ic giving up after 600' \
+        -e 'return button returned of r' -e 'end run' \
+        "$HERE/hikari.icns" "$1" "$(text button_cancel)" "$2" "$3" "$4" </dev/null 2>&1)
+    case $? in
+        0) ;;
+        *) case $out in *'(-128)'*) return 2 ;; esac
+            printf '%s' "$out" >&2
+            return 1 ;;
+    esac
+    if [ "$out" = "$2" ] || [ "$out" = "$3" ]; then printf '%s' "$out"; else return 1; fi
+}
+
+# A window session to ask in: not the installer command (COMMAND_LINE_INSTALL,
+# when it sets it), and the user at the Mac's screen is this user.
+gui_session() {
+    [ -z "${COMMAND_LINE_INSTALL:-}" ] || return 1
+    [ "$(stat -f %Su /dev/console 2>/dev/null)" = "$(id -un 2>/dev/null)" ]
+}
+
+# install.sh pkg: the questions, then install_all.
+install_pkg() {
+    local iface videos=no yes ans code
+    [ $# -eq 0 ] || usage
+    iface=$(current_interface)
+    ALERTS=0
+    MODE="no window session: as hikari.sh"
+    if gui_session; then
+        yes=$(text button_yes)
+        ans=$(ask "$(text interface)" suji uosc "$iface" 2>/dev/null)
+        code=$?
+        if [ "$code" = 0 ]; then
+            iface=$ans
+            ALERTS=1
+            MODE='asked in dialogs'
+            ans=$(ask "$(text videos)" "$(text button_no)" "$yes" "$yes" 2>/dev/null)
+            code=$?
+            [ "$code" != 0 ] || [ "$ans" != "$yes" ] || videos=yes
+        elif [ "$code" = 1 ]; then
+            MODE="no answer to the dialog (it failed, or 10 minutes passed): as hikari.sh"
+        fi
+        # Cancel: before anything is changed.
+        if [ "$code" = 2 ]; then
+            text cancelled >&2
+            exit 4
+        fi
+    fi
+    install_all "$iface" "$videos"
 }
 
 # stop <exit code> <key> [value]: the text on stderr (in the Installer's log)
@@ -179,6 +253,16 @@ check() {
     case ${HOME:-} in /?*) [ -d "$HOME" ] || { printf 'install.sh: no home folder\n' >&2; exit 1; } ;;
         *) printf 'install.sh: no home folder\n' >&2; exit 1 ;;
     esac
+}
+
+# The interface of the hikari install mpv reads (the record of hikari.sh in
+# ~/.config/mpv, or ~/.mpv while that folder does not exist), uosc otherwise.
+current_interface() {
+    local dir=$HOME/.config/mpv found
+    if [ ! -d "$dir" ] && [ -d "$HOME/.mpv" ]; then dir=$HOME/.mpv; fi
+    found=$(LC_ALL=C grep -E '^interface=(uosc|suji)'$'\r''?$' "$dir/hikari-installed.txt" 2>/dev/null |
+        head -n 1 | LC_ALL=C tr -d '\r')
+    case $found in interface=suji) printf suji ;; *) printf uosc ;; esac
 }
 
 # The ~/Applications/mpv.app this installer put there: the SHA256 of its code
@@ -347,7 +431,7 @@ install_all() {
     case $iface in uosc | suji) ;; *) usage ;; esac
     case $videos in yes | no) ;; *) usage ;; esac
     [ $# -eq 2 ] || usage
-    ALERTS=1
+    ALERTS=${ALERTS:-1}
     check
     USER_APP=$HOME/Applications/mpv.app
     MARKER="$HOME/Library/Application Support/hikari/mpv-app.txt"
@@ -363,6 +447,7 @@ install_all() {
     trap cleanup EXIT
     printf 'hikari installer for macOS, %s\ninterface=%s videos=%s language=%s\n' \
         "$(date 2>/dev/null)" "$iface" "$videos" "$LANG_CODE" >>"$LOG"
+    [ -z "${MODE:-}" ] || printf '%s\n' "$MODE" >>"$LOG"
 
     if pgrep -x mpv >/dev/null 2>&1; then stop 3 mpv_running; fi
 
@@ -405,7 +490,7 @@ install_all() {
 }
 
 usage() {
-    printf 'usage: install.sh lang | text <key> [value] | check | install uosc|suji yes|no\n' >&2
+    printf 'usage: install.sh lang | text <key> [value] | check | interface | pkg | install uosc|suji yes|no\n' >&2
     exit 2
 }
 
@@ -416,6 +501,8 @@ case ${1:-} in
         case $# in 2) text "$2" || usage ;; 3) text "$2" "$3" || usage ;; *) usage ;; esac
         ;;
     check) [ $# -eq 1 ] || usage; check ;;
+    interface) [ $# -eq 1 ] || usage; current_interface ;;
+    pkg) shift; install_pkg "$@" ;;
     install) shift; install_all "$@" ;;
     *) usage ;;
 esac
