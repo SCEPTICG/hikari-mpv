@@ -921,6 +921,31 @@ local STRINGS = {
 		['zh-HK'] = '請更新 hikari-mpv 套件（yay -Syu 或 paru），\n然後在終端機中執行 hikari',
 		['zh-hans'] = '请更新 hikari-mpv 软件包（yay -Syu 或 paru），\n然后在终端中运行 hikari',
 	},
+	-- Installed by the Debian package: no apt repository has it, so the new .deb
+	-- comes from the release page, then the hikari command.
+	update_deb = {
+		en = 'Update with the new .deb package', es = 'Actualizar con el nuevo paquete .deb',
+		de = 'Mit dem neuen .deb-Paket aktualisieren', fr = 'Mettre à jour avec le nouveau paquet .deb',
+		it = 'Aggiorna con il nuovo pacchetto .deb', pl = 'Zaktualizuj nowym pakietem .deb',
+		pt = 'Atualizar com o novo pacote .deb', ro = 'Actualizează cu noul pachet .deb',
+		ru = 'Обновить новым пакетом .deb', tr = 'Yeni .deb paketiyle güncelle',
+		uk = 'Оновити новим пакетом .deb', ['zh-HK'] = '用新的 .deb 套件更新', ['zh-hans'] = '用新的 .deb 软件包更新',
+	},
+	update_deb_help = {
+		en = 'Download the new .deb from the release page and install it,\nthen run hikari in a terminal',
+		es = 'Descarga el .deb nuevo de la página de versiones, instálalo\ny luego ejecuta hikari en un terminal',
+		de = 'Neues .deb von der Release-Seite herunterladen und installieren,\ndann hikari in einem Terminal ausführen',
+		fr = 'Téléchargez le nouveau .deb sur la page des versions, installez-le,\npuis lancez hikari dans un terminal',
+		it = 'Scarica il nuovo .deb dalla pagina delle versioni e installalo,\npoi esegui hikari in un terminale',
+		pl = 'Pobierz nowy .deb ze strony wydań i zainstaluj go,\na potem uruchom hikari w terminalu',
+		pt = 'Baixe o novo .deb da página de versões, instale-o\ne depois execute hikari em um terminal',
+		ro = 'Descarcă noul .deb de pe pagina versiunilor și instalează-l,\napoi rulează hikari într-un terminal',
+		ru = 'Скачайте новый .deb со страницы релизов и установите его,\nзатем запустите hikari в терминале',
+		tr = 'Yeni .deb dosyasını sürümler sayfasından indirip kurun,\nsonra bir terminalde hikari çalıştırın',
+		uk = 'Завантажте новий .deb зі сторінки випусків і встановіть його,\nпотім запустіть hikari у терміналі',
+		['zh-HK'] = '請從發佈頁面下載新的 .deb 並安裝，\n然後在終端機中執行 hikari',
+		['zh-hans'] = '请从发布页面下载新的 .deb 并安装，\n然后在终端中运行 hikari',
+	},
 	update_dismiss = {
 		en = 'Don’t remind me of this version', es = 'No avisar de esta versión',
 		de = 'Für diese Version nicht mehr erinnern', fr = 'Ne plus signaler cette version',

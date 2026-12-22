@@ -56,6 +56,9 @@
 -- - An install of the AUR package (the record says `hikari_install=aur`, see
 --   packaging/aur) is updated by the package manager, then the `hikari`
 --   command: its menu says so instead of copying the curl line.
+-- - An install of the Debian package (`hikari_install=deb`, tools/build-deb.sh)
+--   is updated with the .deb of the new release, as no apt repository has it,
+--   then the `hikari` command: its menu says so too, and copies nothing.
 -- - A test build says `X.Y.Z+dev.<commit>` (7 to 40 lower-case hex digits),
 --   X.Y.Z being the release it is built on (tools/make-release.sh preview).
 --   As in semver build metadata, it counts as X.Y.Z: a newer release than
@@ -280,17 +283,19 @@ end
 
 -- The installed hikari version ("X.Y.Z", the base release for a test build),
 -- how to name it (the record's text for a test build), whether the AUR
--- package installed it (hikari_install=aur) and whether it is the Windows
--- installer's package (hikari_install=bundle); nil without a record, for
--- `dev` or an old preview-<commit>.
+-- package installed it (hikari_install=aur), whether it is the Windows
+-- installer's package (hikari_install=bundle) and whether the Debian package
+-- installed it (hikari_install=deb); nil without a record, for `dev` or an old
+-- preview-<commit>.
 local function installed_version()
 	local values = parse_key_values(read_small(expand(RECORD_PATH)))
 	local aur = values.hikari_install == 'aur'
 	local bundle = values.hikari_install == 'bundle'
+	local deb = values.hikari_install == 'deb'
 	local release = normalize(values.hikari_version)
-	if release then return release, release, aur, bundle end
+	if release then return release, release, aur, bundle, deb end
 	local base = dev_base(values.hikari_version)
-	if base then return base, values.hikari_version, aur, bundle end
+	if base then return base, values.hikari_version, aur, bundle, deb end
 	return nil
 end
 
@@ -490,6 +495,7 @@ local installed = nil   -- installed version, read on the first file
 local installed_name = nil -- the same, as the record says it (X.Y.Z+dev.<commit>)
 local installed_aur = false -- installed by the AUR package (hikari_install=aur)
 local installed_bundle = false -- the Windows installer's package (hikari_install=bundle)
+local installed_deb = false -- installed by the Debian package (hikari_install=deb)
 local updating = false  -- "Update now" is downloading, checking or starting
 local state = {}        -- what read_state returned, kept up to date
 local checked = false   -- the first file-loaded has been handled
@@ -632,7 +638,7 @@ local function on_file_loaded()
 	checked = true
 	loaded_at = mp.get_time()
 	if not opts.enabled then return end
-	installed, installed_name, installed_aur, installed_bundle = installed_version()
+	installed, installed_name, installed_aur, installed_bundle, installed_deb = installed_version()
 	if not installed then
 		msg.verbose('No released hikari version in ' .. RECORD_PATH .. ': not checking for updates')
 		return
@@ -660,7 +666,8 @@ local function menu_data()
 	local p = platform()
 	local dismissed = v ~= nil and v == state.dismissed
 	-- The Windows package installs it, the AUR package is updated with the
-	-- package manager, a script install copies the command that does.
+	-- package manager, the Debian one with the .deb of the new release, a
+	-- script install copies the command that does.
 	local action = {
 		title = i18n.t('update_copy'),
 		hint = p == 'windows' and 'PowerShell' or i18n.t('update_copy_hint_terminal'),
@@ -671,6 +678,12 @@ local function menu_data()
 			title = i18n.t('update_aur'),
 			hint = 'yay -Syu · paru',
 			value = {'script-message-to', script_name, 'aur-help'},
+		}
+	elseif installed_deb then
+		action = {
+			title = i18n.t('update_deb'),
+			hint = 'hikari-mpv.deb',
+			value = {'script-message-to', script_name, 'deb-help'},
 		}
 	elseif can_update_now(p) then
 		action = {
@@ -701,7 +714,9 @@ local function menu_data()
 end
 
 local function open_menu()
-	if not installed then installed, installed_name, installed_aur, installed_bundle = installed_version() end
+	if not installed then
+		installed, installed_name, installed_aur, installed_bundle, installed_deb = installed_version()
+	end
 	if not installed then
 		notify(i18n.t('update_unknown'), 3, 'warn')
 		return
@@ -776,6 +791,11 @@ end
 -- An AUR install: how to update it, on screen (nothing to copy).
 local function aur_help()
 	notify(i18n.t('update_aur_help'), 10)
+end
+
+-- The same for an install of the Debian package.
+local function deb_help()
+	notify(i18n.t('update_deb_help'), 10)
 end
 
 local function dismiss()
@@ -866,6 +886,7 @@ if opts.enabled then
 	mp.register_script_message('open-notes', open_notes)
 	mp.register_script_message('copy-command', copy_command)
 	mp.register_script_message('aur-help', aur_help)
+	mp.register_script_message('deb-help', deb_help)
 	mp.register_script_message('dismiss', dismiss)
 	mp.register_script_message('update-now', update_now)
 	mp.register_event('file-loaded', on_file_loaded)
@@ -887,7 +908,7 @@ if HIKARI_UPDATE_TEST then
 		setup_name = setup_name, setup_url = setup_url, update_paths = update_paths, download_args = download_args,
 		verify_args = verify_args, signature_ok = signature_ok, can_update_now = can_update_now, update_now = update_now,
 		on_file_loaded = on_file_loaded, open_menu = open_menu, open_notes = open_notes,
-		copy_command = copy_command, aur_help = aur_help, dismiss = dismiss,
+		copy_command = copy_command, aur_help = aur_help, deb_help = deb_help, dismiss = dismiss,
 		set_now = function(fn) now = fn end,
 		get_state = function() return state end,
 		UPDATE_COMMANDS = UPDATE_COMMANDS, AVAILABLE_PROP = AVAILABLE_PROP, INSTALLER_PUBLIC_KEY = INSTALLER_PUBLIC_KEY,

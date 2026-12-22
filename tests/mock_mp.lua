@@ -284,6 +284,10 @@ function M.install(script_name)
 		-- True, as mpv on success; a script-message-to uosc without uosc fails,
 		-- and so does one to suji without suji.
 		commandv = function(...)
+			-- As mpv: a nil among the arguments is an error too.
+			for i = 1, select('#', ...) do
+				if select(i, ...) == nil then error('argument ' .. i .. ' is not a string', 2) end
+			end
 			local args = {...}
 			table.insert(M.commands, args)
 			if args[1] == 'script-message-to' and ((args[2] == 'uosc' and not M.uosc)
@@ -423,7 +427,9 @@ function M.install(script_name)
 	package.loaded['mp.msg'] = {warn = logger('warn'), error = logger('error'), info = logger('info'),
 		verbose = logger('info'), debug = logger('info')}
 	package.loaded['mp.utils'] = {
-		format_json = function(v) return format_json(v) end,
+		-- Two values, as mpv before 0.40 (json, nil): passed on as they are,
+		-- the nil would be one more argument.
+		format_json = function(v) return format_json(v), nil end,
 		parse_json = function(text) return parse_json(text) end,
 		file_info = function(path) return M.files[path] end,
 		readdir = function(dir) return M.dirs[dir] end,

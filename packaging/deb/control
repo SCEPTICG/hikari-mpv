@@ -1,0 +1,22 @@
+Package: hikari-mpv
+Version: @VERSION@
+Architecture: all
+Maintainer: SCEPTICG <114002154+SCEPTICG@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: ca-certificates, curl, mpv (>= 0.33), unzip
+Recommends: pciutils
+Section: video
+Priority: optional
+Homepage: https://github.com/SCEPTICG/hikari-mpv
+Description: modern theme for the mpv video player, built on uosc
+ hikari is a ready-made setup for watching series and anime with mpv: 18
+ colour palettes, a button that skips openings and endings, timeline
+ thumbnails, subtitle styles and search, continue watching and Anime4K.
+ .
+ A package cannot write in anyone's home folder, so this one adds the hikari
+ command: run it as your own user (not with sudo) to install hikari in your
+ mpv config folder, and again after each update of the package. Run
+ "hikari --uninstall" before removing the package.
+ .
+ The hikari command downloads uosc (or suji), thumbfast and Anime4K, which are
+ not in this package, and checks each against a fixed SHA256.

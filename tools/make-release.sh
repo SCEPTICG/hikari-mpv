@@ -13,6 +13,10 @@
 #                     with the same three markers filled in
 #   dist/SHA256SUMS   SHA256 of the three files
 #
+# tools/build-deb.sh runs this and adds the Debian package, dist/hikari-mpv.deb,
+# to dist/ and to SHA256SUMS. A package from before is deleted here: it would
+# not be in the new SHA256SUMS.
+#
 # The tag vX.Y.Z must already exist and point to the current commit. Then push
 # the tag, create the GitHub release of SCEPTICG/hikari-mpv from it, attach
 # dist/hikari.ps1, dist/hikari.sh, dist/hikari.zip and dist/SHA256SUMS with those names
@@ -127,7 +131,8 @@ for f in portable_config/scripts/hikari-palettes.lua portable_config/script-modu
 done
 
 mkdir -p dist
-rm -f dist/hikari.zip dist/hikari.ps1 dist/hikari.sh dist/SHA256SUMS dist/hikari.ps1.tmp dist/hikari.sh.tmp
+rm -f dist/hikari.zip dist/hikari.ps1 dist/hikari.sh dist/SHA256SUMS dist/hikari.ps1.tmp dist/hikari.sh.tmp \
+    dist/hikari-mpv.deb dist/hikari-mpv.deb.built dist/hikari-mpv.deb.minisig
 
 git archive --format=zip -o dist/hikari.zip HEAD -- portable_config LICENSE README.md
 zip_sha="$(sha256 dist/hikari.zip)"
@@ -211,10 +216,12 @@ and its "Windows installer" run has passed, then tools/fetch-installer.sh $tag
 and tools/sign-installer.sh $tag. On the Mac, at this commit with the tag:
 tools/build-macos-installer.sh $tag; copy dist/hikari-setup-preview-macos.pkg,
 with its .built note, into dist/ here and run tools/sign-installer.sh $tag macos.
+For the Debian package: tools/build-deb.sh $tag (it runs this again) and
+tools/sign-installer.sh $tag deb.
 Delete the old preview release, create it again from that tag, attach the four
-files with these names, dist/hikari-setup-preview.exe and
-dist/hikari-setup-preview-macos.pkg, each with its .minisig, and publish it as
-a pre-release (never as Latest).
+files with these names, dist/hikari-setup-preview.exe,
+dist/hikari-setup-preview-macos.pkg and dist/hikari-mpv.deb, each with its
+.minisig, and publish it as a pre-release (never as Latest).
 EOF
 else
     cat <<EOF
@@ -223,9 +230,11 @@ has passed, then tools/fetch-installer.sh $tag and tools/sign-installer.sh $tag.
 On the Mac, at this commit with the tag: tools/build-macos-installer.sh $tag;
 copy dist/hikari-setup-$version-macos.pkg, with its .built note, into dist/
 here and run tools/sign-installer.sh $tag macos.
+For the Debian package: tools/build-deb.sh $tag (it runs this again) and
+tools/sign-installer.sh $tag deb.
 Create the GitHub release from that tag, attach the four files with these names,
-dist/hikari-setup-$version.exe and dist/hikari-setup-$version-macos.pkg, each
-with its .minisig, and publish it as Latest. Attach the installers first: "Update now" looks for the
-Windows one as soon as it is Latest.
+dist/hikari-setup-$version.exe, dist/hikari-setup-$version-macos.pkg and
+dist/hikari-mpv.deb, each with its .minisig, and publish it as Latest. Attach the
+installers first: "Update now" looks for the Windows one as soon as it is Latest.
 EOF
 fi

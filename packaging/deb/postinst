@@ -1,0 +1,8 @@
+#!/bin/sh
+# Only says what to do next: a package cannot install hikari in anyone's home
+# folder, the hikari command does.
+set -e
+
+if [ "$1" = configure ]; then
+    echo 'Run "hikari" as your own user (not with sudo) to install or update hikari in your mpv config folder.'
+fi

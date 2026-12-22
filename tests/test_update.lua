@@ -605,14 +605,14 @@ test('menu after a dismissal: still opens, dismiss greyed out', function()
 	cleanup(env)
 end)
 
--- A record of the AUR package: hikari_install=aur after the version.
-local function aur_record(env, version, install)
+-- A record of a package (AUR, Debian): hikari_install after the version.
+local function package_record(env, version, install)
 	write(env.record, '# Written by the hikari installer\nhikari_version=' .. version .. '\nhikari_commit=\nhikari_install=' .. install .. '\n')
 end
 
 test('AUR install: the menu says to update with the package manager, nothing copied', function()
 	local t, env = load('0.2.1', 'last_check=' .. (T0 - 3600) .. '\nlatest=0.3.1\n')
-	aur_record(env, '0.2.1', 'aur')
+	package_record(env, '0.2.1', 'aur')
 	local version, name, aur = t.installed_version()
 	eq(version .. '|' .. name .. '|' .. tostring(aur), '0.2.1|0.2.1|true')
 	file_loaded()
@@ -631,13 +631,35 @@ test('AUR install: the menu says to update with the package manager, nothing cop
 	cleanup(env)
 end)
 
+test('Debian package: the menu says to update with the new .deb, nothing copied nor downloaded', function()
+	local t, env = load('0.2.1', 'last_check=' .. (T0 - 3600) .. '\nlatest=0.3.1\n')
+	package_record(env, '0.2.1+dev.abc1234', 'deb')
+	local version, name, aur, bundle, deb = t.installed_version()
+	eq(version .. '|' .. name, '0.2.1|0.2.1+dev.abc1234')
+	eq(tostring(aur) .. '|' .. tostring(bundle) .. '|' .. tostring(deb), 'false|false|true')
+	file_loaded()
+	eq(button(), true, 'the update is announced as usual')
+	local data = t.menu_data()
+	eq(#data.items, 3)
+	eq(data.items[2].title, 'Actualizar con el nuevo paquete .deb')
+	eq(data.items[2].hint, 'hikari-mpv.deb')
+	eq(table.concat(data.items[2].value, ' '), 'script-message-to hikari_update deb-help')
+	mock.messages['deb-help']()
+	eq(mock.osd[#mock.osd], 'Descarga el .deb nuevo de la página de versiones, instálalo\ny luego ejecuta hikari en un terminal')
+	eq(mock.props['clipboard/text'], nil, 'nothing copied')
+	eq(#mock.async, 0, 'nothing started')
+	package_record(env, '0.2.1', 'DEB')
+	eq(select(5, t.installed_version()), false, 'only deb, exactly')
+	cleanup(env)
+end)
+
 test('AUR install: a test build too; any other hikari_install is a usual install', function()
 	local t, env = load(nil)
-	aur_record(env, '0.10.0+dev.abc1234', 'aur')
+	package_record(env, '0.10.0+dev.abc1234', 'aur')
 	local version, _, aur = t.installed_version()
 	eq(version .. '|' .. tostring(aur), '0.10.0|true')
-	for _, other in ipairs({'AUR', 'aur ', 'deb', ''}) do
-		aur_record(env, '0.2.1', other)
+	for _, other in ipairs({'AUR', 'aur ', 'deb', 'DEB', ''}) do
+		package_record(env, '0.2.1', other)
 		version, _, aur = t.installed_version()
 		eq(version .. '|' .. tostring(aur), '0.2.1|' .. tostring(other == 'aur '), other)
 	end
