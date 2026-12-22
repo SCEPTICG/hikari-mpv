@@ -1134,17 +1134,18 @@ HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --yes --anime4k no
 check 'AUR package: an update writes the new version' \
     test "$rc|$(rec "$cfg" hikari_version)|$(rec "$cfg" hikari_install)" = '0|0.16.0|aur'
 tree_state "$h" >"$tmp/aur-before"
-for pair in 'deb|0.15.0' 'AUR|0.15.0' 'aur|dev' 'aur|0.15' 'aur|v0.15.0' 'aur|0.15.0+dev.abc1234' 'aur|' 'aur|0.15.0 ' \
+for pair in 'rpm|0.15.0' 'AUR|0.15.0' 'DEB|0.15.0' 'aurdeb|0.15.0' 'deb|dev' 'deb|0.15' 'deb|0.15.0+dev.abc12' \
+    'deb|0.15.0+dev.abc1234x' 'deb|0.15.0-1' 'deb|' 'aur|dev' 'aur|0.15' 'aur|v0.15.0' 'aur|0.15.0+dev.abc1234' 'aur|' 'aur|0.15.0 ' \
     'aur|1234567890.0.0' "aur|0.15.$(printf '\331\243')"; do
     HIKARI_PACKAGE=${pair%%|*} HIKARI_PACKAGE_VERSION=${pair#*|} run "$h" --yes --anime4k no
-    check "AUR package: HIKARI_PACKAGE=${pair%%|*} HIKARI_PACKAGE_VERSION=${pair#*|} refused (exit 2)" \
+    check "package: HIKARI_PACKAGE=${pair%%|*} HIKARI_PACKAGE_VERSION=${pair#*|} refused (exit 2)" \
         test "$rc" = 2 -a -n "$(grep -F 'Not a package this installer knows' "$out")"
 done
 HIKARI_PACKAGE="aur$(printf '\033')[2J" HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --version
 check 'AUR package: an odd HIKARI_PACKAGE is refused, without its escape sequence' \
     test "$rc" = 2 -a -n "$(grep -F 'HIKARI_PACKAGE=aur[2J' "$out")" -a "$(count_of "$out" "$(printf '\033')")" = 0
-HIKARI_LANG=es HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --yes
-check 'AUR package: refused in Spanish' has "$out" 'No es un paquete que este instalador conozca: HIKARI_PACKAGE=deb'
+HIKARI_LANG=es HIKARI_PACKAGE=rpm HIKARI_PACKAGE_VERSION=0.15.0 run "$h" --yes
+check 'AUR package: refused in Spanish' has "$out" 'No es un paquete que este instalador conozca: HIKARI_PACKAGE=rpm'
 tree_state "$h" >"$tmp/aur-after"
 check 'AUR package: the refusals change nothing' same "$tmp/aur-before" "$tmp/aur-after"
 copy="$tmp/build-070/install/hikari.sh"
@@ -1154,6 +1155,22 @@ check 'AUR package: a release build ignores the package settings' \
 copy=$dev_copy
 HIKARI_PACKAGE=aur HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --uninstall --yes
 check 'AUR package: uninstall' test "$rc" = 0 -a ! -e "$cfg/hikari-installed.txt" -a ! -e "$cfg/scripts/hikari-update.lua"
+
+# --- packaged copy (the hikari command of the Debian package) ---------------------
+
+h=$(newhome deb)
+cfg="$h/.config/mpv"
+HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --yes --anime4k no
+check 'Debian package: install, the version of the package and hikari_install=deb in the record' \
+    test "$rc|$(rec "$cfg" hikari_version)|$(rec "$cfg" hikari_install)|$(grep -c '^hikari_install=' "$cfg/hikari-installed.txt")" = '0|0.16.0|deb|1'
+check 'Debian package: a release does not say it is a test version' test "$(count_of "$out" 'Preview build')" = 0
+HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.16.0+dev.abc1234 run "$h" --yes --anime4k no
+check 'Debian package: a preview build is recorded as such' \
+    test "$rc|$(rec "$cfg" hikari_version)|$(rec "$cfg" hikari_install)" = '0|0.16.0+dev.abc1234|deb'
+check 'Debian package: a preview says how to go back to the stable package' has "$out" \
+    'Preview build (0.16.0+dev.abc1234). To go back to the stable version: d=$(mktemp -d) && curl -fL -o "$d/hikari-mpv.deb" https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb && sudo apt install --allow-downgrades "$d/hikari-mpv.deb" && hikari'
+HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --uninstall --yes
+check 'Debian package: uninstall' test "$rc" = 0 -a ! -e "$cfg/hikari-installed.txt" -a ! -e "$cfg/scripts/hikari-update.lua"
 
 # --- chip and card -> quality ---------------------------------------------------
 

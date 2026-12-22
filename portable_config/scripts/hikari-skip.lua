@@ -869,10 +869,12 @@ local function sync_action()
 	local text = key and i18n.t(key) or nil
 	if text == state.action then return end
 	if text then
-		mp.commandv('script-message-to', 'suji', 'show-action', ACTION_ID, utils.format_json({
+		-- In parentheses, also in sync_row_button: before 0.40 mpv's format_json
+		-- returns a second value (nil), which commandv refuses.
+		mp.commandv('script-message-to', 'suji', 'show-action', ACTION_ID, (utils.format_json({
 			text = text,
 			command = {'script-message-to', mp.get_script_name(), ACTION_MESSAGE},
-		}))
+		})))
 	else
 		mp.commandv('script-message-to', 'suji', 'hide-action', ACTION_ID)
 	end
@@ -1194,12 +1196,12 @@ end
 -- them all): marked while the automatic skip is on. Only while suji is on.
 local function sync_row_button()
 	if not state.suji_on then return end
-	mp.commandv('script-message-to', 'suji', 'set-button', ROW_BUTTON, utils.format_json({
+	mp.commandv('script-message-to', 'suji', 'set-button', ROW_BUTTON, (utils.format_json({
 		icon = ROW_ICON,
 		command = {'script-binding', mp.get_script_name() .. '/open-menu'},
 		active = auto_mode() ~= 'no',
 		tooltip = i18n.t('tooltip_skip'),
-	}))
+	})))
 end
 
 -- The automatic skip picked in the menu (or by a message): applied at once and

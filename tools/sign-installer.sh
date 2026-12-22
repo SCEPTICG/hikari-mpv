@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
-# Signs the Windows installer or the macOS installer in dist/ with minisign,
-# on the machine that holds the secret key. It uploads nothing.
+# Signs the Windows installer, the macOS installer or the Debian package in
+# dist/ with minisign, on the machine that holds the secret key. It uploads
+# nothing.
 #
 #   tools/sign-installer.sh vX.Y.Z          dist/hikari-setup-X.Y.Z.exe
 #   tools/sign-installer.sh preview         dist/hikari-setup-preview.exe
 #   tools/sign-installer.sh vX.Y.Z macos    dist/hikari-setup-X.Y.Z-macos.pkg
 #   tools/sign-installer.sh preview macos   dist/hikari-setup-preview-macos.pkg
+#   tools/sign-installer.sh vX.Y.Z deb      dist/hikari-mpv.deb
+#   tools/sign-installer.sh preview deb     dist/hikari-mpv.deb
 #
 # Writes <installer>.minisig next to it. The trusted comment (which the
 # signature covers) is the installer's file name: hikari-update.lua accepts a
 # signature only when it names the version it downloaded, so an older
-# installer, validly signed, cannot pass for a newer one. The result is
+# installer, validly signed, cannot pass for a newer one. The Debian package has
+# the same file name in every version, so its trusted comment is
+# "hikari-mpv.deb <version of the package>", X.Y.Z or, for a preview,
+# X.Y.Z+dev.<commit date>.<commit>. The result is
 # checked against installer/minisign.pub, the public key hikari-update.lua and
 # the website have.
 #
@@ -22,6 +28,8 @@
 # The macOS installer is built on a Mac (tools/build-macos-installer.sh) and
 # copied here with the note it writes next to it, dist/<installer>.built,
 # which must name this tag, the commit the local tag points to and its SHA256.
+# The Debian package needs the same note from tools/build-deb.sh, which also has
+# the version of the package.
 #
 # HIKARI_MINISIGN_KEY: the secret key (default ~/.config/minisign/hikari.key),
 # made without a password (minisign -G -W) so that signing needs no one at the
@@ -32,9 +40,9 @@ set -euo pipefail
 die() { printf 'sign-installer: %s\n' "$*" >&2; exit 1; }
 
 tag="${1:-}"
-[[ $# -eq 1 || ( $# -eq 2 && "$2" == macos ) ]] || die "usage: tools/sign-installer.sh vX.Y.Z | preview [macos]"
-macos=0
-[[ $# -eq 1 ]] || macos=1
+kind="${2:-}"
+[[ $# -eq 1 || ( $# -eq 2 && ( "$kind" == macos || "$kind" == deb ) ) ]] ||
+    die "usage: tools/sign-installer.sh vX.Y.Z | preview [macos | deb]"
 if [[ "$tag" == preview ]]; then name_part='preview'
 elif [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then name_part="${tag#v}"
 else die "the tag must look like vX.Y.Z (e.g. v0.1.0) or be preview, not '$tag'"
@@ -65,21 +73,34 @@ sign() {
     [[ "$comment" == "$name" ]] || { rm -f "$file.minisig"; die "unexpected trusted comment '$comment'"; }
 }
 
-if [[ $macos == 1 ]]; then
-    pkg_name="hikari-setup-$name_part-macos.pkg"
+if [[ -n "$kind" ]]; then
+    if [[ "$kind" == macos ]]; then
+        pkg_name="hikari-setup-$name_part-macos.pkg"
+        comment="$pkg_name" builder='tools/build-macos-installer.sh' where=' on a Mac' copy=': copy it from the Mac with the package'
+    else
+        pkg_name='hikari-mpv.deb'
+        comment='' builder='tools/build-deb.sh' where='' copy=" ($builder $tag writes it)"
+    fi
     pkg="dist/$pkg_name"
     built="$pkg.built"
-    [[ -s "$pkg" ]] || die "$pkg not found (tools/build-macos-installer.sh $tag builds it on a Mac)"
-    [[ -f "$built" ]] || die "$built not found: copy it from the Mac with the package"
+    [[ -s "$pkg" ]] || die "$pkg not found ($builder $tag builds it$where)"
+    [[ -f "$built" ]] || die "$built not found$copy"
     [[ ! -L "$pkg" && ! -L "$built" ]] || die "$pkg or $built is a link: copy the files themselves"
-    # The note of tools/build-macos-installer.sh: this tag, its commit, this file.
+    # The note of the script that built it: this tag, its commit, this file.
     built_note() { sed -n "s/^$1=//p" "$built" | head -n 1; }
     [[ "$(built_note tag)" == "$tag" ]] || die "$built is for another tag ($(built_note tag))"
     [[ "$(built_note commit)" == "$commit" ]] || die "$built is for commit $(built_note commit), but $tag is $commit: build it again"
     [[ "$(built_note sha256)" =~ ^[0-9a-f]{64}$ && "$(sha256 "$pkg")" == "$(built_note sha256)" ]] ||
-        die "$pkg is not the file tools/build-macos-installer.sh built"
-    sign "$pkg" "$pkg_name"
-    printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$pkg" "$pkg" "$pkg_name"
+        die "$pkg is not the file $builder built"
+    if [[ "$kind" == deb ]]; then
+        deb_version="$(built_note version)"
+        [[ "$deb_version" == "$name_part" ||
+            ( "$tag" == preview && "$deb_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+dev\.[0-9]{14}\.[0-9a-f]{7,40}$ ) ]] ||
+            die "$built has an unexpected version '$deb_version'"
+        comment="$pkg_name $deb_version"
+    fi
+    sign "$pkg" "$comment"
+    printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$pkg" "$pkg" "$comment"
     exit 0
 fi
 
