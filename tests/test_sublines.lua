@@ -221,6 +221,36 @@ test('stepping that fails half way: delay and visibility put back, a message, no
 	eq(#mock.logs.warn, 1); eq(#mock.logs.error, 0)
 end)
 
+test('stepping with suji: no cards of it meanwhile, asked again while the walk goes on', function()
+	local function quiets()
+		local list = {}
+		for i, c in ipairs(mock.commands) do
+			if c[3] == 'suji-quiet' then list[#list + 1] = i end
+			eq(c[3] == 'suji-quiet' and c[4] or nil, nil, 'the default seconds, never 0')
+		end
+		return list
+	end
+	local s = load()
+	playing(30)
+	stepper({{2, 3, 'Uno'}, {5, 6, 'Dos'}, {8, 9, 'Tres'}, {11, 12, 'Cuatro'}})
+	s.lines_in_memory()
+	eq(#quiets(), 0, 'no suji')
+	s = load()
+	mock.suji = true
+	mock.props['user-data/suji/enabled'] = true
+	playing(30)
+	stepper({{2, 3, 'Uno'}, {5, 6, 'Dos'}, {8, 9, 'Tres'}, {11, 12, 'Cuatro'}})
+	local step = mp.command
+	mp.command = function(text)
+		mock.clock = mock.clock + 0.3
+		return step(text)
+	end
+	s.lines_in_memory()
+	local list = quiets()
+	eq(list[1], 1, 'before anything changes')
+	eq(#list, 3, 'again after 0.6 and 1.2 s')
+end)
+
 test('no line loaded, no track, a picture track: a message on screen, no menu', function()
 	local s = load()
 	playing(0, 0)
