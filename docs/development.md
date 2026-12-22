@@ -34,6 +34,8 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 | Lua | Ubuntu, Lua 5.1 and LuaJIT | `tests/test_*.lua` |
 | hikari.sh | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/install.test.sh`, with Lua 5.1 on Ubuntu and LuaJIT on macOS |
 | ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh`, and the scripts of the AUR package |
+| selene (Lua) | Ubuntu | `tests/test_lint.py` and `tools/lint.py lua` (see [Static analysis](#static-analysis)) |
+| PSScriptAnalyzer (PowerShell) | Ubuntu, PowerShell 7 | `tools/lint.py powershell` |
 | hikari.ps1 | Windows (PowerShell 7 and Windows PowerShell 5.1), Ubuntu (PowerShell 7) | `tests/install.Tests.ps1` |
 | make-release.sh | Ubuntu, PowerShell 7 | `tests/make-release.test.sh` |
 | macOS installer | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/macos-installer.test.sh`; on macOS also `osacompile` of `default-app.js` and a run of it with `--check`, a try of `default-app.js` on QuickTime Player (informative only), and a package built from `installer/macos/distribution.xml` and the pages with packages that only print (see [macOS installer](#macos-installer)) |
@@ -49,6 +51,49 @@ The Windows installer has a workflow of its own, `.github/workflows/installer.ym
 The workflows only use actions pinned to a full commit SHA, with the version in a comment. To move one to a newer version, look up the commit of the new tag (for an annotated tag, the commit it points to, not the tag object) and change both the SHA and the comment. Check the workflows with [actionlint](https://github.com/rhysd/actionlint) before committing: `actionlint .github/workflows/*.yml`.
 
 `.gitattributes` checks out every text file with LF, also on Windows: the tests compare files byte for byte and look for whole marker lines.
+
+## Static analysis
+
+Two analyzers read the code without running it: [selene](https://kampfkarren.github.io/selene/) every `.lua` file, tests included, and [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview) every `.ps1`. (ShellCheck does the same for the shell scripts, in its own job.) On a pull request each finding shows on its line in **Files changed**. GitHub only shows the first ten errors and ten warnings of each step there; the log of the job has them all. No finding is pending in the code, so whatever shows up comes from the change.
+
+To run them, from the repository root:
+
+```
+python3 tools/lint.py lua
+python3 tools/lint.py powershell
+python3 tests/test_lint.py
+```
+
+The first needs `selene` in `PATH` (or its path in `SELENE`): the `selene-light` file for your system from [its releases](https://github.com/Kampfkarren/selene/releases), or `cargo install selene --locked --no-default-features`. The second needs PowerShell 7 (`pwsh` in `PATH`, or its path in `PWSH`) and the module: `Install-Module PSScriptAnalyzer -Scope CurrentUser`. Use the versions of `.github/workflows/ci.yml`; other versions may find other things. The last one tests `tools/lint.py` itself and needs neither.
+
+An **error** makes the run fail (exit code 1); a **warning** is only shown. Exit code 2 means that the analyzer could not do its work. What is an error is decided in one place for each language:
+
+| | Errors or warnings | Rules not checked, and options |
+| --- | --- | --- |
+| Lua | `[lints]` in `selene.toml` (`deny`, `warn`, `allow`) | the same file |
+| PowerShell | `$StopRules` in `tools/lint-powershell.ps1` | `PSScriptAnalyzerSettings.psd1` |
+
+`selene-mpv.yml` tells selene what mpv adds to Lua. If a script uses a function of `mp` that is not there, add it, instead of silencing the finding.
+
+When a finding is wrong or the code is like that on purpose, silence it where it is, with the reason. In Lua, a comment on the line before; it covers the whole statement (or function) that follows:
+
+```lua
+-- Lua 5.2 and later moved unpack into table.
+-- selene: allow(incorrect_standard_library_use)
+local unpack = table.unpack or unpack
+```
+
+In PowerShell, an attribute before the `param` of the function (or of the file, to cover all of it), with the rule and, if it is about one parameter or variable, its name:
+
+```powershell
+function Show-Example {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Path',
+        Justification = 'The caller always passes a path; this one does not need it.')]
+    param([string]$Path)
+}
+```
+
+Turn a rule off for everything only when it does not fit the project at all, and write why next to it.
 
 ## Website
 

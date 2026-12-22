@@ -3,7 +3,9 @@
 # /bin/bash 3.2), install/hikari.ps1 on Windows (PowerShell 7 and Windows
 # PowerShell 5.1) and Linux, tools/make-release.sh, the macOS installer
 # (installer/macos) on Linux and macOS, the website build and the AUR package
-# (packaging/aur) on Arch Linux.
+# (packaging/aur) on Arch Linux. Static analysis: ShellCheck, selene (Lua) and
+# PSScriptAnalyzer (PowerShell), whose findings show on the lines of the pull
+# request.
 # Read-only: no secret, no publishing. Every third-party action is pinned to a
 # full commit SHA (its version in the comment).
 name: CI
@@ -117,6 +119,57 @@ jobs:
           shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh
       - name: ShellCheck (AUR package)
         run: shellcheck packaging/aur/hikari tests/aur.test.sh
+
+  # The analyzers of the Lua and PowerShell code (docs/development.md, Static
+  # analysis). tools/lint.py prints the findings as workflow commands, so they
+  # show on the pull request without any write permission, forks included.
+  lint-lua:
+    name: selene (Lua)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests of tools/lint.py
+        run: python3 tests/test_lint.py
+      # Renovate moves the version; the SHA256 (of selene-light-*-linux.zip)
+      # is changed by hand with it, or this step fails.
+      - name: Install selene
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/selene.zip" \
+            "https://github.com/Kampfkarren/selene/releases/download/$SELENE_VERSION/selene-light-$SELENE_VERSION-linux.zip"
+          echo "$SELENE_SHA256  $RUNNER_TEMP/selene.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/selene.zip" selene -d "$RUNNER_TEMP/selene"
+          chmod 755 "$RUNNER_TEMP/selene/selene"
+        env:
+          SELENE_VERSION: '0.33.0'
+          SELENE_SHA256: '1c635dbe8fa039b703d0d4e1bd8e57e156cfd09a9785cdcbcda8f7be8648936d'
+      - name: selene
+        run: SELENE="$RUNNER_TEMP/selene/selene" python3 tools/lint.py lua
+
+  lint-powershell:
+    name: PSScriptAnalyzer (PowerShell)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PSSCRIPTANALYZER_VERSION: '1.25.0'
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner usually has this very version; if not, from the PowerShell Gallery.
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $have = Get-Module -ListAvailable PSScriptAnalyzer | Where-Object { $_.Version -eq $env:PSSCRIPTANALYZER_VERSION }
+          if (-not $have) {
+            Install-Module PSScriptAnalyzer -RequiredVersion $env:PSSCRIPTANALYZER_VERSION -Repository PSGallery -Scope CurrentUser -Force
+          }
+      - name: PSScriptAnalyzer
+        run: python3 tools/lint.py powershell
 
   install-ps1:
     name: hikari.ps1 (${{ matrix.name }})
