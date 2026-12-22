@@ -56,7 +56,7 @@ The workflows only use actions pinned to a full commit SHA, with the version in 
 
 ## Static analysis
 
-Two analyzers read the code without running it: [selene](https://kampfkarren.github.io/selene/) every `.lua` file, tests included, and [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview) every `.ps1`. (ShellCheck does the same for the shell scripts, in its own job.) On a pull request each finding shows on its line in **Files changed**. GitHub only shows the first ten errors and ten warnings of each step there; the log of the job has them all. No finding is pending in the code, so whatever shows up comes from the change.
+Two analyzers read the code without running it: [selene](https://kampfkarren.github.io/selene/) every `.lua` file, tests included, and [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview) every `.ps1`, `.psm1` and `.psd1`. (ShellCheck does the same for the shell scripts, in its own job.) On a pull request each finding shows on its line in **Files changed**. GitHub only shows the first ten errors and ten warnings of each step there; the log of the job has them all. No finding is pending in the code, so whatever shows up comes from the change.
 
 To run them, from the repository root:
 
@@ -68,6 +68,8 @@ python3 tests/test_lint.py
 
 The first needs `selene` in `PATH` (or its path in `SELENE`): the `selene-light` file for your system from [its releases](https://github.com/Kampfkarren/selene/releases), or `cargo install selene --locked --no-default-features`. The second needs PowerShell 7 (`pwsh` in `PATH`, or its path in `PWSH`) and the module: `Install-Module PSScriptAnalyzer -Scope CurrentUser`. Use the versions of `.github/workflows/ci.yml`; other versions may find other things. The last one tests `tools/lint.py` itself and needs neither.
 
+Do not run the tests or the analyzers on a stranger's branch without reading it first: they run code of that branch (the tests, `tools/lint.py`, the settings files) as you, on your computer. On GitHub it runs on a throw-away machine, with no secrets.
+
 An **error** makes the run fail (exit code 1); a **warning** is only shown. Exit code 2 means that the analyzer could not do its work. What is an error is decided in one place for each language:
 
 | | Errors or warnings | Rules not checked, and options |
@@ -75,7 +77,7 @@ An **error** makes the run fail (exit code 1); a **warning** is only shown. Exit
 | Lua | `[lints]` in `selene.toml` (`deny`, `warn`, `allow`) | the same file |
 | PowerShell | `$StopRules` in `tools/lint-powershell.ps1` | `PSScriptAnalyzerSettings.psd1` |
 
-`selene-mpv.yml` tells selene what mpv adds to Lua. If a script uses a function of `mp` that is not there, add it, instead of silencing the finding.
+`selene-mpv.yml` tells selene what mpv adds to Lua. If a script uses a function of `mp` that is not there, add it, instead of silencing the finding. What comes from `require` (`mp.utils`, `mp.msg`, `mp.options`, `mp.input`) selene does not check: a misspelled `utils.join_pth` gives no finding, only the tests or mpv find it.
 
 When a finding is wrong or the code is like that on purpose, silence it where it is, with the reason. In Lua, a comment on the line before; it covers the whole statement (or function) that follows:
 

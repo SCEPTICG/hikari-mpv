@@ -111,6 +111,17 @@ class Lint(unittest.TestCase):
                     self.assertNotIn('\x1b', out)
                     self.assertNotRegex(found[0], '%(?!25|3A|2C)')
 
+    def test_line_separators_inside_the_json(self):
+        # selene writes them as they are, not as \\u escapes.
+        for bad in ('\u2028', '\u2029', '\x85'):
+            with self.subTest(bad=ascii(bad)):
+                text = diagnostic(message='a@::error::b').replace('@', bad)
+                self.assertIn(bad, text)
+                code, out = self.lint(out=text + '\n\n' + summary(warnings=1) + '\n')
+                self.assertEqual(code, 0, out)
+                self.assertEqual(commands(out), ['::warning file=tests/a.lua,line=1::some_lint: a%s::error::b'
+                                                 % bad.encode('unicode_escape').decode()])
+
     def test_hostile_tool_output(self):
         for bad in ('::error::a\n', '  ::add-mask::a\r::error::b\n', 'x ##[error]a\n'):
             with self.subTest(bad=bad):

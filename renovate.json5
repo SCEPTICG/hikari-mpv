@@ -13,8 +13,10 @@
 // installer/THIRD-PARTY-NOTICES.txt, or installer/macos/install.sh, with
 // installer/macos/THIRD-PARTY-NOTICES.txt), the tests, a real try on macOS and
 // Windows, then merge. The analyzers are not part of hikari, so they need no
-// try: selene, its new SELENE_SHA256 in ci.yml (its job fails until then);
-// PSScriptAnalyzer has no SHA256 here; and both, a look at the new findings.
+// try: selene, its new SELENE_SHA256 in ci.yml (its job fails until then), and
+// check that every name in selene.toml is still a lint of it (one that was
+// renamed is ignored in silence); PSScriptAnalyzer has no SHA256 here; and both,
+// a look at the new findings.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
 
@@ -25,7 +27,7 @@
   dependencyDashboard: true,
   automerge: false,
   prBodyNotes: [
-    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `installer/macos/install.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first. For selene, the SHA256 is `SELENE_SHA256` in `.github/workflows/ci.yml`; PSScriptAnalyzer has none. Those two only need the CI green.',
+    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `installer/macos/install.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first. For selene, the SHA256 is `SELENE_SHA256` in `.github/workflows/ci.yml`, and every lint named in `selene.toml` has to exist still (a renamed one is ignored in silence); PSScriptAnalyzer has none. Those two only need that and the CI green.',
   ],
   packageRules: [
     {

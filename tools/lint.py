@@ -136,7 +136,10 @@ def run_selene(selene, config, files):
     quote_output(err)
     found, summary = [], None
     try:
-        for text in out.splitlines():
+        # Not splitlines(): JSON may hold U+2028 or U+0085 as they are.
+        for text in out.split('\n'):
+            if not text.strip():
+                continue
             item = json.loads(text)
             if item['type'] == 'Summary':
                 summary = item
