@@ -203,6 +203,9 @@ if command -v minisign >/dev/null 2>&1; then
     sign preview deb >"$tmp/sign.txt" 2>&1 || cat "$tmp/sign.txt"
     same 'sign deb: the trusted comment of a preview has its whole version' \
         "$(minisign -V -Q -p "$tmp/test.pub" -m dist/hikari-mpv.deb)" "hikari-mpv.deb $pv"
+    rm -f dist/hikari-mpv.deb.minisig
+    sed -i -e 's/^version=.*/version=preview/' dist/hikari-mpv.deb.built
+    fails 'sign deb: refuses a preview whose note has no version' "unexpected version 'preview'" sign preview deb
     cp "$tmp/real.pub" installer/minisign.pub
 fi
 
