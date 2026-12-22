@@ -206,6 +206,9 @@ if command -v minisign >/dev/null 2>&1; then
     rm -f dist/hikari-mpv.deb.minisig
     sed -i -e 's/^version=.*/version=preview/' dist/hikari-mpv.deb.built
     fails 'sign deb: refuses a preview whose note has no version' "unexpected version 'preview'" sign preview deb
+    other="${pv%.*}.0000000"
+    sed -i -e "s/^version=.*/version=$other/" dist/hikari-mpv.deb.built
+    fails 'sign deb: refuses a preview whose version names another commit' "unexpected version '$other'" sign preview deb
     cp "$tmp/real.pub" installer/minisign.pub
 fi
 
