@@ -1513,15 +1513,33 @@ test('automatic skip: with suji 0.9.0 the message is a card, once the seek is do
 	mock.advance(0.2)
 	eq(cards(), 'Opening saltado|success|2', 'once')
 	eq(#mock.osd, 0, 'no OSD')
-	-- Back before the seek ends, or another file: no message.
-	local s = aplay(80, nil, {[AUTO] = 'openings'})
+	-- The file ends before its time: the message comes then, once.
+	for _, restarted in ipairs({false, true}) do
+		aplay(80, nil, {[AUTO] = 'openings'})
+		suji()
+		play_to(90)
+		if restarted then mock.events['playback-restart']() end
+		mock.events['end-file']({reason = 'eof'})
+		eq(cards(), 'Opening saltado|success|2', 'with the end of the file')
+		mock.events['playback-restart']()
+		mock.advance(0.2)
+		eq(cards(), 'Opening saltado|success|2', 'not again in the next file')
+	end
+	-- mpv closes, or the user goes back to the opening first: no message.
+	aplay(80, nil, {[AUTO] = 'openings'})
+	suji()
+	play_to(90)
+	mock.events['end-file']({reason = 'quit'})
+	mock.advance(0.2)
+	eq(cards(), '', 'mpv closes')
+	aplay(80, nil, {[AUTO] = 'openings'})
 	suji()
 	play_to(90)
 	mock.events['playback-restart']()
-	s.state.time = 180
-	mock.events['end-file']()
+	mock.bindings.skip()
 	mock.advance(0.2)
-	eq(cards(), '', 'gone with the file')
+	eq(#jumps(), 2, 'back to the opening')
+	eq(cards(), '', 'back before the message')
 end)
 
 test('automatic skip: an ending that ends the file goes to the next episode, or to the end', function()

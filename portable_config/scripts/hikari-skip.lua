@@ -1326,11 +1326,14 @@ end
 -- is about input, not the file, so it is left running: after a skip with
 -- playlist-next, end-file arrives before the second click does. Its timer
 -- (2 s at most) turns it off.
-local function reset()
+local function reset(event)
 	state.chapters, state.duration, state.time = nil, nil, nil
 	state.pressed, state.dismissed = false, nil
 	state.file, state.loaded, state.asked, state.results = state.file + 1, false, false, nil
 	state.next_queued = false
+	-- The file ended before the message of its skip came (a very short last
+	-- chapter): it comes now, unless mpv is closing.
+	if state.skip_notice and not (event and event.reason == 'quit') then notify(state.skip_notice, 2, 'success') end
 	stop_undo()
 	state.auto_done, state.judged, state.auto_target = {}, nil, nil
 	if state.load_timer then state.load_timer:kill() end

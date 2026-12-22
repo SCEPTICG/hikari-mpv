@@ -13,7 +13,7 @@ The installer always downloads these exact versions and checks each one against 
 | --- | --- |
 | [uosc](https://github.com/tomasklaen/uosc) | 5.13.0 |
 | [suji](https://github.com/SCEPTICG/suji) (instead of uosc) | 0.9.0 |
-| [thumbfast](https://github.com/po5/thumbfast) | commit `0f711de` |
+| [thumbfast](https://github.com/po5/thumbfast) | commit `330d25f` |
 | [Anime4K](https://github.com/bloc97/Anime4K) (optional) | 4.0.1 |
 
 hikari's scripts talk to uosc through its menu messages, `user-data` properties and options. A new uosc version is only adopted after hikari has been tested with it.

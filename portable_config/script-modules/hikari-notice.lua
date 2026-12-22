@@ -28,6 +28,10 @@
 --   an OSD message another one; a card after an OSD message clears it first.
 --   suji has no message to take a card away, so an OSD message after a card
 --   replaces the card with one that goes at once, and comes when it has gone.
+-- - Known limits: in a narrow window suji cuts a text that does not fit with
+--   "…"; and when picture in picture starts or suji is turned off during a long
+--   notice, its card goes and the notice only comes back, on the OSD, when it
+--   is next sent again (up to 59 seconds later).
 
 local M = {}
 
