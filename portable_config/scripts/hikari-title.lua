@@ -25,6 +25,8 @@
 --   (the fallback), so the token never shows; it gives way to a `title` tag.
 --   URLs whose only path is `/` but that carry `user:password@` get the bare
 --   host. Any other URL (ytdl://, rtsp://, YouTube pages...) is left alone.
+-- - mpv:// links (`mpv://play?url=<address>`, see hikari-links.lua): as the
+--   http(s) address inside, so the token in it never shows either.
 --
 -- Decisions:
 -- - Runs on `start-file`, not `file-loaded`, so the title is replaced before
@@ -136,6 +138,21 @@ local i18n = load_module('hikari-i18n')
 -- Release names: ~~/script-modules/hikari-release.lua (shared with
 -- hikari-resume.lua), loaded like the texts above.
 local release = load_module('hikari-release')
+
+-- mpv:// links (~~/script-modules/hikari-links.lua): their path is
+-- `mpv://play?url=<address>` or what mpv.app leaves of it, and
+-- hikari-links.lua opens the address inside; the title and the release are
+-- read from that address. Optional: without it, paths are read as they are.
+local links = load_module('hikari-links', true)
+
+-- The address an mpv:// link opens, or the path itself.
+local function opened(path)
+	if links and type(path) == 'string' then
+		local kind, address = links.unwrap(path)
+		if kind == 'url' then return address end
+	end
+	return path
+end
 
 local OPTIONS_ID = 'hikari-title'
 -- suji (0.7.0 or newer) shows a title in parts: whether it is on, and its version.
@@ -260,7 +277,7 @@ end
 -- Publishes release_for(path) for hikari-skip, with the path it is for: a
 -- late reader can tell it apart from the previous file's. `{}` when nothing.
 local function publish_release(path)
-	local info = path and release_for(path)
+	local info = path and release_for(opened(path))
 	if info then info.path = path end
 	mp.set_property_native(RELEASE_PROP, info or {})
 end
@@ -321,7 +338,7 @@ local function on_start_file()
 	local path = mp.get_property_native('path')
 	publish_release(type(path) == 'string' and path or nil)
 	if not opts.enabled then return end
-	local title, source, parts = title_for(path)
+	local title, source, parts = title_for(opened(path))
 	if not title then return end
 	local existing = mp.get_property('force-media-title', '')
 	if existing ~= nil and existing ~= '' then
@@ -355,7 +372,7 @@ end
 -- change with it, as long as nothing else has replaced our title meanwhile.
 local function on_language_change()
 	if current and not current.fallback and mp.get_property('force-media-title', '') == current.title then
-		local title, _, parts = title_for(mp.get_property('path'))
+		local title, _, parts = title_for(opened(mp.get_property('path')))
 		if title and title ~= current.title then
 			mp.set_property('file-local-options/force-media-title', title)
 			current.title, current.parts = title, parts

@@ -118,6 +118,11 @@ local i18n = load_module('hikari-i18n')
 -- without uosc), loaded like the texts above.
 local menu = load_module('hikari-menu')
 
+-- mpv:// links (~~/script-modules/hikari-links.lua): what mpv.app leaves of
+-- one looks like a local path, and it is a stream. Optional, as in
+-- hikari-title.lua.
+local links = load_module('hikari-links', true)
+
 local script_name = mp.get_script_name()
 
 local MENU_TYPE = 'hikari-sublines'
@@ -384,6 +389,8 @@ end
 local function local_file(path, wd, windows)
 	if type(path) ~= 'string' or path == '' or path == '-' or #path > MAX_PATH or path:find('%z') then return nil end
 	if path:match('^%a[%w+.%-]*://') then return nil end
+	-- An mpv:// link is a stream (or not played), never a file.
+	if links and links.unwrap(path) then return nil end
 	if is_absolute(path, windows) then return path end
 	-- Windows: \file and C:file depend on a drive's own working directory.
 	if windows and (path:match('^[\\/]') or path:match('^%a:')) then return nil end

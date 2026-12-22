@@ -25,6 +25,7 @@ M.files = {}        -- path -> mp.utils.file_info answer (nil: the file does not
 M.dirs = {}         -- dir -> mp.utils.readdir answer (nil: cannot be read)
 M.config_files = {} -- name -> path that mp.find_config_file returns (nil: not found)
 M.sets = {}         -- every mp.set_property call, as {name, value}
+M.hooks = {}        -- hook name -> {priority = n, fn = function} (mp.add_hook)
 -- Tracks, for the tests that need mpv's track selection: when M.tracks is a
 -- list (the track-list entries, as get_property_native gives them), the
 -- `aid`/`sid` properties and options behave as in mpv: setting `aid` (or
@@ -256,6 +257,7 @@ function M.install(script_name)
 	M.aborted, M.async_ids = {}, 0
 	M.config_files = {}
 	M.sets = {}
+	M.hooks = {}
 	M.tracks, M.pick = nil, nil
 	M.uosc = true
 	M.suji = false
@@ -269,6 +271,7 @@ function M.install(script_name)
 	package.loaded['hikari-chapters'] = nil
 	package.loaded['hikari-release'] = nil
 	package.loaded['hikari-menu'] = nil
+	package.loaded['hikari-links'] = nil
 	M.expand['~~/script-modules'] = M.expand['~~/script-modules'] or 'portable_config/script-modules'
 
 	local function logger(level) return function(...) table.insert(M.logs[level], table.concat({...}, ' ')) end end
@@ -303,6 +306,7 @@ function M.install(script_name)
 		add_key_binding = function(key, name, fn) M.bindings[name] = fn end,
 		register_script_message = function(name, fn) M.messages[name] = fn end,
 		register_event = function(name, fn) M.events[name] = fn end,
+		add_hook = function(name, priority, fn) M.hooks[name] = {priority = priority, fn = fn} end,
 		-- Like mpv: user-data/ holds nodes, and get_property formats a string node
 		-- as JSON, quotes included ("hikari-language"). Only get_property_native
 		-- gives the bare string back. Flags read as yes/no, string lists as the

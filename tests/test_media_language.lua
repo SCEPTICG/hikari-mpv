@@ -1598,6 +1598,22 @@ test('series: streams too, without the URL, its token or its host', function()
 	eq(mock.props.sid, 2, 'the next stream gets it')
 end)
 
+test('series: mpv:// links (as mpv.app leaves them, and as sent) by the address, without its token', function()
+	local path = series_file()
+	local m = load({lang = 'es-ES', series = path})
+	local macos = '/play?url=https:/cdn.example.org/dld/9f2c?token=SECRET123&filename=Sousou no Frieren - 01.mkv'
+	play_episode(m, macos, episode_tracks(), {aid = 1, sid = 1})
+	user_picks('sid', 2)
+	local text = read_text(path)
+	assert(text and text:find(FRIEREN, 1, true), 'saved by series')
+	for _, part in ipairs({'SECRET123', 'token', 'cdn', 'play', 'https', '9f2c'}) do
+		assert(not text:find(part, 1, true), part .. ' saved')
+	end
+	play_episode(m, 'mpv://play?url=https://cdn.example.org/dld/9f2d?token=SECRET456&filename=Sousou%20no%20Frieren%20-%2002.mkv',
+		episode_tracks(), {aid = 1, sid = 1})
+	eq(mock.props.sid, 2, 'the next episode, sent as mpv://, gets it')
+end)
+
 test('series: a broken, huge, newer or unchecked list is not used, and is written over', function()
 	local path = series_file()
 	local m

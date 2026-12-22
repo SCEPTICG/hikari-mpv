@@ -131,6 +131,18 @@ test('Seanime stream: the series from `filename`, episode with more digits when 
 	eq(template, 'One Piece E1100 %n', 'template')
 end)
 
+test('mpv:// link (as mpv.app leaves it, and as sent): the series of the address, no token', function()
+	for _, link in ipairs({'/play?url=https:/cdn.example.org/dld/1234?token=SECRET123&filename=[Erai-raws] Sousou no Frieren - 12 [1080p CR WEB-DL AVC AAC][MultiSub][3BD63159].mkv', 'mpv://play?url=https://cdn.example.org/dld/1234?token=SECRET123&filename=%5BErai-raws%5D%20Sousou%20no%20Frieren%20-%2012%20%5B1080p%5D.mkv'}) do
+		load()
+		local dir, template = start(link)
+		eq(dir, PICS .. '/Sousou no Frieren', 'folder of ' .. link)
+		eq(template, 'Sousou no Frieren E12 %n', 'template of ' .. link)
+	end
+	load()
+	local dir = start('mpv://play?url=file:///x/[Group] Show - 05.mkv')
+	eq(dir, PICS, 'a rejected link: no series')
+end)
+
 test('a URL without a useful name, an OVA without a number, no path: not an episode', function()
 	load()
 	local dir, template = start('https://example.com/watch?v=abc')

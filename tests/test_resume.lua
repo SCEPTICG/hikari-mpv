@@ -199,6 +199,32 @@ test('a stream is neither saved nor asked about', function()
 	eq(#saved(), 1, 'the list is as it was')
 end)
 
+-- An mpv:// link (hikari-links), as mpv.app leaves it (it looks like a local
+-- path) and as the app sends it: a stream, never a file.
+local LINK_MACOS = '/play?url=https:/cdn.example.org/dld/1234?token=SECRET123&filename=[Erai-raws] Sousou no Frieren - 12 [1080p CR WEB-DL AVC AAC][MultiSub][3BD63159].mkv'
+local LINK_SENT = 'mpv://play?url=https://cdn.example.org/dld/1234?token=SECRET123&filename=%5BErai-raws%5D%20Sousou%20no%20Frieren%20-%2012%20%5B1080p%5D.mkv'
+
+test('mpv:// links are never files', function()
+	local s = load()
+	for _, link in ipairs({LINK_MACOS, LINK_SENT, '/https:/cdn.example.org/a.mkv', 'mpv://play?url=file:///x.mkv'}) do
+		eq(s.file_path(link, '/', false), nil, link)
+		eq(s.file_path(link, 'C:\\x', true), nil, link .. ' (Windows)')
+	end
+end)
+
+test('an mpv:// link is neither saved nor asked about, its token never written', function()
+	for _, link in ipairs({LINK_MACOS, LINK_SENT}) do
+		write(LIST, list_json({entry('/x/ep.mkv', 100)}))
+		load(nil, true)
+		open(link, {wd = '/'})
+		eq(#mock.commands, 0, 'nothing asked')
+		play_to(60); play_to(600)
+		ends()
+		assert(not read(LIST):find('SECRET', 1, true), 'the link was never written')
+		eq(#saved(), 1, 'the list is as it was')
+	end
+end)
+
 test('titles: the file name without folder or extension', function()
 	local s = load()
 	eq(s.title_of(EP), EP_TITLE)

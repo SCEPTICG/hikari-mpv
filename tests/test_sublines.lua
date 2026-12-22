@@ -438,6 +438,11 @@ end)
 
 test('local files: absolute, or relative to the working directory; anything with a protocol is not one', function()
 	local s = load()
+	-- mpv:// links (hikari-links): what mpv.app leaves looks like a local path.
+	for _, link in ipairs({'/play?url=https:/h.example/a.mkv?token=x', 'mpv://play?url=https://h.example/a.mkv',
+		'/https:/h.example/a.mkv'}) do
+		eq(s.local_file(link, '/w', false), nil, link)
+	end
 	eq(s.local_file('/v/a.mkv', '/w', false), '/v/a.mkv')
 	eq(s.local_file('a.mkv', '/w', false), '/w/a.mkv')
 	eq(s.local_file('-rf.mkv', '/w/', false), '/w/-rf.mkv')
@@ -510,6 +515,10 @@ test('without ffmpeg, or for a stream: the lines mpv has, with the note first', 
 	mock.bindings['open-menu']()
 	eq(#mock.async, 0, 'a stream: no ffmpeg')
 	eq(last_menu().items[1].title, 'Solo las líneas leídas hasta ahora: puede faltar alguna')
+	inside(true, 2, '/play?url=https:/example.org/e05.mkv?token=x')
+	mock.props['sub-lines'] = {{start = 2, text = 'Uno'}}
+	mock.bindings['open-menu']()
+	eq(#mock.async, 0, 'an mpv:// link as mpv.app leaves it: no ffmpeg')
 	eq(#mock.logs.warn + #mock.logs.error, 0)
 end)
 
