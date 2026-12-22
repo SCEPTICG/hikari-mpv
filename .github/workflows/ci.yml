@@ -321,7 +321,7 @@ jobs:
         run: |
           docker run --rm -v "$RUNNER_TEMP/debs:/debs:ro" debian:13 sh -c '
             apt-get update -q >/dev/null &&
-            apt-get install -y -q --no-install-recommends lintian >/dev/null 2>&1 &&
+            apt-get install -y -q --no-install-recommends lintian >/dev/null &&
             lintian --version &&
             lintian --allow-root --fail-on error,warning --suppress-tags no-manual-page,script-not-executable /debs/*.deb'
       # Throw-away containers, as root: apt installs, updates and removes the
