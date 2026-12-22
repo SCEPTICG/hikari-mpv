@@ -2206,7 +2206,8 @@ package_setup() {
         deb)
             pattern="^$n\\.$n\\.$n(\\+dev\\.[0123456789abcdef]{7,40})?\$"
             # The stable package is older than a preview made on it.
-            HIKARI_STABLE_INSTALL='curl -fLO https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb && sudo apt install --allow-downgrades ./hikari-mpv.deb && hikari'
+            # shellcheck disable=SC2016 # a command to show, not to expand.
+            HIKARI_STABLE_INSTALL='d=$(mktemp -d) && curl -fL -o "$d/hikari-mpv.deb" https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb && sudo apt install --allow-downgrades "$d/hikari-mpv.deb" && hikari'
             ;;
     esac
     if [ -z "$pattern" ] || ! [[ ${HIKARI_PACKAGE_VERSION:-} =~ $pattern ]]; then

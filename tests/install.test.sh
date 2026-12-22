@@ -1168,7 +1168,7 @@ HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.16.0+dev.abc1234 run "$h" --yes --an
 check 'Debian package: a preview build is recorded as such' \
     test "$rc|$(rec "$cfg" hikari_version)|$(rec "$cfg" hikari_install)" = '0|0.16.0+dev.abc1234|deb'
 check 'Debian package: a preview says how to go back to the stable package' has "$out" \
-    'Preview build (0.16.0+dev.abc1234). To go back to the stable version: curl -fLO https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb && sudo apt install --allow-downgrades ./hikari-mpv.deb && hikari'
+    'Preview build (0.16.0+dev.abc1234). To go back to the stable version: d=$(mktemp -d) && curl -fL -o "$d/hikari-mpv.deb" https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb && sudo apt install --allow-downgrades "$d/hikari-mpv.deb" && hikari'
 HIKARI_PACKAGE=deb HIKARI_PACKAGE_VERSION=0.16.0 run "$h" --uninstall --yes
 check 'Debian package: uninstall' test "$rc" = 0 -a ! -e "$cfg/hikari-installed.txt" -a ! -e "$cfg/scripts/hikari-update.lua"
 

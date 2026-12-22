@@ -33,7 +33,7 @@ step() {
 }
 
 [ "$(id -u)" = 0 ] || die 'run it as root, on a throw-away Debian or Ubuntu'
-[ -e /.dockerenv ] || [ "${CI:-}" = true ] || die 'only in a container (it installs packages and adds a user)'
+[ -e /.dockerenv ] || die 'only in a container (it installs packages and adds a user)'
 debs=${1:-}
 for f in old preview new; do [ -f "$debs/$f.deb" ] || die "usage: deb-install.test.sh <folder with old.deb, preview.deb and new.deb>"; done
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
@@ -113,6 +113,31 @@ step 'hikari --yes --interface suji: exit 0' as_tester hikari --yes --interface 
 check 'the record says the preview' test "$(rec hikari_version)|$(rec hikari_install)|$(rec interface)" = \
     "$(sed -n "s/^HIKARI_PACKAGE_VERSION='\(.*\)'\$/\1/p" /usr/bin/hikari)|deb|suji"
 play suji
+# The line a preview shows to go back to the stable version, run as the user:
+# with a real sudo, and old.deb instead of the download (1.2.3 is on no server).
+step 'sudo installed' apt_install sudo
+echo 'tester ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/tester
+cat >/usr/local/bin/curl <<STUB
+#!/bin/bash
+if [ "\${*: -1}" = https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb ]; then
+    [ "\$1 \$2" = '-fL -o' ] && cp "$work/old.deb" "\$3"
+else
+    exec /usr/bin/curl "\$@"
+fi
+STUB
+chmod 755 /usr/local/bin/curl
+as_tester env HIKARI_LANG=en hikari --yes >"$out" 2>&1
+back="$(sed -n 's/.*To go back to the stable version: //p' "$out")"
+printf 'back to stable: %s\n' "$back"
+echo y | as_tester env HIKARI_LANG=en bash -c "$back" >"$out" 2>&1
+rc=$?
+check 'that line goes back to the stable package and installs it' \
+    test "$rc|$(installed)|$(rec hikari_version)" = "0|install ok installed|$(version_of old)|1.2.3"
+[ "$rc" = 0 ] || show "$out"
+check 'that line leaves nothing in the current folder' test ! -e "$home/hikari-mpv.deb"
+rm -f /usr/local/bin/curl
+step 'the preview again' apt_install ./preview.deb
+
 step 'apt updates the preview to the next release' apt_install ./new.deb
 check 'the next release is installed' test "$(installed)" = "install ok installed|$(version_of new)"
 as_tester hikari --version >"$out" 2>&1
