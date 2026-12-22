@@ -2,8 +2,9 @@
 # and LuaJIT, as mpv), install/hikari.sh on Linux (bash 5) and macOS (its own
 # /bin/bash 3.2), install/hikari.ps1 on Windows (PowerShell 7 and Windows
 # PowerShell 5.1) and Linux, tools/make-release.sh, the macOS installer
-# (installer/macos) on Linux and macOS, the website build and the AUR package
-# (packaging/aur) on Arch Linux.
+# (installer/macos) on Linux and macOS, the website build, the AUR package
+# (packaging/aur) on Arch Linux and the Debian package (tools/build-deb.sh) on
+# Debian and Ubuntu.
 # Read-only: no secret, no publishing. Every third-party action is pinned to a
 # full commit SHA (its version in the comment).
 name: CI
@@ -117,6 +118,8 @@ jobs:
           shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh
       - name: ShellCheck (AUR package)
         run: shellcheck packaging/aur/hikari tests/aur.test.sh
+      - name: ShellCheck (Debian package)
+        run: shellcheck packaging/deb/postinst packaging/deb/prerm tests/deb.test.sh tests/deb-install.test.sh
 
   install-ps1:
     name: hikari.ps1 (${{ matrix.name }})
@@ -292,3 +295,38 @@ jobs:
           persist-credentials: false
       - name: AUR package tests
         run: bash tests/aur.test.sh
+
+  deb:
+    name: Debian package (Debian, Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install minisign
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends minisign
+      # Three packages (a version, a preview made on it and the next version),
+      # built from a throw-away repository with the files of this commit.
+      - name: Package tests
+        run: bash tests/deb.test.sh
+        env:
+          HIKARI_TEST_DEBS: ${{ runner.temp }}/debs
+      # Without a manual page (hikari --help has it all), and with hikari.sh not
+      # executable: only the hikari command runs it.
+      - name: Lintian
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/debs:/debs:ro" debian:13 sh -c '
+            apt-get update -q >/dev/null &&
+            apt-get install -y -q --no-install-recommends lintian >/dev/null 2>&1 &&
+            lintian --version &&
+            lintian --allow-root --fail-on error,warning --suppress-tags no-manual-page,script-not-executable /debs/*.deb'
+      # Throw-away containers, as root: apt installs, updates and removes the
+      # package, and a normal user runs the hikari command.
+      - name: Install, update and remove (Debian 13)
+        run: docker run --rm -v "$RUNNER_TEMP/debs:/debs:ro" -v "$PWD/tests/deb-install.test.sh:/test.sh:ro" debian:13 bash /test.sh /debs
+      - name: Install, update and remove (Ubuntu 24.04)
+        run: docker run --rm -v "$RUNNER_TEMP/debs:/debs:ro" -v "$PWD/tests/deb-install.test.sh:/test.sh:ro" ubuntu:24.04 bash /test.sh /debs
