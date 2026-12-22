@@ -138,6 +138,11 @@ end
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
 
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
+-- Optional: without it, mpv's OSD.
+local notice = load_module('hikari-notice', true)
+local notify = notice and notice.show or mp.osd_message
+
 -- Menus: ~~/script-modules/hikari-menu.lua (uosc's, or mpv's own selector
 -- without uosc), loaded like the texts above once the options say the script
 -- is on: the module starts watching the language as it loads.
@@ -514,7 +519,7 @@ local function show_notice()
 	local v = notice_version()
 	if v and notified ~= v then
 		notified = v
-		mp.osd_message(i18n.t('update_notice', {version = v}), NOTICE_SECONDS)
+		notify(i18n.t('update_notice', {version = v}), NOTICE_SECONDS)
 	end
 end
 
@@ -698,12 +703,12 @@ end
 local function open_menu()
 	if not installed then installed, installed_name, installed_aur, installed_bundle = installed_version() end
 	if not installed then
-		mp.osd_message(i18n.t('update_unknown'), 3)
+		notify(i18n.t('update_unknown'), 3, 'warn')
 		return
 	end
 	if not checked then state = read_state() end
 	if not pending_version() then
-		mp.osd_message(i18n.t('update_none', {version = installed_name or installed}), 3)
+		notify(i18n.t('update_none', {version = installed_name or installed}), 3)
 		return
 	end
 	menu.open(menu_data())
@@ -716,17 +721,17 @@ local function open_notes()
 	local args = open_url_args(url)
 	if not args then
 		msg.warn('Could not open ' .. url .. ': no usable SystemRoot')
-		mp.osd_message(i18n.t('update_browser_failed', {url = url}), 10)
+		notify(i18n.t('update_browser_failed', {url = url}), 10, 'error')
 		return
 	end
 	mp.command_native_async({
 		name = 'subprocess', args = args, playback_only = false, detach = true,
 	}, function(success, result)
 		if success and type(result) == 'table' and result.error_string ~= 'init' then
-			mp.osd_message(i18n.t('update_opening', {version = v}), 3)
+			notify(i18n.t('update_opening', {version = v}), 3)
 		else
 			msg.warn('Could not open ' .. url)
-			mp.osd_message(i18n.t('update_browser_failed', {url = url}), 10)
+			notify(i18n.t('update_browser_failed', {url = url}), 10, 'error')
 		end
 	end)
 end
@@ -759,9 +764,9 @@ local function copy_command()
 	local shell = p == 'windows' and 'powershell' or 'terminal'
 	local function done(ok)
 		if ok then
-			mp.osd_message(i18n.t('update_copied_' .. shell), 4)
+			notify(i18n.t('update_copied_' .. shell), 4, 'success')
 		else
-			mp.osd_message(i18n.t('update_copy_failed_' .. shell, {command = command}), 15)
+			notify(i18n.t('update_copy_failed_' .. shell, {command = command}), 15, 'error')
 		end
 	end
 	if mp.set_property('clipboard/text', command) then return done(true) end
@@ -770,7 +775,7 @@ end
 
 -- An AUR install: how to update it, on screen (nothing to copy).
 local function aur_help()
-	mp.osd_message(i18n.t('update_aur_help'), 10)
+	notify(i18n.t('update_aur_help'), 10)
 end
 
 local function dismiss()
@@ -782,7 +787,7 @@ local function dismiss()
 	save_state(state)
 	set_button(false)
 	menu.close(MENU_TYPE)
-	mp.osd_message(i18n.t('update_dismissed', {version = v}), 3)
+	notify(i18n.t('update_dismissed', {version = v}), 3, 'success')
 end
 
 -- Downloads the installer of the newer version and its signature, checks the
@@ -793,7 +798,7 @@ local function update_now()
 	if updating or not v or not can_update_now() then return end
 	local function fail(key)
 		updating = false
-		mp.osd_message(i18n.t(key, {version = v}), 8)
+		notify(i18n.t(key, {version = v}), 8, 'error')
 	end
 	local paths = update_paths(v)
 	local curl = curl_program('windows')
@@ -804,7 +809,7 @@ local function update_now()
 	end
 	updating = true
 	menu.close(MENU_TYPE)
-	mp.osd_message(i18n.t('update_downloading', {version = v}), DOWNLOAD_TIMEOUT)
+	notify(i18n.t('update_downloading', {version = v}), DOWNLOAD_TIMEOUT)
 	-- Never a file of an earlier try.
 	os.remove(paths.exe)
 	os.remove(paths.sig)
@@ -820,7 +825,7 @@ local function update_now()
 	end
 
 	local function start_installer()
-		mp.osd_message(i18n.t('update_installing', {version = v}), 5)
+		notify(i18n.t('update_installing', {version = v}), 5)
 		mp.command_native_async({
 			name = 'subprocess', args = {paths.exe, '/S', '/RELAUNCH', '/D=' .. paths.install_dir}, playback_only = false, detach = true,
 		}, function(success, result)

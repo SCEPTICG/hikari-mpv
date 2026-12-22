@@ -109,7 +109,8 @@ fi
 # texts every script needs, the chapter kinds of hikari-skip and hikari-resume,
 # the release names of hikari-title, hikari-resume, hikari-media-language and
 # hikari-screenshots, the mpv:// links that hikari-links opens and the others read,
-# the menus of the nine scripts that have one, and the
+# the menus of the nine scripts that have one, the messages of the eight that
+# show any, and the
 # careful file writes of the six that save a choice or a state with them;
 # hikari-resume, the AniSkip cache and hikari-media-language write their lists
 # themselves),
@@ -118,6 +119,7 @@ fi
 for f in portable_config/scripts/hikari-palettes.lua portable_config/script-modules/hikari-i18n.lua \
     portable_config/script-modules/hikari-chapters.lua portable_config/script-modules/hikari-release.lua \
     portable_config/script-modules/hikari-menu.lua portable_config/script-modules/hikari-files.lua \
+    portable_config/script-modules/hikari-notice.lua \
     portable_config/hikari-palette.conf portable_config/hikari-subs.conf portable_config/hikari-language.conf \
     portable_config/hikari-video.conf \
     portable_config/script-opts portable_config/script-opts/suji.conf LICENSE README.md install/hikari.ps1 install/hikari.sh; do

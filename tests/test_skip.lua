@@ -1487,6 +1487,43 @@ test('automatic skip: Watch opening goes after 5 s', function()
 	eq(s.state.undo, nil, 'gone with the file')
 end)
 
+test('automatic skip: with suji 0.9.0 the message is a card, once the seek is done', function()
+	local function cards()
+		local out = {}
+		for _, c in ipairs(mock.commands) do
+			if c[3] == 'suji-message' then out[#out + 1] = table.concat({c[4], c[5], c[6]}, '|') end
+		end
+		return table.concat(out, ';')
+	end
+	local function suji()
+		mock.suji = true
+		mock.props['user-data/suji/version'] = '0.9.0'
+		mock.props['osd-dimensions'] = {w = 1280, h = 720}
+		mock.set('user-data/suji/enabled', true)
+	end
+	aplay(80, nil, {[AUTO] = 'openings'})
+	suji()
+	play_to(90)
+	eq(#jumps(), 1, 'skipped')
+	eq(cards(), '', 'not before the seek ends')
+	mock.events['playback-restart']()
+	mock.advance(0.2)
+	eq(cards(), 'Opening saltado|success|2')
+	mock.events['playback-restart']()
+	mock.advance(0.2)
+	eq(cards(), 'Opening saltado|success|2', 'once')
+	eq(#mock.osd, 0, 'no OSD')
+	-- Back before the seek ends, or another file: no message.
+	local s = aplay(80, nil, {[AUTO] = 'openings'})
+	suji()
+	play_to(90)
+	mock.events['playback-restart']()
+	s.state.time = 180
+	mock.events['end-file']()
+	mock.advance(0.2)
+	eq(cards(), '', 'gone with the file')
+end)
+
 test('automatic skip: an ending that ends the file goes to the next episode, or to the end', function()
 	local list = chapters({{0, 'Part A'}, {1300, 'ED'}})
 	local s = aplay(1290, list, {[AUTO] = 'endings'})

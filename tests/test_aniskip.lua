@@ -1336,7 +1336,7 @@ test('skip: without the module (an old install) the button still works with chap
 	HIKARI_SKIP_TEST = true
 	local s = assert(loadfile(SKIP))()
 	eq(s.aniskip, nil)
-	assert(mock.logs.warn[1]:find('hikari-aniskip.lua', 1, true), 'warned')
+	assert(table.concat(mock.logs.warn, ' '):find('hikari-aniskip.lua', 1, true), 'warned')
 	mock.set('osd-dimensions', {w = 1280, h = 720})
 	mock.set('duration', 1420)
 	mock.set('chapter-list', {{time = 0, title = 'A'}, {time = 90, title = 'OP'}, {time = 180, title = 'B'}})

@@ -75,6 +75,11 @@ end
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
 
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
+-- Optional: without it, mpv's OSD.
+local notice = load_module('hikari-notice', true)
+local notify = notice and notice.show or mp.osd_message
+
 -- Menus: ~~/script-modules/hikari-menu.lua (uosc's, or mpv's own selector
 -- without uosc), loaded like the texts above.
 local menu = load_module('hikari-menu')
@@ -337,7 +342,7 @@ local function save()
 	if content and path then ok, err = write_file_atomic(path, content) end
 	if not ok then
 		msg.warn('Could not save subtitle settings to ' .. tostring(path) .. ': ' .. tostring(err))
-		mp.osd_message(i18n.t('subs_save_failed'), 3)
+		notify(i18n.t('subs_save_failed'), 3, 'error')
 	end
 	return ok
 end

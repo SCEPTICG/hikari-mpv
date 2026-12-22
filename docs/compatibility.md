@@ -54,6 +54,9 @@ With suji, hikari finds it and uses it:
 - The skip button sits just above suji's row of controls, wherever suji says that row ends, instead of at `margin_bottom` in `hikari-skip.conf`. With suji 0.3.0 or newer, suji draws the skip button itself, with its own look.
 - With suji 0.7.0 or newer, the tidy title of an episode goes to suji in its parts: suji shows the series above the episode (`T1 E05`) and its name, when the file has one. Films and other titles stay on one line.
 - A palette only changes suji's accent colour (the colour of its progress bar) to the palette's main colour, and saves it with the rest. The palette menu says so in its first line.
+- With suji 0.9.0 or newer, hikari's short messages show on suji's cards at the top of the window, with a green, amber or red stripe for what is done, warnings and errors. What does not fit on a card (an address or a command on a line of its own) stays in mpv's own text at the top left, and so does everything in picture in picture and with `messages=no`.
+
+suji 0.9.0 also shows its own cards instead of mpv's messages (volume, speed, tracks...). While it does, mpv no longer says that it took a screenshot (the file is saved as usual); `messages=no` brings mpv's messages back. Updating hikari replaces `suji.conf`, so set suji's options in your `mpv.conf`: `script-opts-append=suji-messages=no`, or `suji-track_flags=no` (no flags in the track menus), `suji-message_duration=3` (seconds), `suji-reverse_volume_wheel=yes` (macOS natural scrolling).
 
 What suji does not do yet: the palettes do not colour the rest of the bar. Thumbnails over the timeline work as with uosc, through thumbfast (`thumbnails=no` in `suji.conf` turns them off). When uosc and suji are both loaded and turned on, hikari uses suji and its bar; better keep only one of them, as the installer does.
 

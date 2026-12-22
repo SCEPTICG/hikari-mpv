@@ -129,6 +129,11 @@ end
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
 
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
+-- Optional: without it, mpv's OSD.
+local notice = load_module('hikari-notice', true)
+local notify = notice and notice.show or mp.osd_message
+
 -- Menus: ~~/script-modules/hikari-menu.lua (uosc's, or mpv's own selector
 -- without uosc), loaded like the texts above.
 local menu = load_module('hikari-menu')
@@ -430,7 +435,7 @@ local function save()
 	if content and path then ok, err = write_file_atomic(path, content) end
 	if not ok then
 		msg.warn('Could not save upscale settings to ' .. tostring(path) .. ': ' .. tostring(err))
-		mp.osd_message(i18n.t('upscale_save_failed'), 3)
+		notify(i18n.t('upscale_save_failed'), 3, 'error')
 	end
 	return ok
 end
@@ -468,7 +473,7 @@ end
 local function tell_battery_once()
 	if not active.lightened or told_battery then return end
 	told_battery = true
-	mp.osd_message(i18n.t('upscale_battery_on', {detail = run_detail()}), 3)
+	notify(i18n.t('upscale_battery_on', {detail = run_detail()}), 3)
 end
 
 local function refresh_installed()
@@ -530,12 +535,12 @@ local function set_mode(id)
 		return
 	end
 	if mode.id ~= 'off' and not refresh_installed() then
-		mp.osd_message(i18n.t('upscale_not_installed_osd'), 3)
+		notify(i18n.t('upscale_not_installed_osd'), 3, 'warn')
 		return
 	end
 	if apply(mode, active.quality) then
 		save()
-		mp.osd_message(with_battery(osd_text(mode, active.quality)), 2)
+		notify(with_battery(osd_text(mode, active.quality)), 2)
 		if mode.id == 'auto' and not active.target and video_height() then told_tall = true end
 		-- uosc only updates a menu of this type if it is still open.
 		menu.update(menu_data())
@@ -549,15 +554,15 @@ local function set_quality(id)
 		return
 	end
 	if not refresh_installed() then
-		mp.osd_message(i18n.t('upscale_not_installed_osd'), 3)
+		notify(i18n.t('upscale_not_installed_osd'), 3, 'warn')
 		return
 	end
 	if apply(active.mode, quality) then
 		save()
 		if active.mode.id == 'auto' then
-			mp.osd_message(with_battery('Anime4K: ' .. mode_name(active.mode) .. ' (' .. quality_osd(quality) .. ')'), 2)
+			notify(with_battery('Anime4K: ' .. mode_name(active.mode) .. ' (' .. quality_osd(quality) .. ')'), 2)
 		elseif active.mode.id ~= 'off' then
-			mp.osd_message(with_battery(osd_text(active.mode, quality)), 2)
+			notify(with_battery(osd_text(active.mode, quality)), 2)
 		end
 		menu.update(menu_data())
 	end
@@ -573,7 +578,7 @@ local function on_video_change()
 	if not apply(active.mode, active.quality) then return end
 	if not active.target and not told_tall and video_height() then
 		told_tall = true
-		mp.osd_message(osd_text(active.mode, active.quality), 3)
+		notify(osd_text(active.mode, active.quality), 3)
 	end
 	tell_battery_once()
 	-- The battery line of an open menu comes and goes with the mode picked.
@@ -737,9 +742,9 @@ local function set_power(state)
 	if not apply(active.mode, active.quality) or active.lightened == was then return end
 	told_battery = active.lightened
 	if active.lightened then
-		mp.osd_message(i18n.t('upscale_battery_on', {detail = run_detail()}), 3)
+		notify(i18n.t('upscale_battery_on', {detail = run_detail()}), 3)
 	else
-		mp.osd_message(i18n.t('upscale_battery_off', {detail = run_detail()}), 3)
+		notify(i18n.t('upscale_battery_off', {detail = run_detail()}), 3)
 	end
 	if menu.is_open(MENU_TYPE) then menu.update(menu_data()) end
 end

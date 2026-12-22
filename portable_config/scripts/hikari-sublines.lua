@@ -114,6 +114,11 @@ end
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
 
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
+-- Optional: without it, mpv's OSD.
+local notice = load_module('hikari-notice', true)
+local notify = notice and notice.show or mp.osd_message
+
 -- Menus: ~~/script-modules/hikari-menu.lua (uosc's, or mpv's own selector
 -- without uosc), loaded like the texts above.
 local menu = load_module('hikari-menu')
@@ -541,7 +546,7 @@ end
 local function show_in_memory(partial)
 	local lines = lines_in_memory()
 	if not lines then
-		mp.osd_message(i18n.t('sublines_empty'), 3)
+		notify(i18n.t('sublines_empty'), 3, 'warn')
 		if menu.is_open(MENU_TYPE) then menu.close(MENU_TYPE) end
 		return
 	end
@@ -628,11 +633,11 @@ end
 local function open_menu()
 	local track = mp.get_property_native('current-tracks/sub')
 	if type(track) ~= 'table' then
-		mp.osd_message(i18n.t('sublines_no_track'), 3)
+		notify(i18n.t('sublines_no_track'), 3, 'warn')
 		return
 	end
 	if track.image then
-		mp.osd_message(i18n.t('sublines_image'), 3)
+		notify(i18n.t('sublines_image'), 3, 'warn')
 		return
 	end
 	if track.external then return show_in_memory(false) end
