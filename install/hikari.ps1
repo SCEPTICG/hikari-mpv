@@ -166,9 +166,9 @@ $script:UoscFonts = @('uosc_icons.otf', 'uosc_textures.ttf')
 # suji, hikari's own interface, installed instead of uosc when
 # chosen (-Interface suji or the Interface question). Its zip holds LICENSE and
 # suji\, which goes to scripts\suji. Fixed release, verified by SHA256.
-$script:SujiVersion = '0.8.0'
-$script:SujiUrl = 'https://github.com/SCEPTICG/suji/releases/download/v0.8.0/suji.zip'
-$script:SujiSha256 = 'a68f24dd9cd14cb622be8bea87d14b35410bd41021b164e35182f7808ec14400'
+$script:SujiVersion = '0.9.0'
+$script:SujiUrl = 'https://github.com/SCEPTICG/suji/releases/download/v0.9.0/suji.zip'
+$script:SujiSha256 = 'daba8c276d488a193895bee0c49324bd85cfe8cc937f7e7df6bbf62bee889b5b'
 # hikari's row of controls for suji: in portable_config, only installed with suji.
 $script:SujiConf = 'suji.conf'
 # What hikari's uosc and suji are in the folder (one at a time: with both, two
