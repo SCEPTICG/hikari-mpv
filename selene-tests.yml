@@ -1,0 +1,57 @@
+# What the tests add to selene-mpv.yml, for the files under tests/: tools/lint.py
+# uses this instead of it there. The rest of selene.toml is the same for both.
+---
+base: selene-mpv
+name: selene-tests
+globals:
+  # The tests write what the scripts only read.
+  HIKARI_LANGUAGE_TEST:
+    property: full-write
+  HIKARI_LINKS_TEST:
+    property: full-write
+  HIKARI_MEDIA_LANGUAGE_TEST:
+    property: full-write
+  HIKARI_PALETTES_TEST:
+    property: full-write
+  HIKARI_RESUME_TEST:
+    property: full-write
+  HIKARI_SCREENSHOTS_TEST:
+    property: full-write
+  HIKARI_SKIP_TEST:
+    property: full-write
+  HIKARI_SPEED_TEST:
+    property: full-write
+  HIKARI_SUBLINES_TEST:
+    property: full-write
+  HIKARI_SUBS_TEST:
+    property: full-write
+  HIKARI_TITLE_TEST:
+    property: full-write
+  HIKARI_UPDATE_TEST:
+    property: full-write
+  HIKARI_UPSCALE_TEST:
+    property: full-write
+
+  # assert(io.open(...)) and the like: the function called gives the message.
+  assert:
+    args:
+      - type: any
+      - type: any
+        required: false
+
+  # Replaced by fakes in some tests. `any` is what lets them be assigned; their
+  # arguments are not checked in tests/.
+  io.open:
+    any: true
+  mp.command:
+    any: true
+  mp.commandv:
+    any: true
+  mp.osd_message:
+    any: true
+  mp.set_property_native:
+    any: true
+  os.getenv:
+    any: true
+  os.rename:
+    any: true

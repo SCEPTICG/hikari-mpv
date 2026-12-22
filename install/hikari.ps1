@@ -93,6 +93,9 @@
 # -Verbose is PowerShell's own common parameter (CmdletBinding): it is read
 # from $VerbosePreference and passed on as -Detail.
 [CmdletBinding()]
+# For PSScriptAnalyzer (see docs/development.md); it changes nothing when it runs.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+    Justification = 'Console, culture and cleanup attempts that may fail: the code goes on with the value it had.')]
 param(
     [Alias('Action')]
     [ValidateSet('', 'install', 'uninstall', 'blocks')]
@@ -2416,6 +2419,8 @@ function ConvertTo-HikariKeyName {
 # outside the block is left alone (and reported); same key and same command is
 # simply not repeated.
 function Get-HikariInputBlock {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '',
+        Justification = 'Case-sensitive on purpose: @{ } would mix up Alt+p and Alt+P.')]
     param([string]$Text, [object[]]$Extra = @())
     # Case-sensitive: in mpv, Alt+p and Alt+P (with Shift) are different keys.
     $bound = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
@@ -5562,6 +5567,8 @@ function Get-HikariVersionState {
 # and the one in each config folder found (and each -Target). Only reads: the
 # usual write test of each folder is replaced by nothing.
 function Show-HikariVersions {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Path',
+        Justification = 'TestWritable is called with a path; this stand-in answers without looking at it.')]
     param([hashtable]$Env, [string[]]$Paths = @())
     Write-HikariInfo (T 'version_installer' @($script:HikariVersion))
     $Env.TestWritable = { param([string]$Path) $true }

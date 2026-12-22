@@ -24,6 +24,9 @@
 #
 # If the installer called exit, the process would end here and no report would
 # be written: the tests treat a missing report as a failure.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '', Justification = 'irm | iex is what it tests.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '', Justification = 'It is dot-sourced in the global scope and shares its __h* variables with the installer run there.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '', Justification = 'Probes: failing is one of the two answers.')]
 param(
     [string]$Script,
     [string]$Report,

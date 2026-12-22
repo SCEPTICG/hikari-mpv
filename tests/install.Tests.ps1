@@ -6,6 +6,12 @@
 # names) it also compares the installer's language rules with the ones of the
 # mpv scripts; without it that part is skipped.
 
+# For PSScriptAnalyzer (see docs/development.md).
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'The fakes take the parameters of what they stand in for, used or not.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Fake Read-Host, Write-Host and Copy-Item, on purpose and for one test.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '', Justification = 'Attempts whose result is checked on the next lines.')]
+param()
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 

@@ -281,6 +281,8 @@ end)
 -- A Kitsu answer with `series` ({id, subtype, title, mappings = {mapping id,
 -- ...}}) and `mappings` (mapping id -> MyAnimeList id as given).
 local function kitsu(series, mappings)
+	-- The field names of the answer; the function data() is not used here.
+	-- selene: allow(shadowing)
 	local data, included = {}, {}
 	for _, s in ipairs(series) do
 		local links = {}

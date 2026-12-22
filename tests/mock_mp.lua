@@ -277,6 +277,8 @@ function M.install(script_name)
 
 	local function logger(level) return function(...) table.insert(M.logs[level], table.concat({...}, ' ')) end end
 
+	-- mpv makes this global; here the mock does.
+	-- selene: allow(incorrect_standard_library_use)
 	mp = {
 		get_script_name = function() return script_name end,
 		-- True, as mpv on success; a script-message-to uosc without uosc fails,

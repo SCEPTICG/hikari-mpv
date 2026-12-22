@@ -124,6 +124,8 @@ local OPEN_TIMEOUT = 2
 -- set-min-visibility 0 (see hold_uosc).
 local UOSC_SETTLE = 0.5
 
+-- table.unpack: mpv built with Lua 5.2.
+-- selene: allow(incorrect_standard_library_use)
 local unpack = table.unpack or unpack
 
 -- i18n.variant() only follows the option once someone listens: the selector

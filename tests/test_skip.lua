@@ -1495,6 +1495,8 @@ test('automatic skip: with suji 0.9.0 the message is a card, once the seek is do
 		end
 		return table.concat(out, ';')
 	end
+	-- The suji() above starts another way; not used in this test.
+	-- selene: allow(shadowing)
 	local function suji()
 		mock.suji = true
 		mock.props['user-data/suji/version'] = '0.9.0'
@@ -1938,6 +1940,7 @@ test('the rows: uosc.conf and suji.conf have the automatic skip button after spe
 	assert(uosc:find(speed .. '<video+!user-data/hikari_skip/disabled,audio+!user-data/hikari_skip/disabled>'
 		.. 'command:fast_forward:script-binding hikari_skip/open-menu?Automatic skip,', 1, true),
 		'uosc: a command: after speed, hidden while hikari-skip is off')
+	-- selene: allow(shadowing) -- the text of suji.conf; the function suji() is not used here
 	local suji = controls('portable_config/script-opts/suji.conf')
 	assert(suji:find(speed .. '<video,audio>button:hikari-skip,', 1, true), 'suji: button:hikari-skip after speed')
 end)
