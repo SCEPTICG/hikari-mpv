@@ -1327,6 +1327,22 @@ local STRINGS = {
 		pt = 'Especial', ro = 'Special', ru = 'Спецвыпуск', tr = 'Özel', uk = 'Спецвипуск',
 		['zh-HK'] = '特別篇', ['zh-hans'] = '特别篇',
 	},
+
+	-- Screenshots (hikari-screenshots.lua). The name of the file follows the first.
+	screenshot_saved = {
+		en = 'Screenshot saved', es = 'Captura guardada', de = 'Bild gespeichert', fr = 'Capture enregistrée',
+		it = 'Schermata salvata', pl = 'Zrzut zapisany', pt = 'Captura salva', ro = 'Captură salvată',
+		ru = 'Скриншот сохранён', tr = 'Görüntü kaydedildi', uk = 'Знімок збережено',
+		['zh-HK'] = '截圖已儲存', ['zh-hans'] = '截图已保存',
+	},
+	screenshot_failed = {
+		en = 'Could not take the screenshot', es = 'No se pudo hacer la captura',
+		de = 'Bild konnte nicht gespeichert werden', fr = 'Impossible de faire la capture',
+		it = 'Impossibile catturare la schermata', pl = 'Nie udało się zrobić zrzutu',
+		pt = 'Não foi possível fazer a captura', ro = 'Captura nu a putut fi făcută',
+		ru = 'Не удалось сделать скриншот', tr = 'Ekran görüntüsü alınamadı', uk = 'Не вдалося зробити знімок',
+		['zh-HK'] = '無法截圖', ['zh-hans'] = '无法截图',
+	},
 }
 M.STRINGS = STRINGS
 

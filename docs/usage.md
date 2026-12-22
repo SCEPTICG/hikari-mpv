@@ -18,6 +18,7 @@ description: "Keyboard shortcuts and configuration files of hikari, a theme for 
 | `Alt+u` | New hikari version: release notes, update command (see [Update check](features/update-check.md)) |
 | `Alt+l` | Language of hikari (and of uosc after a restart) (see [Languages](features/language.md)) |
 | `Ctrl+→` / `Ctrl+←` | Jump 1:25 forward or back, what a typical opening lasts: for when the skip button has nothing to go on (see [Skip openings and endings](features/skip.md#no-button-jump-125)). In stock mpv these keys jump to the next or previous subtitle line |
+| `s` / `S` / `Ctrl+s` | mpv's own screenshot keys: with subtitles, without them, or the window as it is (see [Screenshots by series](features/screenshots.md#keys-and-the-message)) |
 | `Ctrl+1` … `Ctrl+6` | Anime4K modes A, B, C, A+A, B+B, C+A (when hikari installed Anime4K) |
 | `Ctrl+7` | Anime4K *Automatic*: the mode from each video's resolution |
 | `Ctrl+0` | Anime4K off |

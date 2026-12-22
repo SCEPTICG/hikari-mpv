@@ -11,8 +11,8 @@
 #   dist/SHA256SUMS       a line for it, after those of make-release.sh
 #
 # With a note next to it, dist/hikari-mpv.deb.built: its SHA256, the tag, the
-# commit and the version of the package. tools/sign-installer.sh <tag> deb signs the package only when that
-# note matches it and the local tag.
+# commit and the version of the package. tools/sign-installer.sh <tag> deb
+# signs the package only when that note matches it and the local tag.
 #
 # It runs tools/make-release.sh with the same tag first (so the same checks
 # apply: clean work tree, the tag on the current commit). Everything in the

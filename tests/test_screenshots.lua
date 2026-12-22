@@ -384,6 +384,199 @@ test('mpv refuses the folder: a warning and nothing changed', function()
 	eq(#mock.logs.warn, 1, 'one warning')
 end)
 
+-- Cards -----------------------------------------------------------------------
+
+-- load() with suji 0.9.0 showing its cards (osd-level=0).
+local function load_suji(opts, props)
+	local all = {['user-data/suji/enabled'] = true, ['user-data/suji/version'] = '0.9.0', ['user-data/suji/pip'] = false,
+		['osd-dimensions'] = {w = 1280, h = 720}, ['osd-level'] = 0}
+	for k, v in pairs(props or {}) do all[k] = v end
+	local script = load(opts, all)
+	mock.suji = true
+	return script
+end
+
+-- The cards sent to suji, as `kind seconds text`.
+local function cards()
+	local list = {}
+	for _, c in ipairs(mock.commands) do
+		if c[3] == 'suji-message' then list[#list + 1] = c[5] .. ' ' .. c[6] .. ' ' .. c[4] end
+	end
+	return list
+end
+
+-- The pending screenshot: its flag, and whether mpv shows its own message.
+local function pending()
+	eq(#mock.async, 1, 'one screenshot')
+	local cmd = mock.async[1].cmd
+	eq(cmd.name, 'screenshot', 'command')
+	return cmd.flags, cmd._flags ~= nil and cmd._flags[1] == 'osd-auto'
+end
+
+-- Takes a screenshot that mpv saves as `file`, and returns its card.
+local function card_of(file)
+	mock.bindings.screenshot()
+	mock.finish_async(true, {filename = file})
+	return cards()[#cards()]
+end
+
+test('keys: mpv\'s three, each with its flag, and a card with the name once saved', function()
+	for name, want in pairs({screenshot = {'s', 'subtitles'}, ['screenshot-video'] = {'S', 'video'},
+		['screenshot-window'] = {'Ctrl+s', 'window'}}) do
+		load_suji()
+		start(FRIEREN)
+		eq(mock.keys[name], want[1], name)
+		mock.bindings[name]()
+		local mode, osd = pending()
+		eq(mode, want[2], name .. ' flag')
+		eq(osd, false, name .. ': no message of mpv\'s')
+		eq(#cards(), 0, 'no card before it is saved')
+		mock.finish_async(true, {filename = PICS .. '/Sousou no Frieren/Sousou no Frieren E05 0001.png'})
+		eq(table.concat(cards(), '|'), 'success 2 Screenshot saved · Sousou no Frieren E05 0001.png', name)
+		eq(#mock.osd, 0, 'nothing on the OSD')
+	end
+end)
+
+test('a screenshot that fails: an error card; saved without a name: no name', function()
+	load_suji({['hikari-language'] = 'es'})
+	start(FRIEREN)
+	mock.bindings.screenshot()
+	mock.finish_async(false, nil, 'error running command')
+	eq(cards()[1], 'error 2 No se pudo hacer la captura')
+	mock.bindings.screenshot()
+	mock.finish_async(true, nil)
+	eq(cards()[2], 'success 2 Captura guardada')
+end)
+
+test('no cards (no suji, old, off, PiP, no window, messages=no): as mpv\'s key, with its message', function()
+	local cases = {
+		{'user-data/suji/version', '0.8.0'}, {'user-data/suji/enabled', false}, {'user-data/suji/pip', true},
+		{'osd-dimensions', {w = 0, h = 0}}, {'osd-level', 1}, {'osd-level', 3},
+	}
+	for i = 0, #cases do
+		if i == 0 then load() else load_suji(nil, {[cases[i][1]] = cases[i][2]}) end
+		start(FRIEREN)
+		mock.bindings['screenshot-window']()
+		local mode, osd = pending()
+		eq(mode, 'window', 'flag, case ' .. i)
+		eq(osd, true, 'mpv\'s message, case ' .. i)
+		mock.finish_async(false, nil, 'error')
+		eq(#cards() + #mock.osd, 0, 'nothing of hikari\'s, case ' .. i)
+	end
+end)
+
+test('enabled=no or no hikari-notice: no keys; input-builtin-bindings=no: only the commands', function()
+	load_suji({[OPT .. 'enabled'] = 'no'})
+	eq(next(mock.bindings), nil, 'enabled=no')
+	load_suji(nil, {['input-builtin-bindings'] = false})
+	eq(next(mock.keys), nil, 'input-builtin-bindings=no: no keys')
+	for _, name in ipairs({'screenshot', 'screenshot-video', 'screenshot-window'}) do
+		start(FRIEREN)
+		mock.bindings[name]()
+		mock.finish_async(true, {filename = '/a/1.png'})
+		mock.advance(3)
+	end
+	eq(#cards(), 3, 'the three commands')
+	package.preload['hikari-notice'] = function() error('missing') end
+	load_suji()
+	package.preload['hikari-notice'] = nil
+	eq(next(mock.bindings), nil, 'no module')
+	eq(start(FRIEREN), PICS .. '/Sousou no Frieren', 'the folders still work')
+end)
+
+test('osd-level=0 of the user with suji-messages=no: silent, as mpv', function()
+	load_suji({['suji-messages'] = 'no'})
+	start(FRIEREN)
+	mock.bindings.screenshot()
+	eq(select(2, pending()), true, 'left to mpv')
+	mock.finish_async(true, {filename = '/a/1.png'})
+	eq(#cards() + #mock.osd, 0, 'nothing of hikari\'s')
+end)
+
+test('several at once: the error of one is not lost, nor kept for the next', function()
+	load_suji()
+	start(FRIEREN)
+	mock.bindings.screenshot()
+	mock.bindings.screenshot()
+	mock.finish_async(false, nil, 'error')
+	eq(#cards(), 0, 'waits for the other one')
+	mock.finish_async(true, {filename = '/a/2.png'})
+	eq(table.concat(cards(), '|'), 'error 2 Could not take the screenshot')
+	eq(card_of('/a/3.png'), 'success 2 Screenshot saved · 3.png', 'the next one')
+end)
+
+test('window: waits for the last card to go; the others do not', function()
+	load_suji()
+	start(FRIEREN)
+	card_of('/a/1.png')
+	mock.bindings.screenshot()
+	eq(pending(), 'subtitles', 'at once')
+	mock.finish_async(true, {filename = '/a/2.png'})
+	mock.advance(1)
+	mock.bindings['screenshot-window']()
+	eq(#mock.async, 0, 'waits')
+	eq(cards()[3], 'success 0.1 Screenshot saved · 2.png', 'the card cut short')
+	mock.advance(0.2)
+	mock.bindings['screenshot-window']()
+	eq(#cards(), 3, 'not sent again while it goes')
+	mock.advance(0.11)
+	eq(#mock.async, 2, 'both taken')
+	mock.finish_async(true, {filename = '/a/3.png'})
+	eq(#cards(), 3, 'no card with another one on its way')
+	mock.finish_async(true, {filename = '/a/4.png'})
+	eq(cards()[4], 'success 2 Screenshot saved · 4.png')
+	mock.advance(2.1)
+	mock.bindings['screenshot-window']()
+	eq(pending(), 'window', 'no card on screen: at once')
+end)
+
+test('card: hostile names on one line, whole UTF-8, at most 120 characters in every language', function()
+	local script = load_suji()
+	start(FILM)
+	local card = card_of('/a/b\n{\\an5}\27[31m\226\128\174x\253\254.png')
+	eq(card, 'success 2 Screenshot saved · an5}[31mx.png')
+	assert(not card:find('%c') and not card:find('[/\\]') and valid_utf8(card), card)
+	eq(script.card_name('C:\\Users\\u\\x.png'), 'x.png', 'Windows')
+	eq(script.card_name('/a/'), nil); eq(script.card_name(nil), nil)
+	local fits = string.rep('n', 80) .. ' S02E05 0001.jpg'
+	eq(script.card_name(fits), fits, 'the longest name of an episode, whole')
+	for _, name in ipairs({string.rep('n', 5000), string.rep('ñ', 5000), string.rep('字', 5000)}) do
+		local cut = script.card_name('/a/' .. name)
+		assert(valid_utf8(cut) and cut:sub(-3) == '…', 'cut with …')
+	end
+	for code, text in pairs(package.loaded['hikari-i18n'].STRINGS.screenshot_saved) do
+		local whole = text .. ' · ' .. script.card_name(string.rep('n', 5000))
+		local _, chars = whole:gsub('[^\128-\191]', '')
+		assert(chars <= 120, code .. ': ' .. chars)
+	end
+end)
+
+test('card on a stream: no name made from its address by the user\'s template', function()
+	local STREAM = 'https://cdn.example.org/get?token=SECRET123'
+	local file = '/a/get?token=SECRET123 0001.png'
+	for _, path in ipairs({STREAM, 'mpv://play?url=' .. STREAM, '/play?url=https:/cdn.example.org/get?token=SECRET123'}) do
+		for _, template in ipairs({'%F %n', '%{path}%n', '%f%#04n'}) do
+			load_suji(nil, {['screenshot-template'] = template})
+			start(path)
+			eq(card_of(file), 'success 2 Screenshot saved', template .. ' on ' .. path)
+		end
+		load_suji(nil, {['screenshot-template'] = 'shot%#04n'})
+		start(path)
+		eq(card_of('/a/shot0001.png'), 'success 2 Screenshot saved · shot0001.png', 'only a number')
+	end
+	load_suji(nil, {['screenshot-template'] = '%F %n'})
+	start(SEANIME)
+	eq(card_of('/a/One Piece E1100 0001.png'), 'success 2 Screenshot saved · One Piece E1100 0001.png', 'an episode')
+	-- Changed since the file started: the user's from that moment.
+	mock.props['screenshot-template'] = '%f'
+	eq(card_of(file), 'success 2 Screenshot saved', 'template changed while it plays')
+	start(FILM)
+	mock.props['screenshot-template'] = '%{path} %n'
+	eq(card_of('/a/Film 0001.png'), 'success 2 Screenshot saved', 'a local file, with a property')
+	mock.props['screenshot-template'] = '%F %n'
+	eq(card_of('/a/Film 0001.png'), 'success 2 Screenshot saved · Film 0001.png', 'a local file')
+end)
+
 os.getenv = real_getenv
 os.execute('rm -rf "' .. CONFIG .. '"')
 print(string.format('\n%d passed, %d failed', passed, failed))
