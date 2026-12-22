@@ -199,7 +199,7 @@ end)
 
 test('set-mode applies, saves atomically and shows the OSD', function()
 	local path = tmp_path()
-	local s = load()
+	load()
 	mock.expand[CONF] = path
 	mock.messages['set-mode']('c')
 	local sets = shader_sets()
@@ -218,7 +218,7 @@ end)
 
 test('set-quality re-applies the current mode; off only saves', function()
 	local path = tmp_path()
-	local s = load(opt('aa', 'fast'), SHADERS, {})
+	load(opt('aa', 'fast'), SHADERS, {})
 	mock.expand[CONF] = path
 	mock.native_sets = {}
 	mock.messages['set-quality']('hq')
@@ -958,7 +958,7 @@ test('battery: no checks while mpv is idle', function()
 end)
 
 test('battery: Automático refreshes an open menu when the battery line comes or goes', function()
-	local s, root = load_linux(opt('auto', 'fast'), DISCHARGING)
+	local _, root = load_linux(opt('auto', 'fast'), DISCHARGING)
 	mock.props['user-data/uosc/menu/type'] = 'hikari-upscale'
 	mock.set('height', 1080)
 	mock.advance(0)

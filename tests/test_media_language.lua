@@ -854,7 +854,7 @@ test('variants: tracks you picked or fixed stay', function()
 end)
 
 test('variants: a script of your own that already picked the track wins', function()
-	local m = load({lang = 'es-419'})
+	load({lang = 'es-419'})
 	mock.tracks = crunchyroll()
 	mock.events['start-file']()
 	mock.props['options/aid'], mock.props.aid = 'auto', 1

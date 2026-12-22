@@ -304,7 +304,7 @@ function M.install(script_name)
 		-- Recorded only: the test answers the command (or not) as it likes.
 		abort_async_command = function(id) table.insert(M.aborted, id) end,
 		osd_message = function(text) table.insert(M.osd, text) end,
-		add_key_binding = function(key, name, fn) M.bindings[name] = fn end,
+		add_key_binding = function(_, name, fn) M.bindings[name] = fn end,
 		register_script_message = function(name, fn) M.messages[name] = fn end,
 		register_event = function(name, fn) M.events[name] = fn end,
 		add_hook = function(name, priority, fn) M.hooks[name] = {priority = priority, fn = fn} end,
@@ -349,7 +349,7 @@ function M.install(script_name)
 			if v == nil then return def end
 			return v
 		end,
-		observe_property = function(name, kind, fn)
+		observe_property = function(name, _, fn)
 			M.observers[name] = M.observers[name] or {}
 			table.insert(M.observers[name], fn)
 		end,

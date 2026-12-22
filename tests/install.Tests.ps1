@@ -1936,7 +1936,7 @@ Test-Case 'MPV_HOME wins over portable_config for mpv, not for mpv.net' {
     Assert-Equal $mpv.ConfigDir (Get-HikariFullPath $e.MpvHome) 'mpv reads MPV_HOME'
     Assert-True (-not $mpv.Portable) 'not portable'
     Assert-Equal $net.ConfigDir (Get-HikariFullPath (P @($base, 'Local', 'Programs', 'mpv.net', 'portable_config'))) 'mpv.net keeps portable_config'
-    $c = Resolve-HikariManualTarget -Env $e -Path (P @($base, 'Program Files', 'mpv', 'portable_config')) -Candidates @()
+    [void](Resolve-HikariManualTarget -Env $e -Path (P @($base, 'Program Files', 'mpv', 'portable_config')) -Candidates @())
     Assert-True (@($script:HikariWarnings | Where-Object { $_ -like '*MPV_HOME*' }).Count -eq 1) 'typed portable_config: MPV_HOME note'
 }
 
@@ -2752,12 +2752,12 @@ Test-Case 'Anime4K: installed with -Yes, update only reinstalls it when a shader
         Assert-Equal $rec.Values['shaders_preexisting'] 'yes' 'shaders existed'
         Assert-Equal @($rec.Files | Where-Object { $_ -like 'shaders/*' }).Count 16 'shaders in the record'
         Assert-True (-not (@($rec.Files) -contains 'shaders/FSRCNNX_x2_8-0-4-1.glsl')) 'user shader not recorded'
-        $input = Get-TestText (P @($cfg, 'input.conf'))
-        Assert-True ($input.Contains('Ctrl+1  script-message-to hikari_upscale set-mode a')) 'Ctrl+1'
-        Assert-True ($input.Contains('Ctrl+0  script-message-to hikari_upscale set-mode off')) 'Ctrl+0'
+        $inputConf = Get-TestText (P @($cfg, 'input.conf'))
+        Assert-True ($inputConf.Contains('Ctrl+1  script-message-to hikari_upscale set-mode a')) 'Ctrl+1'
+        Assert-True ($inputConf.Contains('Ctrl+0  script-message-to hikari_upscale set-mode off')) 'Ctrl+0'
         Assert-True ((Get-TestText (P @($cfg, 'mpv.conf'))).Contains('include="~~/hikari-upscale.conf"')) 'include'
         Assert-Equal (Get-TestText (P @($cfg, 'hikari-upscale.conf'))) (Get-HikariUpscaleConfText 'fast' 'auto') 'conf for an Intel UHD, Automatico'
-        Assert-True ($input.Contains('Ctrl+7  script-message-to hikari_upscale set-mode auto')) 'Ctrl+7'
+        Assert-True ($inputConf.Contains('Ctrl+7  script-message-to hikari_upscale set-mode auto')) 'Ctrl+7'
         Assert-Equal @($script:FakeLog | Where-Object { $_ -eq $script:Anime4KUrl }).Count 1 'downloaded once'
 
         # Update of the same version with every shader there, unchanged:
@@ -3318,7 +3318,7 @@ Test-Case 'backups: only the 3 newest of this folder are kept, plus the first on
             'mpv-respaldo-hikari-20250301-000000-2', 'mpv-respaldo-hikari-20250301-000000-10',
             'mpvnet-respaldo-hikari-20240101-000000', 'mpv-respaldo-hikari-2025', 'mpv-respaldo-hikari-20240101-000000-copia', 'otra')) { & $mk $n }
     Set-TestFile (P @($d, 'mpv-respaldo-hikari-20230101-000000')) 'a file, not a folder'
-    $b = New-HikariBackup -ConfigDir $cfg -Stamp '20261006-160000'
+    [void](New-HikariBackup -ConfigDir $cfg -Stamp '20261006-160000')
     Remove-HikariOldBackups -ConfigDir $cfg -Protect @((P @($d, 'mpv-respaldo-hikari-20250101-000000')), '::bad path::')
     $left = @(Get-ChildItem -LiteralPath $d -Force | ForEach-Object { $_.Name } | Sort-Object)
     $want = @('mpv', 'mpv-respaldo-hikari-20230101-000000', 'mpv-respaldo-hikari-20250101-000000', 'mpv-respaldo-hikari-20250301-000000-10',

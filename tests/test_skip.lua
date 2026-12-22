@@ -988,7 +988,7 @@ test('section held while pressed even if the button hides, then released', funct
 end)
 
 test('keyboard binding skips only while visible', function()
-	local s = play(10)
+	play(10)
 	assert(mock.bindings.skip, 'skip binding')
 	mock.bindings.skip()
 	eq(#skips(), 0, 'outside the range')
@@ -1739,7 +1739,7 @@ test('automatic skip: nothing while continue watching\'s question is open; decid
 	-- Intro at 0: the file opens in it. As in mpv, time-pos 0 comes first, the
 	-- question opens a little later, from another script.
 	local list = chapters({{0, 'Prologue'}, {10, 'Opening'}, {25, 'Part A'}, {1300, 'Ending'}, {1390, 'Preview'}})
-	local function open_file(s, prop)
+	local function open_file(prop)
 		mock.set('osd-dimensions', {w = 1280, h = 720})
 		mock.set('duration', 1420)
 		mock.set('chapter-list', list)
@@ -1755,7 +1755,7 @@ test('automatic skip: nothing while continue watching\'s question is open; decid
 	end
 	-- "Continue": the menu closes and hikari-resume seeks into the ending.
 	local s = load({[AUTO] = 'all'})
-	open_file(s, 'user-data/uosc/menu/type')
+	open_file('user-data/uosc/menu/type')
 	close('user-data/uosc/menu/type')
 	mock.advance(0.1)
 	seek_to(1350)
@@ -1766,7 +1766,7 @@ test('automatic skip: nothing while continue watching\'s question is open; decid
 	eq(label(s), '‹ Ver ending', 'its 5 s start now')
 	-- "From the beginning": nothing seeks, the intro goes once it closes.
 	load({[AUTO] = 'all'})
-	open_file(s, 'user-data/suji/menu/type')
+	open_file('user-data/suji/menu/type')
 	close('user-data/suji/menu/type')
 	eq(#jumps(), 0)
 	mock.advance(1)
@@ -1774,7 +1774,7 @@ test('automatic skip: nothing while continue watching\'s question is open; decid
 	eq(jumps()[1][2], '10.000')
 	-- The selector: mpv's console.
 	load({[AUTO] = 'all'})
-	open_file(s, 'console')
+	open_file('console')
 	close('console')
 	mock.advance(1)
 	eq(#jumps(), 1, 'with the selector')
