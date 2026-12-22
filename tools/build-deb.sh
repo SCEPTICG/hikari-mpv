@@ -10,8 +10,8 @@
 #                         the version is in the package
 #   dist/SHA256SUMS       a line for it, after those of make-release.sh
 #
-# With a note next to it, dist/hikari-mpv.deb.built: its SHA256, the tag and the
-# commit. tools/sign-installer.sh <tag> deb signs the package only when that
+# With a note next to it, dist/hikari-mpv.deb.built: its SHA256, the tag, the
+# commit and the version of the package. tools/sign-installer.sh <tag> deb signs the package only when that
 # note matches it and the local tag.
 #
 # It runs tools/make-release.sh with the same tag first (so the same checks
@@ -140,7 +140,7 @@ DPKG_DEB_THREADS_MAX=1 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$deb" >/
 [[ "$(dpkg-deb -f "$deb" Version)" == "$deb_version" ]] || die "$deb does not say version $deb_version"
 deb_sha="$(sha256sum "$deb" | cut -d' ' -f1)"
 printf '%s  hikari-mpv.deb\n' "$deb_sha" >>dist/SHA256SUMS
-printf 'sha256=%s\ntag=%s\ncommit=%s\n' "$deb_sha" "$tag" "$commit" >"$deb.built"
+printf 'sha256=%s\ntag=%s\ncommit=%s\nversion=%s\n' "$deb_sha" "$tag" "$commit" "$deb_version" >"$deb.built"
 
 cat <<END
 hikari-mpv $deb_version ($tag) built from commit $commit:

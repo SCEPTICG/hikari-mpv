@@ -15,7 +15,8 @@
 # signature only when it names the version it downloaded, so an older
 # installer, validly signed, cannot pass for a newer one. The Debian package has
 # the same file name in every version, so its trusted comment is
-# "hikari-mpv.deb X.Y.Z" (or "hikari-mpv.deb preview"). The result is
+# "hikari-mpv.deb <version of the package>", X.Y.Z or, for a preview,
+# X.Y.Z+dev.<commit date>.<commit>. The result is
 # checked against installer/minisign.pub, the public key hikari-update.lua and
 # the website have.
 #
@@ -27,7 +28,8 @@
 # The macOS installer is built on a Mac (tools/build-macos-installer.sh) and
 # copied here with the note it writes next to it, dist/<installer>.built,
 # which must name this tag, the commit the local tag points to and its SHA256.
-# The Debian package needs the same note from tools/build-deb.sh.
+# The Debian package needs the same note from tools/build-deb.sh, which also has
+# the version of the package.
 #
 # HIKARI_MINISIGN_KEY: the secret key (default ~/.config/minisign/hikari.key),
 # made without a password (minisign -G -W) so that signing needs no one at the
@@ -77,7 +79,7 @@ if [[ -n "$kind" ]]; then
         comment="$pkg_name" builder='tools/build-macos-installer.sh' where=' on a Mac' copy=': copy it from the Mac with the package'
     else
         pkg_name='hikari-mpv.deb'
-        comment="$pkg_name $name_part" builder='tools/build-deb.sh' where='' copy=" ($builder $tag writes it)"
+        comment='' builder='tools/build-deb.sh' where='' copy=" ($builder $tag writes it)"
     fi
     pkg="dist/$pkg_name"
     built="$pkg.built"
@@ -90,6 +92,13 @@ if [[ -n "$kind" ]]; then
     [[ "$(built_note commit)" == "$commit" ]] || die "$built is for commit $(built_note commit), but $tag is $commit: build it again"
     [[ "$(built_note sha256)" =~ ^[0-9a-f]{64}$ && "$(sha256 "$pkg")" == "$(built_note sha256)" ]] ||
         die "$pkg is not the file $builder built"
+    if [[ "$kind" == deb ]]; then
+        deb_version="$(built_note version)"
+        [[ "$deb_version" == "$name_part" ||
+            ( "$tag" == preview && "$deb_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+dev\.[0-9]{14}\.[0-9a-f]{7,40}$ ) ]] ||
+            die "$built has an unexpected version '$deb_version'"
+        comment="$pkg_name $deb_version"
+    fi
     sign "$pkg" "$comment"
     printf 'Signed: %s\n  %s.minisig (trusted comment: %s)\n' "$pkg" "$pkg" "$comment"
     exit 0

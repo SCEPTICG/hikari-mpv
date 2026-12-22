@@ -67,8 +67,8 @@ build v1.2.3 old
 same 'the work tree is still clean' "$(git status --porcelain)" ''
 check 'SHA256SUMS matches the four files' bash -c 'cd dist && sha256sum --quiet -c SHA256SUMS'
 same 'SHA256SUMS lists the four files' "$(cut -d' ' -f3 dist/SHA256SUMS | tr '\n' ' ')" 'hikari.ps1 hikari.sh hikari.zip hikari-mpv.deb '
-same 'the .built note: SHA256, tag and commit' "$(cat dist/hikari-mpv.deb.built)" \
-    "$(printf 'sha256=%s\ntag=v1.2.3\ncommit=%s' "$(sha256sum dist/hikari-mpv.deb | cut -d' ' -f1)" "$(git rev-parse HEAD)")"
+same 'the .built note: SHA256, tag, commit and version' "$(cat dist/hikari-mpv.deb.built)" \
+    "$(printf 'sha256=%s\ntag=v1.2.3\ncommit=%s\nversion=1.2.3' "$(sha256sum dist/hikari-mpv.deb | cut -d' ' -f1)" "$(git rev-parse HEAD)")"
 
 field() { dpkg-deb -f "$tmp/$1.deb" "$2"; }
 same 'control: name, version, architecture' "$(field old Package) $(field old Version) $(field old Architecture)" 'hikari-mpv 1.2.3 all'
@@ -167,6 +167,9 @@ if command -v minisign >/dev/null 2>&1; then
     sed -i 's/^tag=.*/tag=v1.2.4/' dist/hikari-mpv.deb.built
     fails 'sign deb: refuses a note of another tag' 'is for another tag' sign v1.2.3 deb
     sed -i -e 's/^tag=.*/tag=v1.2.3/' dist/hikari-mpv.deb.built
+    sed -i -e 's/^version=.*/version=1.2.4/' dist/hikari-mpv.deb.built
+    fails 'sign deb: refuses a note of another version' "unexpected version '1.2.4'" sign v1.2.3 deb
+    sed -i -e 's/^version=.*/version=1.2.3/' dist/hikari-mpv.deb.built
     echo x >>dist/hikari-mpv.deb
     fails 'sign deb: refuses a package changed after the build' 'is not the file tools/build-deb.sh built' sign v1.2.3 deb
     rm -f dist/hikari-mpv.deb.built
@@ -176,8 +179,10 @@ if command -v minisign >/dev/null 2>&1; then
 else
     printf 'skip sign-installer.sh deb (no minisign)\n'
 fi
+touch dist/hikari-mpv.deb dist/hikari-mpv.deb.built dist/hikari-mpv.deb.minisig
 tools/make-release.sh v1.2.3 >/dev/null 2>&1
-check 'make-release.sh alone leaves no package from before' test ! -e dist/hikari-mpv.deb -a -f dist/hikari.zip
+check 'make-release.sh alone leaves no package, note or signature from before' \
+    test ! -e dist/hikari-mpv.deb -a ! -e dist/hikari-mpv.deb.built -a ! -e dist/hikari-mpv.deb.minisig -a -f dist/hikari.zip
 
 # --- a preview, and the next release ---------------------------------------------------
 
@@ -192,6 +197,14 @@ check 'preview: the command says X.Y.Z+dev.<commit>' grep -qx "HIKARI_PACKAGE_VE
 share="$tmp/preview/usr/share/hikari-mpv"
 sed "s|/usr/share/hikari-mpv/|$share/|" "$tmp/preview/usr/bin/hikari" >"$tmp/hikari-here"
 same 'preview: hikari --version' "$(as_user --version 2>&1 | sed -n 1p)" "This installer: hikari 1.2.3+dev.$short"
+
+if command -v minisign >/dev/null 2>&1; then
+    cp "$tmp/test.pub" installer/minisign.pub
+    sign preview deb >"$tmp/sign.txt" 2>&1 || cat "$tmp/sign.txt"
+    same 'sign deb: the trusted comment of a preview has its whole version' \
+        "$(minisign -V -Q -p "$tmp/test.pub" -m dist/hikari-mpv.deb)" "hikari-mpv.deb $pv"
+    cp "$tmp/real.pub" installer/minisign.pub
+fi
 
 echo '-- next' >>portable_config/scripts/hikari-update.lua
 commit_as 'next' '2026-03-04T05:06:07Z'
