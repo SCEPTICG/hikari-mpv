@@ -214,6 +214,11 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           osacompile -l JavaScript -o "$RUNNER_TEMP/default-app.scpt" installer/macos/default-app.js
+          # The AppleScript of the dialogs of install.sh, as it runs them.
+          for d in alert ask; do
+            /bin/bash installer/macos/install.sh script "$d" >"$RUNNER_TEMP/$d.applescript"
+            osacompile -o "$RUNNER_TEMP/$d.scpt" "$RUNNER_TEMP/$d.applescript"
+          done
           osascript -l JavaScript installer/macos/default-app.js --check "/System/Applications/QuickTime Player.app" mp4 mov ts
           /bin/bash installer/macos/install.sh lang
           echo

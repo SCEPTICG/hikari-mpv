@@ -24,12 +24,14 @@
 #                                      this Mac is older than macOS 15
 #   install.sh interface               the interface hikari has now: uosc or suji
 #                                      (uosc when hikari is not installed)
+#   install.sh script alert|ask        the AppleScript of a dialog (for the CI)
 #   install.sh pkg                     what the package runs: asks the questions
 #                                      of the Windows installer in dialogs of the
 #                                      user's session (the interface, with the
 #                                      one hikari has as default; open videos
 #                                      with hikari, Yes by default), then install
-#                                      with the answers. Cancel: exit 4, nothing
+#                                      with the answers. mpv open: exit 3 before
+#                                      asking. Cancel: exit 4, nothing
 #                                      changed. Without a window session (the
 #                                      installer command, SSH): as hikari.sh,
 #                                      the interface hikari has and no change to
@@ -153,39 +155,69 @@ text() {
     printf '%s' "$s"
 }
 
+# The AppleScript of the dialogs (install.sh script alert|ask prints it, for
+# the CI to compile). The texts come as arguments (argv), never into the
+# script. Both show hikari's icon (item 1, hikari.icns), or a standard one
+# when it cannot be read.
+#   alert: item 2 the text, item 3 the OK button, item 4 stop or note.
+#   ask:   item 2 the question, item 3 Cancel, items 4 and 5 the answers,
+#          item 6 the default one. Prints the button chosen ("" when no one
+#          answered in 10 minutes).
+ALERT_SCRIPT='on run argv
+activate
+set ic to note
+if item 4 of argv is "stop" then set ic to stop
+try
+set ic to (POSIX file (item 1 of argv)) as alias
+end try
+display dialog (item 2 of argv) with title "hikari" buttons {item 3 of argv} default button 1 with icon ic giving up after 300
+end run'
+ASK_SCRIPT='on run argv
+-- question
+activate
+set ic to note
+try
+set ic to (POSIX file (item 1 of argv)) as alias
+end try
+set r to display dialog (item 2 of argv) with title "hikari" buttons {item 3 of argv, item 4 of argv, item 5 of argv} default button (item 6 of argv) cancel button (item 3 of argv) with icon ic giving up after 600
+return button returned of r
+end run'
+
 # alert critical|informational <text>: the text in a dialog of the user's
 # session with hikari's icon (stop or note when it is missing), only while
-# installing with a window session (ALERTS=1). The text goes as an argument,
-# never into the script. Waits for OK, at most 5 minutes.
+# installing with a window session (ALERTS=1). Waits for OK, at most 5
+# minutes.
 alert() {
     local icon=note
     [ "${ALERTS:-0}" = 1 ] || return 0
     [ "$1" != critical ] || icon=stop
-    osascript -e 'on run argv' -e 'activate' -e "set ic to $icon" \
-        -e 'try' -e 'set ic to (POSIX file (item 1 of argv)) as alias' -e 'end try' \
-        -e 'display dialog (item 2 of argv) with title "hikari" buttons {item 3 of argv} default button 1 with icon ic giving up after 300' \
-        -e 'end run' "$HERE/hikari.icns" "$2" "$(text button_ok)" </dev/null >>"${LOG:-/dev/null}" 2>&1 || true
+    osascript -e "$ALERT_SCRIPT" "$HERE/hikari.icns" "$2" "$(text button_ok)" "$icon" \
+        </dev/null >>"${LOG:-/dev/null}" 2>&1 || true
 }
 
 # ask <text> <button> <button> <default button>: a question in a dialog of the
-# user's session, with hikari's icon and Cancel first. Prints the button
-# chosen. Exit 2 when the user cancelled; 1 when there is no answer (no window
-# session, or no one answered in 10 minutes: the installer command over SSH
-# while someone uses the Mac).
+# user's session, with hikari's icon and Cancel first. Sets ANSWER to the
+# button chosen and returns 0; returns 2 when the user cancelled (-128), 1 when
+# there is no answer (no window session, an error, or no one answered in 10
+# minutes), with the reason in ASK_ERROR. Only the button is read from stdout:
+# what osascript says on stderr is kept apart.
 ask() {
-    local out
-    out=$(osascript -e 'on run argv' -e '-- question' -e 'activate' -e 'set ic to note' \
-        -e 'try' -e 'set ic to (POSIX file (item 1 of argv)) as alias' -e 'end try' \
-        -e 'set r to display dialog (item 2 of argv) with title "hikari" buttons {item 3 of argv, item 4 of argv, item 5 of argv} default button (item 6 of argv) cancel button (item 3 of argv) with icon ic giving up after 600' \
-        -e 'return button returned of r' -e 'end run' \
-        "$HERE/hikari.icns" "$1" "$(text button_cancel)" "$2" "$3" "$4" </dev/null 2>&1)
-    case $? in
-        0) ;;
-        *) case $out in *'(-128)'*) return 2 ;; esac
-            printf '%s' "$out" >&2
-            return 1 ;;
-    esac
-    if [ "$out" = "$2" ] || [ "$out" = "$3" ]; then printf '%s' "$out"; else return 1; fi
+    local errfile code
+    ANSWER='' ASK_ERROR=''
+    errfile=$(mktemp "${TMPDIR:-/tmp}/hikari-ask.XXXXXX") || { ASK_ERROR='mktemp failed'; return 1; }
+    ANSWER=$(osascript -e "$ASK_SCRIPT" "$HERE/hikari.icns" "$1" "$(text button_cancel)" "$2" "$3" "$4" \
+        </dev/null 2>"$errfile")
+    code=$?
+    ASK_ERROR=$(tr '\n' ' ' <"$errfile")
+    rm -f "$errfile"
+    if [ "$code" != 0 ]; then
+        case $ASK_ERROR in *'(-128)'*) return 2 ;; esac
+        ASK_ERROR="osascript exit $code: $ASK_ERROR"
+        return 1
+    fi
+    if [ "$ANSWER" = "$2" ] || [ "$ANSWER" = "$3" ]; then return 0; fi
+    ASK_ERROR="no answer in 10 minutes (osascript printed \"$ANSWER\") $ASK_ERROR"
+    return 1
 }
 
 # A window session to ask in: not the installer command (COMMAND_LINE_INSTALL,
@@ -195,32 +227,46 @@ gui_session() {
     [ "$(stat -f %Su /dev/console 2>/dev/null)" = "$(id -un 2>/dev/null)" ]
 }
 
-# install.sh pkg: the questions, then install_all.
+# install.sh pkg: the checks, the questions, then install_all. MODE says in
+# the log how the answers were taken.
 install_pkg() {
-    local iface videos=no yes ans code
+    local iface videos=no yes code gui=0
     [ $# -eq 0 ] || usage
+    check
+    ! gui_session || gui=1
+    # mpv open: say it before asking anything (install_all checks it again).
+    if pgrep -x mpv >/dev/null 2>&1; then
+        ALERTS=$gui
+        stop 3 mpv_running
+    fi
     iface=$(current_interface)
     ALERTS=0
     MODE="no window session: as hikari.sh"
-    if gui_session; then
+    if [ "$gui" = 1 ]; then
         yes=$(text button_yes)
-        ans=$(ask "$(text interface)" suji uosc "$iface" 2>/dev/null)
+        ask "$(text interface)" suji uosc "$iface"
         code=$?
         if [ "$code" = 0 ]; then
-            iface=$ans
+            iface=$ANSWER
             ALERTS=1
             MODE='asked in dialogs'
-            ans=$(ask "$(text videos)" "$(text button_no)" "$yes" "$yes" 2>/dev/null)
+            ask "$(text videos)" "$(text button_no)" "$yes" "$yes"
             code=$?
-            [ "$code" != 0 ] || [ "$ans" != "$yes" ] || videos=yes
+            if [ "$code" = 0 ]; then
+                [ "$ANSWER" != "$yes" ] || videos=yes
+            elif [ "$code" = 1 ]; then
+                MODE="asked in dialogs; no answer to open videos, so no: $ASK_ERROR"
+            fi
         elif [ "$code" = 1 ]; then
-            MODE="no answer to the dialog (it failed, or 10 minutes passed): as hikari.sh"
+            MODE="no answer to the dialog, as hikari.sh: $ASK_ERROR"
         fi
         # Cancel: before anything is changed.
         if [ "$code" = 2 ]; then
             text cancelled >&2
             exit 4
         fi
+        # The reason a dialog failed also goes to the Installer's log.
+        [ "$code" = 0 ] || printf 'install.sh: %s\n' "$MODE" >&2
     fi
     install_all "$iface" "$videos"
 }
@@ -242,8 +288,8 @@ sha256() {
     fi
 }
 
-# The check before any question: macOS 15 or later (what the official mpv
-# builds need).
+# The checks before anything else (before the questions of install.sh pkg):
+# macOS 15 or later (what the official mpv builds need), and a home folder.
 check() {
     local version major
     version=$(sw_vers -productVersion 2>/dev/null)
@@ -490,7 +536,7 @@ install_all() {
 }
 
 usage() {
-    printf 'usage: install.sh lang | text <key> [value] | check | interface | pkg | install uosc|suji yes|no\n' >&2
+    printf 'usage: install.sh lang | text <key> [value] | check | interface | script alert|ask | pkg | install uosc|suji yes|no\n' >&2
     exit 2
 }
 
@@ -502,6 +548,9 @@ case ${1:-} in
         ;;
     check) [ $# -eq 1 ] || usage; check ;;
     interface) [ $# -eq 1 ] || usage; current_interface ;;
+    script)
+        [ $# -eq 2 ] || usage
+        case $2 in alert) printf '%s\n' "$ALERT_SCRIPT" ;; ask) printf '%s\n' "$ASK_SCRIPT" ;; *) usage ;; esac ;;
     pkg) shift; install_pkg "$@" ;;
     install) shift; install_all "$@" ;;
     *) usage ;;

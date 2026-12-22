@@ -152,13 +152,20 @@ REAL_FIND="$(command -v find)"
 export REAL_FIND
 stub find 'if [ "$2" = -xattrname ]; then echo "find $*" >>"$FAKE_LOG/calls"; for n in $FAKE_QUARANTINED; do "$REAL_FIND" "$1" -name "$n" -print0; done; exit 0; fi
 exec "$REAL_FIND" "$@"'
-# osascript: a question ("-- question") gets the next line of $FAKE_LOG/answers:
-# a button, CANCEL (the user cancelled) or NOGUI (no window session, also when
-# there are no answers left), and its last argument (the default button) goes
-# to $FAKE_LOG/defaults; anything else exits FAKE_OSA_EXIT.
-stub osascript 'echo "osascript $*" >>"$FAKE_LOG/calls"
-case "$*" in
+# osascript: JavaScript (default-app.js) logs its arguments and exits
+# FAKE_OSA_EXIT. A dialog of install.sh (-e <script>) logs "osascript alert" or
+# "osascript question" and its arguments, not the script. A question
+# ("-- question") gets the next line of $FAKE_LOG/answers: a button, CANCEL
+# (the user cancelled), NOGUI (no window session, also when there are no
+# answers left), ERROR (an AppleScript error) or WARN:<button> (that button,
+# with a warning on stderr); its last argument (the default button) goes to
+# $FAKE_LOG/defaults.
+stub osascript 'if [ "$1" != -e ]; then echo "osascript $*" >>"$FAKE_LOG/calls"; exit "${FAKE_OSA_EXIT:-0}"; fi
+script=$2
+shift 2
+case $script in
     *"-- question"*)
+        echo "osascript question $*" >>"$FAKE_LOG/calls"
         for d; do :; done
         echo "$d" >>"$FAKE_LOG/defaults"
         a=$(head -n 1 "$FAKE_LOG/answers" 2>/dev/null)
@@ -166,9 +173,11 @@ case "$*" in
         case $a in
             CANCEL) echo "execution error: User canceled. (-128)" >&2; exit 1 ;;
             "" | NOGUI) echo "execution error: no window session (-1)" >&2; exit 1 ;;
+            ERROR) echo "syntax error: A identifier cannot go after this identifier. (-2741)" >&2; exit 1 ;;
+            WARN:*) echo "osascript: a warning on stderr" >&2; a=${a#WARN:} ;;
         esac
         printf "%s\n" "$a" ;;
-    *) exit "${FAKE_OSA_EXIT:-0}" ;;
+    *) echo "osascript alert $*" >>"$FAKE_LOG/calls"; exit "${FAKE_OSA_EXIT:-0}" ;;
 esac'
 # stat -f %Su /dev/console: the user at the Mac's screen, FAKE_CONSOLE (this
 # user, unless a test says otherwise).
@@ -299,7 +308,7 @@ tar_x_call() { # tar -xpzf on the downloaded tarball, into the temporary folder
 }
 check 'no mpv: unpacked with tar -xpzf (bsdtar restores the code signature in xattrs only then)' tar_x_call
 check 'no mpv: the tarball listed twice, then unpacked once' test "$(calls | awk '/^tar -t/ { printf "t" } /^tar -x/ { printf "x" }')" == ttx
-check 'no mpv: no dialog' test "$(calls | grep -c '^osascript -e')" == 0
+check 'no mpv: no dialog' test "$(calls | grep -cE '^osascript (alert|question)')" == 0
 check 'no mpv: the record of the copy' test "$(cat "$marker")" == \
     "$(printf 'path=%s\nmpv_version=0.42.0\ncode_resources_sha256=%s' "$user_app" "$official_sum")"
 check 'no mpv: hikari.sh run with --install --yes --interface uosc' grep -qxF 'args=--install --yes --interface uosc' "$tmp/log/hikari.sh"
@@ -424,8 +433,8 @@ check 'mpv open: exit 3' test "$CODE" == 3
 check 'mpv open: the mpv_running text' test "$ERR" == "$(sed -n 's/^mpv_running=//p' "$texts" | head -n 1)"
 check 'mpv open: nothing installed' test ! -e "$tmp/home/Applications"
 check 'mpv open: hikari.sh not run' test -z "$(hikari_calls)"
-check 'mpv open: the text in a critical dialog' grep -qF \
-    "set ic to stop -e try -e set ic to (POSIX file (item 1 of argv)) as alias -e end try -e display dialog (item 2 of argv) with title \"hikari\" buttons {item 3 of argv} default button 1 with icon ic giving up after 300 -e end run $res/hikari.icns $(sed -n 's/^mpv_running=//p' "$texts" | head -n 1) OK" <(calls)
+check 'mpv open: the text in a critical dialog' grep -qxF \
+    "osascript alert $res/hikari.icns $(sed -n 's/^mpv_running=//p' "$texts" | head -n 1) OK stop" <(calls)
 
 fresh
 FAKE_MACOS=14.0 inst install uosc yes
@@ -440,16 +449,23 @@ check 'hikari.sh failed: the failed text with the log' test "$ERR" == \
 check 'hikari.sh failed: no done text' test -z "$OUT"
 check 'hikari.sh failed: the log says it' grep -qxF -- '--- hikari.sh exit code 1' "$logfile"
 check 'hikari.sh failed: videos not touched' test "$(calls | grep -c '^osascript -l JavaScript')" == 0
-check 'hikari.sh failed: a critical dialog' grep -qE "set ic to stop .* giving up after 300 -e end run $res/hikari\.icns The install did not finish\." <(calls)
+check 'hikari.sh failed: a critical dialog' grep -qxE "osascript alert $res/hikari\.icns The install did not finish\..* OK stop" <(calls)
 
 fresh
 FAKE_OSA_EXIT=1 inst install uosc yes
 check 'video files not set: still exit 0' test "$CODE" == 0
 check 'video files not set: said so' test "$OUT" == \
     "$(sed -n 's/^done=//p' "$texts" | head -n 1)"$'\n\n'"$(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1)"
-check 'video files not set: in a dialog, not a critical one' grep -qF \
-    "giving up after 300 -e end run $res/hikari.icns $(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1) OK" <(calls)
-check 'video files not set: ... with the note icon as fallback, not stop' grep -qF 'set ic to note -e try' <(calls)
+check 'video files not set: in a dialog, not a critical one' grep -qxF \
+    "osascript alert $res/hikari.icns $(sed -n 's/^done_videos_failed=//p' "$texts" | head -n 1) OK note" <(calls)
+inst script alert
+check 'script alert: the standard icon when hikari.icns cannot be read, stop for critical' test \
+    "$(grep -cxF -e 'set ic to note' -e 'if item 4 of argv is "stop" then set ic to stop' -e 'set ic to (POSIX file (item 1 of argv)) as alias' <<<"$OUT")" == 3
+inst script ask
+check 'script ask: a question with Cancel, the text as an argument' test \
+    "$(grep -cxF -e '-- question' -e 'return button returned of r' <<<"$OUT"):$(grep -c 'cancel button (item 3 of argv)' <<<"$OUT")" == '2:1'
+inst script other
+check 'script other: a usage error' test "$CODE" == 2
 
 # Quarantine on some files (not set by curl or unzip, but if it were): taken
 # off those, a read-only one too, which stays read-only.
@@ -516,7 +532,7 @@ check 'usage errors: nothing installed' test ! -e "$tmp/home/Applications"
 # --- install.sh pkg: the questions --------------------------------------------------
 # answers <line>...: what the user clicks in the next dialogs.
 answers() { printf '%s\n' "$@" >"$tmp/log/answers"; }
-question_calls() { calls | grep -c -- '-- question'; }
+question_calls() { calls | grep -c '^osascript question'; }
 fresh
 answers suji No
 inst pkg
@@ -557,11 +573,38 @@ inst pkg
 check 'pkg: no window session: exit 0' test "$CODE" == 0
 check 'pkg: no window session: the interface hikari had' grep -qxF 'args=--install --yes --interface suji' "$tmp/log/hikari.sh"
 check 'pkg: no window session: video files not touched' test "$(calls | grep -c '^osascript -l JavaScript')" == 0
-check 'pkg: a failed dialog: the log says so' grep -qxF 'no answer to the dialog (it failed, or 10 minutes passed): as hikari.sh' "$logfile"
+check 'pkg: a failed dialog: the log says why' grep -qF 'no answer to the dialog, as hikari.sh: osascript exit 1: execution error: no window session (-1)' "$logfile"
+check 'pkg: ... and the Installer log too' grep -qF 'install.sh: no answer to the dialog' <<<"$ERR"
 fresh
-answers NOGUI
+answers ERROR
+inst pkg
+check 'pkg: an AppleScript error: installs as hikari.sh' test "$CODE:$(grep -c 'interface uosc' "$tmp/log/hikari.sh")" == '0:1'
+check 'pkg: ... the error in the log' grep -qF '(-2741)' "$logfile"
+check 'pkg: ... no message dialogs' test "$(calls | grep -c '^osascript alert')" == 0
+fresh
+answers WARN:suji WARN:Yes
+inst pkg
+check 'pkg: a warning on stderr does not change the answers' test \
+    "$(grep -c 'interface suji' "$tmp/log/hikari.sh"):$(calls | grep -c '^osascript -l JavaScript')" == '1:1'
+check 'pkg: ... the log says it asked' grep -qxF 'asked in dialogs' "$logfile"
+fresh
+answers suji NOGUI
+inst pkg
+check 'pkg: no answer to the second question: suji, videos no' test \
+    "$(grep -c 'interface suji' "$tmp/log/hikari.sh"):$(calls | grep -c '^osascript -l JavaScript')" == '1:0'
+check 'pkg: ... the log says why videos is no' grep -qF 'asked in dialogs; no answer to open videos, so no: osascript exit 1' "$logfile"
+fresh
+answers suji Yes
 FAKE_PGREP=0 inst pkg
-check 'pkg: no window session, mpv open: exit 3 without a message dialog' test "$CODE:$(calls | grep -c '^osascript -e on run argv -e activate')" == '3:0'
+check 'pkg: mpv open: exit 3 before any question' test "$CODE:$(question_calls):$(hikari_calls)" == '3:0:'
+check 'pkg: ... said in a critical dialog' grep -qxF \
+    "osascript alert $res/hikari.icns $(sed -n 's/^mpv_running=//p' "$texts" | head -n 1) OK stop" <(calls)
+fresh
+FAKE_CONSOLE=someone-else FAKE_PGREP=0 inst pkg
+check 'pkg: no window session, mpv open: exit 3 without a dialog' test "$CODE:$(calls | grep -c '^osascript alert')" == '3:0'
+fresh
+FAKE_MACOS=14.0 inst pkg
+check 'pkg: macOS 14: exit 3 before any question' test "$CODE:$(question_calls)" == '3:0'
 fresh
 answers suji Yes
 FAKE_CONSOLE=someone-else inst pkg
