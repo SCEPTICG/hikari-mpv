@@ -15,9 +15,9 @@
 #     curl -fsSL https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.sh | bash -s -- --version
 # From a copy of the repository (the hikari files then come from that copy):
 #     bash install/hikari.sh
-# From a package (the hikari command of the AUR package runs its copy in
-# /usr/share/hikari-mpv with HIKARI_PACKAGE=aur and HIKARI_PACKAGE_VERSION=X.Y.Z,
-# see package_setup).
+# From a package (the hikari command of the AUR and Debian packages runs its copy
+# in /usr/share/hikari-mpv with HIKARI_PACKAGE=aur or deb and
+# HIKARI_PACKAGE_VERSION=X.Y.Z, see package_setup).
 #
 # Options:
 #     --install, --uninstall   skip the first menu
@@ -2187,24 +2187,34 @@ get_source() {
 }
 
 # A packaged copy (INSTALL_KIND). The hikari command of the AUR package
-# (packaging/aur/hikari) runs the copy of this file in /usr/share/hikari-mpv,
-# next to its portable_config, with HIKARI_PACKAGE=aur and
+# (packaging/aur/hikari) and of the Debian one (made from it by
+# tools/build-deb.sh) runs the copy of this file in /usr/share/hikari-mpv,
+# next to its portable_config, with HIKARI_PACKAGE=aur or deb and
 # HIKARI_PACKAGE_VERSION=<the package's X.Y.Z>. That version is then this
 # installer's (shown, compared and recorded as hikari_version) and the record
-# says hikari_install=aur, so hikari-update.lua checks for new releases and
-# tells to update through the package manager. Only a copy of the repository
+# says hikari_install=aur or deb, so hikari-update.lua checks for new releases
+# and tells how to update the package. Only a copy of the repository
 # (release markers as in the repository: dev, no URL) takes them; a release or
-# preview build ignores them. Anything but aur with a plain X.Y.Z fails (exit 2).
+# preview build ignores them. The Debian package also has preview builds
+# (X.Y.Z+dev.<commit>). Any other package or version fails (exit 2).
 package_setup() {
+    local n='[0123456789]{1,9}' pattern=''
     INSTALL_KIND=''
     if [ -z "${HIKARI_PACKAGE:-}" ] || [ "$HIKARI_VERSION" != dev ] || [ -n "$HIKARI_RELEASE_URL" ]; then return 0; fi
-    if [ "$HIKARI_PACKAGE" != aur ] ||
-        ! [[ ${HIKARI_PACKAGE_VERSION:-} =~ ^[0123456789]{1,9}\.[0123456789]{1,9}\.[0123456789]{1,9}$ ]]; then
+    case $HIKARI_PACKAGE in
+        aur) pattern="^$n\\.$n\\.$n\$" ;;
+        deb)
+            pattern="^$n\\.$n\\.$n(\\+dev\\.[0123456789abcdef]{7,40})?\$"
+            # The stable package is older than a preview made on it.
+            HIKARI_STABLE_INSTALL='curl -fLO https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb && sudo apt install --allow-downgrades ./hikari-mpv.deb && hikari'
+            ;;
+    esac
+    if [ -z "$pattern" ] || ! [[ ${HIKARI_PACKAGE_VERSION:-} =~ $pattern ]]; then
         error "$(T package_bad "$(clean_text "$(shorten "$HIKARI_PACKAGE" 40)")" "$(clean_text "$(shorten "${HIKARI_PACKAGE_VERSION:-}" 40)")")"
         return 1
     fi
     HIKARI_VERSION=$HIKARI_PACKAGE_VERSION
-    INSTALL_KIND=aur
+    INSTALL_KIND=$HIKARI_PACKAGE
 }
 
 # Downloads and verifies uosc, suji and thumbfast (once for every folder),
