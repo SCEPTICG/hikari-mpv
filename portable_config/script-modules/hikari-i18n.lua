@@ -442,6 +442,23 @@ local STRINGS = {
 		['zh-HK'] = '{speed}（正常）', ['zh-hans'] = '{speed}（正常）',
 	},
 
+	-- mpv:// links (hikari-links.lua) ----------------------------------------
+	link_rejected = {
+		en = 'This mpv:// link has no web address (http or https): not opened',
+		es = 'Este enlace mpv:// no lleva una dirección web (http o https): no se abre',
+		de = 'Dieser mpv://-Link enthält keine Webadresse (http oder https): nicht geöffnet',
+		fr = 'Ce lien mpv:// ne contient pas d’adresse web (http ou https) : non ouvert',
+		it = 'Questo link mpv:// non contiene un indirizzo web (http o https): non aperto',
+		pl = 'Ten link mpv:// nie zawiera adresu internetowego (http lub https): nie otwarto',
+		pt = 'Este link mpv:// não tem um endereço web (http ou https): não foi aberto',
+		ro = 'Acest link mpv:// nu conține o adresă web (http sau https): nu a fost deschis',
+		ru = 'В этой ссылке mpv:// нет веб-адреса (http или https): не открыто',
+		tr = 'Bu mpv:// bağlantısında web adresi yok (http veya https): açılmadı',
+		uk = 'У цьому посиланні mpv:// немає вебадреси (http або https): не відкрито',
+		['zh-HK'] = '此 mpv:// 連結沒有網址（http 或 https）：未開啟',
+		['zh-hans'] = '此 mpv:// 链接没有网址（http 或 https）：未打开',
+	},
+
 	-- Subtitle lines (hikari-sublines.lua) -----------------------------------
 	sublines_title = {
 		en = 'Subtitle lines', es = 'Líneas de los subtítulos', de = 'Untertitelzeilen', fr = 'Répliques des sous-titres',

@@ -54,6 +54,18 @@ test('Seanime URL: title is the tidied filename, no extension or token', functio
 	assert(not title:find('token', 1, true) and not title:find('s3cr3t', 1, true), 'token leaked')
 end)
 
+test('mpv:// link (hikari-links): the title of the address inside, no token', function()
+	load()
+	eq(start('mpv://play?url=' .. SEANIME), SEANIME_TITLE, 'as the app sends it')
+	-- What mpv.app leaves of it: mpv:// off, decoded, https:/ with one slash.
+	local left = '/play?url=' .. SEANIME:gsub('^https://', 'https:/')
+	local title = start(left)
+	eq(title, SEANIME_TITLE, 'as mpv.app leaves it')
+	assert(not title:find('s3cr3t', 1, true), 'token leaked')
+	local release = mock.props['user-data/hikari_title/release']
+	eq(type(release) == 'table' and release.path, left, 'the release is for the path mpv plays')
+end)
+
 test('filename is URL-decoded: %20, + and UTF-8', function()
 	local t = load()
 	eq(t.title_for('https://h/x?filename=Mi%20serie+-+01%C3%B1.mp4&token=a'), 'Mi serie - 01ñ')

@@ -37,6 +37,12 @@ No. AnimeJaNai already upscales with AI and uses `Ctrl+1` to `Ctrl+9` for it, so
 
 mpv started from Finder or from another app (Seanime...) does not have Homebrew's folder in its `PATH`, so thumbfast cannot start a second mpv. The installer writes the full path into `script-opts/thumbfast.conf` (`mpv_path=/opt/homebrew/bin/mpv`); if you installed hikari by hand, add that line yourself. See [Thumbnails](features/thumbnails.md).
 
+## Seanime opens mpv with an `mpv://` link and nothing plays
+
+Seanime's *external player link* (and helpers such as mpv-handler) opens episodes with links like `mpv://play?url=<address>` or `mpv://<address>`. mpv itself cannot open those: on macOS, `mpv.app` even cuts them down to `/play?url=https:/...` before playing. hikari takes the web address out of the link and opens that instead, and the title comes from it as for any [streamed link](features/titles.md).
+
+Only `http` and `https` addresses are opened, because any web page can open an `mpv://` link: a link with anything else in it (a file on your computer, `ytdl://`, mpv options...) is not played, and mpv says so on screen. Nothing else in the link is used. Links from Seanime work in both forms, `mpv://play?url={url}` and `mpv://{url}`.
+
 ## The title of an episode looks short or odd
 
 hikari tidies release names, and it can only show what the file name carries. Some groups use their own short names (Erai-raws calls one series just `jukishi`), and the full title, which Seanime knows, is not passed to mpv. If a release name comes out wrong, [open an issue](https://github.com/SCEPTICG/hikari-mpv/issues) with the exact file name. See [Titles](features/titles.md).

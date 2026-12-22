@@ -108,7 +108,8 @@ fi
 # portable_config/ with scripts/hikari-*.lua, script-modules/hikari-*.lua (the
 # texts every script needs, the chapter kinds of hikari-skip and hikari-resume,
 # the release names of hikari-title, hikari-resume, hikari-media-language and
-# hikari-screenshots, the menus of the nine scripts that have one, and the
+# hikari-screenshots, the mpv:// links of hikari-links and hikari-title,
+# the menus of the nine scripts that have one, and the
 # careful file writes of the six that save a choice or a state with them;
 # hikari-resume, the AniSkip cache and hikari-media-language write their lists
 # themselves),
