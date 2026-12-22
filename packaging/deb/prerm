@@ -1,0 +1,8 @@
+#!/bin/sh
+# Only says what is left: the package never touches anyone's home folder.
+set -e
+
+if [ "$1" = remove ]; then
+    echo 'This only removes the hikari command: hikari stays in the mpv config folders it was installed in.'
+    echo 'To take it out of them, run "hikari --uninstall" before removing the package (install it again for that).'
+fi
