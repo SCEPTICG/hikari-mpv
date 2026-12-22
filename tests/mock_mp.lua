@@ -277,9 +277,7 @@ function M.install(script_name)
 
 	local function logger(level) return function(...) table.insert(M.logs[level], table.concat({...}, ' ')) end end
 
-	-- mpv makes this global; here the mock does.
-	-- selene: allow(incorrect_standard_library_use)
-	mp = {
+	local api = {
 		get_script_name = function() return script_name end,
 		-- True, as mpv on success; a script-message-to uosc without uosc fails,
 		-- and so does one to suji without suji.
@@ -423,6 +421,9 @@ function M.install(script_name)
 			return true
 		end,
 	}
+	-- mpv makes this global; here the mock does.
+	-- selene: allow(incorrect_standard_library_use)
+	mp = api
 	package.loaded['mp'] = mp
 	package.loaded['mp.msg'] = {warn = logger('warn'), error = logger('error'), info = logger('info'),
 		verbose = logger('info'), debug = logger('info')}
