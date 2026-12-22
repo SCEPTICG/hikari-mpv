@@ -82,10 +82,9 @@ check 'everything belongs to the user' test -z "$(find "$home" ! -user tester)"
 
 # The mpv of the system, without a window, on a clip it makes itself: every
 # hikari script loads and nothing logs an error. On an mpv before 0.40 (Ubuntu
-# 24.04 has 0.37) two are known, and shown without failing: with suji,
-# utils.format_json returns two values and hikari-skip.lua stops at its button;
-# and subs-with-matching-audio does not take "forced".
-known='hikari-skip\.lua:[0-9]+: argument [0-9]+ is not a string|Could not set subs-with-matching-audio: '
+# 24.04 has 0.37) one is known, and shown without failing:
+# subs-with-matching-audio does not take "forced".
+known='Could not set subs-with-matching-audio: '
 play() { # play <name>
     as_tester mpv --vo=null --ao=null --msg-level=all=debug --msg-color=no 'av://lavfi:testsrc=duration=2:rate=25' >"$work/mpv.txt" 2>&1
     check "$1: mpv plays with hikari (exit 0)" test $? = 0
