@@ -91,6 +91,38 @@ Options go after `bash -s --`, as above. In a terminal the installer shows a sho
 
 To check it before running it, download `hikari.sh` and `SHA256SUMS` from the [release page](https://github.com/SCEPTICG/hikari-mpv/releases/latest), compare `shasum -a 256 hikari.sh` (`sha256sum hikari.sh` on Linux) with the line for `hikari.sh` in `SHA256SUMS`, and run `bash hikari.sh` (the options above work after it). The same caveat as for `hikari.ps1` applies (see [Checking the installer first](../install/windows.md#checking-the-installer-first)). From a copy of this repository, `bash install/hikari.sh` installs the hikari files of that copy.
 
+<!-- Debian package: the first release with it is 0.16.0. Take this comment out once that release is out.
+
+## Debian and Ubuntu package
+
+For Debian, Ubuntu and the distributions based on them, each release from 0.16.0 on also has a package, `hikari-mpv.deb`. Download it, install it with `apt`, which brings mpv and what else it needs, and run `hikari` as your own user (not with `sudo`):
+
+```
+curl -fLO https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari-mpv.deb
+sudo apt install ./hikari-mpv.deb
+hikari
+```
+
+A package cannot write in your home folder, so the package puts hikari in `/usr/share/hikari-mpv` and adds the `hikari` command, which runs the same installer from there into your mpv config folder. `hikari` takes the options above (`hikari --yes`, `hikari --version`, `hikari --uninstall`...). uosc or suji, thumbfast and Anime4K are not in the package: `hikari` downloads them at the pinned versions and checks their SHA256, as the `curl` line does.
+
+It is not in an apt repository, so `apt upgrade` does not update it. When a new version is out, the [update check](../features/update-check.md) says so; to **update**, run the three lines above again: `hikari` brings the new version to your mpv folder, keeping your choices.
+
+To **remove** hikari, take it out of your mpv folder first, then remove the package. Removing the package alone leaves hikari in your mpv folder.
+
+```
+hikari --uninstall
+sudo apt remove hikari-mpv
+```
+
+The SHA256 of the package is in the `SHA256SUMS` of the release, and its signature, `hikari-mpv.deb.minisig`, is made with the same key as the installers. With [minisign](https://jedisct1.github.io/minisign/) (`sudo apt install minisign`):
+
+```
+minisign -Vm hikari-mpv.deb -P RWRQrNbFHRyNvAR3dM9cFqikZ9CoRPMvftRcgS3pbzTazidB5V3xjf49
+```
+
+It must say `Signature and comment signature verified` and `Trusted comment: hikari-mpv.deb` with the version you downloaded.
+-->
+
 <!-- Arch Linux (AUR): not published yet. Take this comment out once hikari-mpv is on the AUR.
 
 ## Arch Linux (AUR)

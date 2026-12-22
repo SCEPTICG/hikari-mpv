@@ -17,11 +17,12 @@ pwsh -NoProfile -File tests/install.Tests.ps1
 bash tests/install.test.sh
 bash tests/make-release.test.sh
 bash tests/macos-installer.test.sh
+bash tests/deb.test.sh
 ```
 
 The Lua tests (`test_confs`, `test_i18n`, `test_language`, `test_media_language`, `test_notice`, `test_palettes`, `test_release`, `test_resume`, `test_screenshots`, `test_skip`, `test_speed`, `test_sublines`, `test_subs`, `test_title`, `test_update`, `test_upscale`) load each script with a small stand-in for mpv's API (`tests/mock_mp.lua`); they need Lua 5.1 or LuaJIT, as mpv uses. When `lua` is there, both installer test files also check that the installers write `hikari-language.conf` byte for byte as `hikari-language.lua` does, and read locale names with the same rules as `hikari-i18n.lua`.
 
-The installer tests need PowerShell 7 (on any system, no Pester) and simulate Windows folders, so they run on Linux too; they do not download anything. Some of them start a new `pwsh` and run the installer through `iex`, as a user would, to check that it neither exits nor leaves anything behind in the session. `tests/install.test.sh` tests `install/hikari.sh` with fake home folders and fake downloads (no network, no real config), including a copy of a real Mac config, the keyboard menus and the progress bars and spinners of the summary (through a pseudo-terminal, checking what the screen shows at the end), and runs without a terminal (no escape sequence in the output); it needs `python3`. It runs the installer with the same `bash` that runs it, so run it also with a `bash` 3.2 (the one of macOS) to check the installer there: `/path/to/bash-3.2/bash tests/install.test.sh`. `tests/make-release.test.sh` builds a release in a throw-away copy of the repository and installs hikari from it, through `iex` and through `bash -s` as `curl ... | bash` does. To test the move from sosc, both installer test files also run the real installer of sosc 0.3.0, taken from the `v0.3.0` tag with `git` (skipped in a copy without that tag), and then install and uninstall hikari over it.
+The installer tests need PowerShell 7 (on any system, no Pester) and simulate Windows folders, so they run on Linux too; they do not download anything. Some of them start a new `pwsh` and run the installer through `iex`, as a user would, to check that it neither exits nor leaves anything behind in the session. `tests/install.test.sh` tests `install/hikari.sh` with fake home folders and fake downloads (no network, no real config), including a copy of a real Mac config, the keyboard menus and the progress bars and spinners of the summary (through a pseudo-terminal, checking what the screen shows at the end), and runs without a terminal (no escape sequence in the output); it needs `python3`. It runs the installer with the same `bash` that runs it, so run it also with a `bash` 3.2 (the one of macOS) to check the installer there: `/path/to/bash-3.2/bash tests/install.test.sh`. `tests/make-release.test.sh` builds a release in a throw-away copy of the repository and installs hikari from it, through `iex` and through `bash -s` as `curl ... | bash` does. To test the move from sosc, both installer test files also run the real installer of sosc 0.3.0, taken from the `v0.3.0` tag with `git` (skipped in a copy without that tag), and then install and uninstall hikari over it. `tests/deb.test.sh` builds the Debian package in a throw-away repository and needs `dpkg-deb` (see [Debian package](#debian-package)).
 
 Optional settings for the test scripts: `HIKARI_TEST_LUA` names the Lua 5.1 or LuaJIT the installer tests compare with (default `lua`; e.g. `HIKARI_TEST_LUA=luajit`), `HIKARI_TEST_BASH` the bash that runs `hikari.sh` in `tests/install.test.sh` and `tests/make-release.test.sh` (default: the one running the test), and `PWSH` the PowerShell 7 of `tests/make-release.test.sh` and `tools/make-release.sh` (default: `pwsh` in `PATH`, then `~/.local/opt/powershell/pwsh`). A part that cannot run says `skip` and why: the language comparison without Lua, the sosc migration without git or the `v0.3.0` tag.
 
@@ -33,12 +34,13 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 | --- | --- | --- |
 | Lua | Ubuntu, Lua 5.1 and LuaJIT | `tests/test_*.lua` |
 | hikari.sh | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/install.test.sh`, with Lua 5.1 on Ubuntu and LuaJIT on macOS |
-| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh`, and the scripts of the AUR package |
+| ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh`, and the scripts of the AUR and Debian packages |
 | hikari.ps1 | Windows (PowerShell 7 and Windows PowerShell 5.1), Ubuntu (PowerShell 7) | `tests/install.Tests.ps1` |
 | make-release.sh | Ubuntu, PowerShell 7 | `tests/make-release.test.sh` |
 | macOS installer | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/macos-installer.test.sh`; on macOS also `osacompile` of `default-app.js` and a run of it with `--check`, a try of `default-app.js` on QuickTime Player (informative only), and a package built from `installer/macos/distribution.xml` and the pages with packages that only print (see [macOS installer](#macos-installer)) |
 | Website | Ubuntu | `mkdocs build --strict` with the versions of `docs/requirements.txt` |
 | AUR package | Arch Linux (`archlinux:latest` container) | `tests/aur.test.sh` (see [AUR package](#aur-package)) |
+| Debian package | Ubuntu, and `debian:13` and `ubuntu:24.04` containers | `tests/deb.test.sh`, `lintian`, and `tests/deb-install.test.sh` in both containers (see [Debian package](#debian-package)) |
 
 The Windows runners of GitHub run as administrator. As administrator the installer, on purpose, takes with `-Yes` only folders under Program Files or ProgramData, and asks before going on without `-Yes`; the tests do not weaken that. When they run elevated they put their folders under `%ProgramData%` instead of `%TEMP%` and answer that question, so on Windows the CI tests the elevated code of the installer, and one more case checks that a folder in the user's `%TEMP%` is refused (skipped when not elevated). The code for a normal user is the one tested on Ubuntu and on a development machine.
 
@@ -107,9 +109,18 @@ The one-line installs download `https://github.com/SCEPTICG/hikari-mpv/releases/
 
    This leaves `dist/hikari-setup-0.1.0-macos.pkg` and its `.minisig`.
 
+   Last, on a Debian or Ubuntu with the key, build and sign the Debian package (see [Debian package](#debian-package)):
+
+   ```
+   tools/build-deb.sh v0.1.0
+   tools/sign-installer.sh v0.1.0 deb
+   ```
+
+   This leaves `dist/hikari-mpv.deb` and its `.minisig`, and adds the package to `dist/SHA256SUMS`. It builds the files of step 1 again, the same ones. Running `tools/make-release.sh` after it deletes the package: build it again then.
+
 4. On GitHub, create the release **from that existing tag** (choose `v0.1.0` in the tag list; do not let GitHub create a new tag, which would point to the tip of the default branch instead of the commit the files were built from).
 
-5. Attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with exactly those names, `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`, and `dist/hikari-setup-0.1.0-macos.pkg` with its `.minisig`: `hikari.ps1` and `hikari.sh` look for `hikari.zip` under that tag, the install lines look for `hikari.ps1` and `hikari.sh`, and *Update now* looks for `hikari-setup-<version>.exe` and its `.minisig` under `v<version>`.
+5. Attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip` and `dist/SHA256SUMS` with exactly those names, `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`, `dist/hikari-setup-0.1.0-macos.pkg` with its `.minisig`, and `dist/hikari-mpv.deb` with its `.minisig`: `hikari.ps1` and `hikari.sh` look for `hikari.zip` under that tag, the install lines look for `hikari.ps1` and `hikari.sh`, and *Update now* looks for `hikari-setup-<version>.exe` and its `.minisig` under `v<version>`. `hikari-mpv.deb` has the same name in every release, so `releases/latest/download/hikari-mpv.deb` is always the newest.
 
 6. Publish it as the **Latest** release: not a draft and not a pre-release. `releases/latest/download/...` only sees the release marked Latest. The installer must be attached before: as soon as the release is Latest, hikari installed with the Windows installer offers *Update now*, which downloads it.
 
@@ -124,9 +135,28 @@ irm https://github.com/SCEPTICG/hikari-mpv/releases/download/v0.1.0/hikari.ps1 |
 
 ## AUR package
 
-`packaging/aur` holds the files of the Arch Linux package `hikari-mpv` (`PKGBUILD`, `.SRCINFO`, the `hikari` command and `hikari-mpv.install`); its `README.md` says how they work and how to publish them on the AUR. A package cannot write in a home folder, so it installs hikari in `/usr/share/hikari-mpv`, and the `hikari` command runs `install/hikari.sh` from there with `HIKARI_PACKAGE=aur` and `HIKARI_PACKAGE_VERSION=X.Y.Z`: the installer takes that version as its own and writes `hikari_install=aur` in the record, and `hikari-update.lua` then says to update with the package manager. Only a copy of the repository takes those two variables (a release or preview build ignores them), and anything but `aur` with a plain `X.Y.Z` stops the installer (exit 2). uosc and thumbfast are downloaded by the installer, as in every other install.
+`packaging/aur` holds the files of the Arch Linux package `hikari-mpv` (`PKGBUILD`, `.SRCINFO`, the `hikari` command and `hikari-mpv.install`); its `README.md` says how they work and how to publish them on the AUR. A package cannot write in a home folder, so it installs hikari in `/usr/share/hikari-mpv`, and the `hikari` command runs `install/hikari.sh` from there with `HIKARI_PACKAGE=aur` and `HIKARI_PACKAGE_VERSION=X.Y.Z`: the installer takes that version as its own and writes `hikari_install=aur` in the record, and `hikari-update.lua` then says to update with the package manager. Only a copy of the repository takes those two variables (a release or preview build ignores them), and anything but `aur` with a plain `X.Y.Z`, or `deb` (see [Debian package](#debian-package)), stops the installer (exit 2). uosc and thumbfast are downloaded by the installer, as in every other install.
 
 After a release, once its tag is on GitHub, `tools/update-aur.sh vX.Y.Z` downloads the tarball of the tag and writes its version and SHA256 in `PKGBUILD` and `.SRCINFO`; commit that before publishing the package. `tests/aur.test.sh` checks the package on a throw-away Arch Linux, as root (it installs packages and adds a user): `.SRCINFO` against `makepkg --printsrcinfo`, the SHA256 against the published tarball, a build of the current commit with `makepkg` and `namcap`, then installs it and runs `hikari --yes`, `--version` and `--uninstall --yes` as a normal user. The CI runs it in an `archlinux:latest` container; by hand, from the root of a normal clone (not a git worktree, whose `.git` points outside the mounted folder): `docker run --rm -v "$PWD":/src:ro archlinux:latest bash /src/tests/aur.test.sh`.
+
+## Debian package
+
+`tools/build-deb.sh vX.Y.Z` (or `preview`) builds `dist/hikari-mpv.deb`, the package `hikari-mpv` for Debian, Ubuntu and the distributions based on them. As the AUR package, it installs hikari in `/usr/share/hikari-mpv` and adds the `hikari` command, which runs `install/hikari.sh` from there as the user, with `HIKARI_PACKAGE=deb` and `HIKARI_PACKAGE_VERSION`; uosc or suji, thumbfast and Anime4K are downloaded by the installer. It is the command of the AUR package, `packaging/aur/hikari`, with the lines that name its package changed while building: if one of those lines changes, the build stops until `tools/build-deb.sh` knows the new one. `packaging/deb` has the control file and two scripts that only print a message: `postinst` (run `hikari`) and `prerm` (hikari stays in the mpv folders, and how to take it out). They never touch a home folder.
+
+It runs `tools/make-release.sh` with the same tag first, so the same checks apply, and takes every file from that commit. The same commit gives the same file: its dates are the commit's, everything belongs to root, and the modes are 644 and 755. It needs `dpkg-deb`, so it runs on Debian or Ubuntu, and PowerShell 7 for `make-release.sh`. It adds the package to `dist/SHA256SUMS` and leaves a note, `dist/hikari-mpv.deb.built` (its SHA256, the tag and the commit); `tools/sign-installer.sh <tag> deb` signs the package only when that note matches. The file has the same name in every version, so the trusted comment of its signature names the version: `hikari-mpv.deb X.Y.Z`.
+
+The version of the package is `X.Y.Z`. A preview is `X.Y.Z+dev.<commit date>.<commit>` (e.g. `0.15.0+dev.20261222140000.d5af920`), which `apt` and `dpkg` take as newer than X.Y.Z and than earlier previews, and older than the next release; the `hikari` command says `0.15.0+dev.d5af920`, as every other preview installer.
+
+There is no apt repository, so `apt upgrade` does not update it. The record says `hikari_install=deb`, and the menu of `hikari-update.lua` then says to download the new `.deb`, install it and run `hikari`, instead of copying the `curl` line.
+
+It depends on mpv 0.33 or newer, what uosc 5.13 needs. Ubuntu 24.04 has mpv 0.37: hikari works there with uosc, except that mpv does not know `subs-with-matching-audio=forced`, so subtitles also show when the audio is already in your language. With suji, `hikari-skip.lua` stops with an error there, so there is no skip button.
+
+`tests/deb.test.sh` builds a version, a preview and the next version in a throw-away repository, and checks their contents, modes, owner, versions and order, that a second build is the same file, that the `hikari` command refuses root, and the signature, with a key of its own (skipped without `minisign`). `tests/deb-install.test.sh` installs, updates and removes them with `apt` in a throw-away container and runs `hikari` there as a normal user, and the mpv of the system with it:
+
+```
+HIKARI_TEST_DEBS=/tmp/debs bash tests/deb.test.sh
+docker run --rm -v /tmp/debs:/debs:ro -v "$PWD/tests/deb-install.test.sh":/test.sh:ro debian:13 bash /test.sh /debs
+```
 
 ## Preview builds
 
@@ -152,9 +182,9 @@ To publish a new preview build:
 
    It checks and builds the same files as for a release, with `https://github.com/SCEPTICG/hikari-mpv/releases/download/preview/hikari.zip` as the address of the zip.
 
-3. Push the moved tag (`git push -f origin preview`) and wait until GitHub has `preview` on the new commit and its *Windows installer* run has passed. Then `tools/fetch-installer.sh preview` and `tools/sign-installer.sh preview` (`dist/hikari-setup-preview.exe` and its `.minisig`).
+3. Push the moved tag (`git push -f origin preview`) and wait until GitHub has `preview` on the new commit and its *Windows installer* run has passed. Then `tools/fetch-installer.sh preview` and `tools/sign-installer.sh preview` (`dist/hikari-setup-preview.exe` and its `.minisig`), and `tools/build-deb.sh preview` and `tools/sign-installer.sh preview deb` (`dist/hikari-mpv.deb` and its `.minisig`).
 
-4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe`, `dist/hikari-setup-preview-macos.pkg`, each with its `.minisig`, with those names (the package built on the Mac with `tools/build-macos-installer.sh preview` and signed with `tools/sign-installer.sh preview macos`, as for a release), and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
+4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe`, `dist/hikari-setup-preview-macos.pkg` and `dist/hikari-mpv.deb`, each with its `.minisig`, with those names (the package built on the Mac with `tools/build-macos-installer.sh preview` and signed with `tools/sign-installer.sh preview macos`, as for a release), and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
 
 ## Windows installer
 

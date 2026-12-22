@@ -4,6 +4,7 @@ The files of the [AUR](https://aur.archlinux.org) package `hikari-mpv`:
 
 - `PKGBUILD`: builds the package from the tarball GitHub serves for the release tag. It puts `install/hikari.sh` and `portable_config/` in `/usr/share/hikari-mpv`, the license in `/usr/share/licenses/hikari-mpv` and the `hikari` command in `/usr/bin`.
 - `hikari`: the command. A package cannot write in anyone's home folder, so `hikari` runs the installer from `/usr/share/hikari-mpv` into the user's own mpv config folder, with the installer's options (`hikari --yes`, `hikari --version`, `hikari --uninstall`...). It tells the installer the package version (`HIKARI_PACKAGE=aur`, `HIKARI_PACKAGE_VERSION`), which goes to `hikari-installed.txt` with `hikari_install=aur`: `hikari-update.lua` then checks for new releases and says to update with the package manager instead of the `curl` line.
+- `hikari` is also the command of the Debian package: `tools/build-deb.sh` changes the lines that name the package, so change them there too.
 - `hikari-mpv.install`: the messages pacman shows after installing, updating and removing.
 - `.SRCINFO`: what `makepkg --printsrcinfo` writes for the `PKGBUILD`, which the AUR reads.
 
