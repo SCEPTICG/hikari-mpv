@@ -205,7 +205,8 @@
 --   range is not skipped on its own again in this file; its own skip button
 --   shows there as usual. A short OSD message ("Opening skipped") says what
 --   happened: mpv's OSD text, top left, for 2 s, takes no clicks and covers
---   nothing of the button, unlike a second button or a box of our own.
+--   nothing of the button, unlike a second button or a box of our own (with
+--   suji 0.9.0 or newer, a card of suji's, script-modules/hikari-notice.lua).
 -- - The mode is picked in a menu (the `open-menu` binding, Alt+S in
 --   input.conf; uosc's, suji's or mpv's selector, script-modules/hikari-menu.lua)
 --   with the four modes and the current one marked, an OSD message saying the
@@ -277,6 +278,11 @@ end
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
 
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
+-- Optional: without it, mpv's OSD.
+local notice = load_module('hikari-notice', true)
+local notify = notice and notice.show or mp.osd_message
+
 -- Chapter kinds by title: ~~/script-modules/hikari-chapters.lua, loaded like
 -- the texts above.
 local chapter_kinds = load_module('hikari-chapters')
@@ -326,6 +332,10 @@ local STATE_PATH = '~~/hikari-skip.txt'
 local MAX_STATE = 4096
 -- How long "‹ Watch opening" stays after a skip.
 local UNDO_TIME = 5
+-- On suji's cards (suji 0.9.0 or newer), "Opening skipped" comes this many
+-- seconds after the seek is done: the seek brings a card of suji's own with
+-- the new chapter, which would take its place.
+local SKIP_NOTICE_DELAY = 0.1
 -- time-pos moving forward by at most FLOW_STEP seconds is playback; a file
 -- counts as playing from where it started until SETTLE seconds have played.
 local FLOW_STEP = 2
@@ -676,7 +686,7 @@ local function save_mode(mode)
 	end
 	if not ok then
 		msg.warn('Could not save the automatic skip to ' .. tostring(path) .. ': ' .. tostring(err))
-		mp.osd_message(i18n.t('auto_skip_save_failed'), 3)
+		notify(i18n.t('auto_skip_save_failed'), 3, 'error')
 	end
 	return ok
 end
@@ -717,6 +727,8 @@ local state = {
 	-- label, timer} while "‹ Watch opening" is up.
 	auto_saved = nil, auto_done = {}, judged = nil,
 	last_time = nil, played = 0, flow = nil, seeked = false, undo = nil,
+	-- skip_notice: the "Opening skipped" that waits for the seek to end.
+	skip_notice = nil,
 	-- auto_target: where our last automatic skip seeked, until time-pos jumps.
 	-- prompt_uosc, prompt_suji: continue watching's question is open in uosc or
 	-- suji (the selector's is mpv's console, console_open); prompt_open: any of
@@ -1097,7 +1109,7 @@ end
 
 local function stop_undo()
 	if state.undo and state.undo.timer then state.undo.timer:kill() end
-	state.undo = nil
+	state.undo, state.skip_notice = nil, nil
 end
 
 -- "‹ Watch opening": back to the start of the range skipped on its own. It is
@@ -1159,7 +1171,13 @@ auto_skip_check = function()
 	stop_undo()
 	local undo = {start = range.start, label = kind_key(range.kind, 'skip_undo_')}
 	if not skip_range(undo) then return end
-	mp.osd_message(i18n.t(kind_key(range.kind, 'skip_done_')), 2)
+	local text = i18n.t(kind_key(range.kind, 'skip_done_'))
+	-- On a card, once the seek is done (see SKIP_NOTICE_DELAY).
+	if state.undo == undo and notice and notice.cards() then
+		state.skip_notice = text
+	else
+		notify(text, 2, 'success')
+	end
 	-- Still in this file (not playlist-next): a while to go back, and a range
 	-- that starts where it lands is entered by playing (see track_flow).
 	if state.undo == undo then
@@ -1195,7 +1213,7 @@ local function set_auto_skip(mode)
 	watch_time()
 	sync_row_button()
 	if save_mode(mode) then
-		mp.osd_message(i18n.t('auto_skip_now', {mode = i18n.t(AUTO_LABELS[mode])}), 2)
+		notify(i18n.t('auto_skip_now', {mode = i18n.t(AUTO_LABELS[mode])}), 2)
 	end
 end
 
@@ -1308,11 +1326,14 @@ end
 -- is about input, not the file, so it is left running: after a skip with
 -- playlist-next, end-file arrives before the second click does. Its timer
 -- (2 s at most) turns it off.
-local function reset()
+local function reset(event)
 	state.chapters, state.duration, state.time = nil, nil, nil
 	state.pressed, state.dismissed = false, nil
 	state.file, state.loaded, state.asked, state.results = state.file + 1, false, false, nil
 	state.next_queued = false
+	-- The file ended before the message of its skip came (a very short last
+	-- chapter): it comes now, unless mpv is closing.
+	if state.skip_notice and not (event and event.reason == 'quit') then notify(state.skip_notice, 2, 'success') end
 	stop_undo()
 	state.auto_done, state.judged, state.auto_target = {}, nil, nil
 	if state.load_timer then state.load_timer:kill() end
@@ -1486,6 +1507,14 @@ end
 -- A seek that leaves playback far from where the skip went (the user going
 -- back into a last-chapter ending with keep-open, say) brings the button back.
 mp.register_event('playback-restart', function()
+	local text = state.skip_notice
+	if text then
+		mp.add_timeout(SKIP_NOTICE_DELAY, function()
+			if state.skip_notice ~= text then return end
+			state.skip_notice = nil
+			notify(text, 2, 'success')
+		end)
+	end
 	local dismissed = state.dismissed
 	if not dismissed or not dismissed.target then return end
 	local time = mp.get_property_number('time-pos')

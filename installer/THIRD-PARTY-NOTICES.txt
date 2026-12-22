@@ -39,10 +39,10 @@ License: LGPL-2.1, licenses\uosc-LICENSE.txt.
 Its uosc.conf is replaced by hikari's own.
 
 
-suji 0.8.0 (portable_config\scripts\suji, only when chosen instead of uosc)
+suji 0.9.0 (portable_config\scripts\suji, only when chosen instead of uosc)
 ---------------------------------------------------------------------------
 hikari's own interface, a separate project.
-https://github.com/SCEPTICG/suji/releases/tag/v0.8.0
+https://github.com/SCEPTICG/suji/releases/tag/v0.9.0
 License: LGPL-2.1, licenses\LGPL-2.1.txt (its LICENSE file is that text).
 Its script-opts\suji.conf is hikari's.
 

@@ -272,6 +272,7 @@ function M.install(script_name)
 	package.loaded['hikari-release'] = nil
 	package.loaded['hikari-menu'] = nil
 	package.loaded['hikari-links'] = nil
+	package.loaded['hikari-notice'] = nil
 	M.expand['~~/script-modules'] = M.expand['~~/script-modules'] or 'portable_config/script-modules'
 
 	local function logger(level) return function(...) table.insert(M.logs[level], table.concat({...}, ' ')) end end

@@ -60,6 +60,11 @@ end
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
 
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
+-- Optional: without it, mpv's OSD.
+local notice = load_module('hikari-notice', true)
+local notify = notice and notice.show or mp.osd_message
+
 -- The forms of the links: ~~/script-modules/hikari-links.lua.
 local links = load_module('hikari-links')
 
@@ -70,7 +75,7 @@ local function on_load()
 		mp.set_property('stream-open-filename', value)
 	elseif kind == 'rejected' then
 		msg.warn('mpv:// link without an http or https address (' .. value .. '): not opened')
-		mp.osd_message(i18n.t('link_rejected'), 5)
+		notify(i18n.t('link_rejected'), 5, 'error')
 		mp.commandv('playlist-remove', 'current')
 	end
 end
