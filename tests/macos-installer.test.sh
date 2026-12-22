@@ -316,7 +316,7 @@ check 'no mpv: hikari.sh without colours, in English' grep -qxF 'NO_COLOR=1 HIKA
 check 'no mpv: hikari.sh ran after mpv.app was in place' grep -qxF 'saw ~/Applications/mpv.app' "$tmp/log/hikari.sh"
 check 'no mpv: video files set to that mpv.app' grep -qxF \
     "osascript -l JavaScript $res/default-app.js $user_app mkv mp4 m4v webm avi mov wmv flv ts m2ts mts ogv mpg mpeg 3gp" <(calls)
-check 'no mpv: mpv running was checked' grep -qxF 'pgrep -x mpv' <(calls)
+check 'no mpv: mpv running was checked' grep -qxE 'pgrep -U [0-9]+ -x mpv' <(calls)
 check 'no mpv: the log has the output of hikari.sh' grep -qxF 'hikari.sh output' "$logfile"
 check 'no mpv: nothing on stderr' test -z "$ERR"
 

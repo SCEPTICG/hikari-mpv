@@ -204,7 +204,9 @@ alert() {
 ask() {
     local errfile code
     ANSWER='' ASK_ERROR=''
-    errfile=$(mktemp "${TMPDIR:-/tmp}/hikari-ask.XXXXXX") || { ASK_ERROR='mktemp failed'; return 1; }
+    # /tmp as well, in case the Installer gives a TMPDIR the user cannot write to.
+    errfile=$(mktemp "${TMPDIR:-/tmp}/hikari-ask.XXXXXX" 2>/dev/null || mktemp /tmp/hikari-ask.XXXXXX) ||
+        { ASK_ERROR='mktemp failed'; return 1; }
     ANSWER=$(osascript -e "$ASK_SCRIPT" "$HERE/hikari.icns" "$1" "$(text button_cancel)" "$2" "$3" "$4" \
         </dev/null 2>"$errfile")
     code=$?
@@ -235,7 +237,7 @@ install_pkg() {
     check
     ! gui_session || gui=1
     # mpv open: say it before asking anything (install_all checks it again).
-    if pgrep -x mpv >/dev/null 2>&1; then
+    if pgrep -U "$(id -u)" -x mpv >/dev/null 2>&1; then
         ALERTS=$gui
         stop 3 mpv_running
     fi
@@ -495,7 +497,7 @@ install_all() {
         "$(date 2>/dev/null)" "$iface" "$videos" "$LANG_CODE" >>"$LOG"
     [ -z "${MODE:-}" ] || printf '%s\n' "$MODE" >>"$LOG"
 
-    if pgrep -x mpv >/dev/null 2>&1; then stop 3 mpv_running; fi
+    if pgrep -U "$(id -u)" -x mpv >/dev/null 2>&1; then stop 3 mpv_running; fi
 
     find_mpv
     if [ "$FOREIGN" = 0 ]; then
