@@ -94,8 +94,9 @@ if [[ -n "$kind" ]]; then
         die "$pkg is not the file $builder built"
     if [[ "$kind" == deb ]]; then
         deb_version="$(built_note version)"
-        [[ "$deb_version" == "$name_part" ||
-            ( "$tag" == preview && "$deb_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+dev\.[0-9]{14}\.[0-9a-f]{7,40}$ ) ]] ||
+        [[ ( "$tag" != preview && "$deb_version" == "$name_part" ) ||
+            ( "$tag" == preview && "$deb_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+dev\.[0-9]{14}\.[0-9a-f]{7,40}$ &&
+                "$commit" == "${deb_version##*.}"* ) ]] ||
             die "$built has an unexpected version '$deb_version'"
         comment="$pkg_name $deb_version"
     fi
