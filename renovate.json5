@@ -2,8 +2,9 @@
 // when a new version comes out: uosc, thumbfast and Anime4K (pinned in both
 // installers), mpv (the macOS row of docs/compatibility.md, which says what
 // hikari was last tested with), the mpv build and minisign of the Windows
-// installer (tools/build-installer.sh) and the official mpv builds the macOS
-// installer downloads (installer/macos/install.sh).
+// installer (tools/build-installer.sh), the official mpv builds the macOS
+// installer downloads (installer/macos/install.sh) and the analyzers of the CI,
+// selene and PSScriptAnalyzer (.github/workflows/ci.yml).
 //
 // The pull request is only a notice. It changes the version and the URL, not the
 // SHA256 next to them, so merged as it is the installers would refuse the new
@@ -11,17 +12,22 @@
 // install/hikari.ps1 (or tools/build-installer.sh, with its other pins and
 // installer/THIRD-PARTY-NOTICES.txt, or installer/macos/install.sh, with
 // installer/macos/THIRD-PARTY-NOTICES.txt), the tests, a real try on macOS and
-// Windows, then merge.
+// Windows, then merge. The analyzers are not part of hikari, so they need no
+// try: selene, its new SELENE_SHA256 in ci.yml (its job fails until then), and
+// check that every name in selene.toml is still a lint of it (one that was
+// renamed is ignored in silence); PSScriptAnalyzer has no SHA256 here; and both,
+// a look at the new findings.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
 
-  // Only the rules below: no workflow actions, no Python packages of the docs.
+  // Only the rules below: no workflow actions (of ci.yml, just the versions of
+  // the analyzers), no Python packages of the docs.
   enabledManagers: ['custom.regex'],
   baseBranchPatterns: ['dev'],
   dependencyDashboard: true,
   automerge: false,
   prBodyNotes: [
-    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `installer/macos/install.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first.',
+    '**Not ready to merge.** The SHA256 next to this version in `install/hikari.sh` and `install/hikari.ps1` (or `tools/build-installer.sh`, `installer/macos/install.sh`) still belongs to the old one. Update it, run the tests and try it on macOS and Windows first. For selene, the SHA256 is `SELENE_SHA256` in `.github/workflows/ci.yml`, and every lint named in `selene.toml` has to exist still (a renamed one is ignored in silence); PSScriptAnalyzer has none. Those two only need that and the CI green.',
   ],
   packageRules: [
     {
@@ -122,6 +128,24 @@
       packageNameTemplate: 'mpv-player/mpv',
       datasourceTemplate: 'github-releases',
       extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'selene, the analyzer of the Lua code in the CI',
+      managerFilePatterns: ['/^\\.github/workflows/ci\\.yml$/'],
+      matchStrings: ["SELENE_VERSION: '(?<currentValue>[^']+)'"],
+      depNameTemplate: 'selene',
+      packageNameTemplate: 'Kampfkarren/selene',
+      datasourceTemplate: 'github-releases',
+    },
+    {
+      customType: 'regex',
+      description: 'PSScriptAnalyzer, the analyzer of the PowerShell code in the CI',
+      managerFilePatterns: ['/^\\.github/workflows/ci\\.yml$/'],
+      matchStrings: ["PSSCRIPTANALYZER_VERSION: '(?<currentValue>[^']+)'"],
+      depNameTemplate: 'PSScriptAnalyzer',
+      packageNameTemplate: 'PowerShell/PSScriptAnalyzer',
+      datasourceTemplate: 'github-releases',
     },
   ],
 }

@@ -1,0 +1,304 @@
+# What mpv adds to Lua 5.1, for selene (selene.toml): the global `mp`, with the
+# functions and arguments of player/lua/defaults.lua and player/lua.c of mpv
+# 0.40 and 0.41. Without this every use of `mp` would be an undefined variable,
+# and with it a misspelled function or a missing argument is an error.
+#
+# mp.utils, mp.options and mp.input, and mp.msg as the scripts load it, come
+# from require(), whose result selene does not look into: nothing to declare,
+# and nothing checked.
+#
+# A function of mpv that is missing here goes in alphabetical order, with its
+# arguments; `required: false` for the ones that can be left out.
+---
+base: lua51
+name: selene-mpv
+globals:
+  # Set by the tests before they load a script, which then returns its functions
+  # instead of starting (see selene-tests.yml). In mpv they do not exist.
+  HIKARI_LANGUAGE_TEST:
+    property: read-only
+  HIKARI_LINKS_TEST:
+    property: read-only
+  HIKARI_MEDIA_LANGUAGE_TEST:
+    property: read-only
+  HIKARI_PALETTES_TEST:
+    property: read-only
+  HIKARI_RESUME_TEST:
+    property: read-only
+  HIKARI_SCREENSHOTS_TEST:
+    property: read-only
+  HIKARI_SKIP_TEST:
+    property: read-only
+  HIKARI_SPEED_TEST:
+    property: read-only
+  HIKARI_SUBLINES_TEST:
+    property: read-only
+  HIKARI_SUBS_TEST:
+    property: read-only
+  HIKARI_TITLE_TEST:
+    property: read-only
+  HIKARI_UPDATE_TEST:
+    property: read-only
+  HIKARI_UPSCALE_TEST:
+    property: read-only
+
+  # Three entries of selene's own Lua 5.1 that are narrower than Lua.
+  # error() takes any value: a table reaches pcall() as it is.
+  error:
+    args:
+      - type: any
+      - type: number
+        required: false
+  # nil asks for the locale in use.
+  os.setlocale:
+    args:
+      - type: any
+      - type: [all, collate, ctype, monetary, numeric, time]
+        required: false
+  # A string, so it has methods: package.config:sub(1, 1).
+  package.config:
+    any: true
+
+  mp.abort_async_command:
+    args:
+      - type: any
+  mp.add_forced_key_binding:
+    args:
+      - type: any
+      - type: any
+      - type: any
+        required: false
+      - type: any
+        required: false
+  mp.add_hook:
+    args:
+      - type: string
+      - type: number
+      - type: function
+  mp.add_key_binding:
+    args:
+      - type: any
+      - type: any
+      - type: any
+        required: false
+      - type: any
+        required: false
+  mp.add_periodic_timer:
+    args:
+      - type: number
+      - type: function
+      - type: bool
+        required: false
+  mp.add_timeout:
+    args:
+      - type: number
+      - type: function
+      - type: bool
+        required: false
+  mp.cancel_timer:
+    args:
+      - type: table
+  mp.command:
+    args:
+      - type: string
+  mp.command_native:
+    args:
+      - type: any
+      - type: any
+        required: false
+  mp.command_native_async:
+    args:
+      - type: any
+      - type: function
+        required: false
+  mp.commandv:
+    args:
+      - type: "..."
+  mp.create_osd_overlay:
+    args:
+      - type: string
+    must_use: true
+  mp.del_property:
+    args:
+      - type: string
+  mp.disable_key_bindings:
+    args:
+      - type: string
+  mp.dispatch_events:
+    args:
+      - type: bool
+        required: false
+  mp.enable_key_bindings:
+    args:
+      - type: string
+      - type: string
+        required: false
+  mp.enable_messages:
+    args:
+      - type: string
+  mp.find_config_file:
+    args:
+      - type: string
+    must_use: true
+  mp.format_time:
+    args:
+      - type: number
+      - type: string
+        required: false
+  mp.get_mouse_pos:
+    args: []
+  mp.get_next_timeout:
+    args: []
+  mp.get_opt:
+    args:
+      - type: string
+      - type: any
+        required: false
+  mp.get_osd_margins:
+    args: []
+  mp.get_osd_size:
+    args: []
+  mp.get_property:
+    args:
+      - type: string
+      - type: any
+        required: false
+    must_use: true
+  mp.get_property_bool:
+    args:
+      - type: string
+      - type: any
+        required: false
+    must_use: true
+  mp.get_property_native:
+    args:
+      - type: string
+      - type: any
+        required: false
+    must_use: true
+  mp.get_property_number:
+    args:
+      - type: string
+      - type: any
+        required: false
+    must_use: true
+  mp.get_property_osd:
+    args:
+      - type: string
+      - type: any
+        required: false
+    must_use: true
+  mp.get_script_directory:
+    args: []
+  mp.get_script_name:
+    args: []
+    must_use: true
+  mp.get_time:
+    args: []
+    must_use: true
+  mp.get_wakeup_pipe:
+    args: []
+  mp.observe_property:
+    args:
+      - type: string
+      - type: any
+      - type: function
+  mp.osd_message:
+    args:
+      - type: any
+      - type: number
+        required: false
+  mp.register_event:
+    args:
+      - type: string
+      - type: function
+  mp.register_idle:
+    args:
+      - type: function
+  mp.register_script_message:
+    args:
+      - type: string
+      - type: function
+  mp.remove_key_binding:
+    args:
+      - type: string
+  mp.request_event:
+    args:
+      - type: string
+      - type: bool
+  mp.set_key_bindings:
+    args:
+      - type: table
+      - type: string
+        required: false
+      - type: string
+        required: false
+  mp.set_mouse_area:
+    args:
+      - type: number
+      - type: number
+      - type: number
+      - type: number
+      - type: string
+        required: false
+  mp.set_osd_ass:
+    args:
+      - type: number
+      - type: number
+      - type: string
+  mp.set_property:
+    args:
+      - type: string
+      - type: any
+  mp.set_property_bool:
+    args:
+      - type: string
+      - type: bool
+  mp.set_property_native:
+    args:
+      - type: string
+      - type: any
+  mp.set_property_number:
+    args:
+      - type: string
+      - type: number
+  mp.unobserve_property:
+    args:
+      - type: function
+  mp.unregister_event:
+    args:
+      - type: function
+  mp.unregister_idle:
+    args:
+      - type: function
+  mp.unregister_script_message:
+    args:
+      - type: string
+  # Set to false by a script to end its event loop.
+  mp.keep_running:
+    property: override-fields
+  mp.msg.debug:
+    args:
+      - type: "..."
+  mp.msg.error:
+    args:
+      - type: "..."
+  mp.msg.fatal:
+    args:
+      - type: "..."
+  mp.msg.info:
+    args:
+      - type: "..."
+  mp.msg.trace:
+    args:
+      - type: "..."
+  mp.msg.verbose:
+    args:
+      - type: "..."
+  mp.msg.warn:
+    args:
+      - type: "..."
+  mp.msg.log:
+    args:
+      - type: [fatal, error, warn, info, v, debug, trace]
+      - type: "..."

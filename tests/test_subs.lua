@@ -186,7 +186,7 @@ test('mpv 0.39+: canonical names, aliases collapse onto sub-back-color', functio
 end)
 
 test('mpv 0.39+: Borde grueso leaves sub-back-color at its shadow colour', function()
-	local s = load()
+	load()
 	local path = tmp_path()
 	mock.expand[CONF] = path
 	mock.commands = {}

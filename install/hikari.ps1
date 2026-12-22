@@ -387,8 +387,10 @@ $script:HikariGpuProbe = { Get-HikariGpuNames }
 # The regional format (Get-Culture) only when the display language is unknown.
 $script:HikariUiCultureProbe = {
     $name = ''
-    try { $name = (Get-UICulture).Name } catch { }
-    if (-not $name) { try { $name = (Get-Culture).Name } catch { } }
+    # Not known: $name stays empty. ($null = $_ does nothing: outside a function an
+    # empty catch cannot be silenced for PSScriptAnalyzer.)
+    try { $name = (Get-UICulture).Name } catch { $null = $_ }
+    if (-not $name) { try { $name = (Get-Culture).Name } catch { $null = $_ } }
     return [string]$name
 }
 
@@ -804,6 +806,9 @@ $script:HikariStringsEs = @{
 }
 
 function Get-HikariLanguage {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'No culture to read: English.')]
+    param()
     if ($env:HIKARI_LANG -eq 'es' -or $env:HIKARI_LANG -eq 'en') { return $env:HIKARI_LANG }
     try {
         if ((Get-Culture).TwoLetterISOLanguageName -eq 'es') { return 'es' }
@@ -913,6 +918,9 @@ function Test-HikariFancyConsole {
 }
 
 function Test-HikariUnicodeConsole {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'No console to ask: the ASCII signs are used.')]
+    param()
     try {
         if ([Console]::OutputEncoding.CodePage -eq 65001) { return $true }
         # Windows Terminal draws any character whatever the code page, but
@@ -1244,6 +1252,9 @@ function Invoke-HikariMenuOrNumbers {
 }
 
 function Get-HikariMenuWidth {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'No console window to measure: 80 columns.')]
+    param()
     if ($script:HikariMenuWidth -gt 0) { return $script:HikariMenuWidth }
     $w = 80
     try { $w = [Console]::WindowWidth } catch { }
@@ -1383,6 +1394,9 @@ function Invoke-HikariRender {
 # Hides the cursor and takes Ctrl+C as a key while a menu is open (so it acts
 # as Esc and the console is always put back). Returns what has to be restored.
 function Enter-HikariMenuConsole {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'A console without these settings is left as it is.')]
+    param()
     $state = @{ Cursor = $true; CtrlC = $null }
     try { $state.Cursor = [Console]::CursorVisible } catch { }
     try { [Console]::CursorVisible = $false } catch { }
@@ -1396,6 +1410,8 @@ function Enter-HikariMenuConsole {
 }
 
 function Exit-HikariMenuConsole {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'A console without these settings has nothing to put back.')]
     param($State)
     if ($null -eq $State) { return }
     if ($null -ne $State.CtrlC) { try { [Console]::TreatControlCAsInput = [bool]$State.CtrlC } catch { } }
@@ -1405,6 +1421,9 @@ function Exit-HikariMenuConsole {
 # Throws away the keys already waiting (a bounded number: a key held down keeps
 # them coming). Nothing to do when there is no console to ask.
 function Clear-HikariPendingKeys {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'With no keyboard to read there are no keys waiting.')]
+    param()
     try {
         for ($i = 0; $i -lt 256 -and [Console]::KeyAvailable; $i++) { [void][Console]::ReadKey($true) }
     }
@@ -1548,6 +1567,8 @@ function New-HikariListFrame {
 # Returns Cancelled, Index (entry Enter was pressed on; -1 for ticked ones) and
 # Checked (indexes of the chosen entries that are not actions).
 function Invoke-HikariListMenu {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'The closing line is only for show; the console has to be put back even without it.')]
     param([object[]]$Items, [switch]$Multi, [int]$Start = 0, [string[]]$Header = @(), [string[]]$Title = @())
     $n = $Items.Count
     $checked = New-Object 'bool[]' $n
@@ -1645,6 +1666,8 @@ function Get-HikariYesNoFrame {
 # it, Enter confirms, S or Y answer yes and N no straight away. Esc (and Ctrl+C)
 # always answer No: every question is asked so that No is the safe answer.
 function Read-HikariYesNoMenu {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'The closing line is only for show; the console has to be put back even without it.')]
     param([string]$Question, [bool]$Default)
     $yes = $Default
     $result = $null
@@ -2416,6 +2439,8 @@ function ConvertTo-HikariKeyName {
 # outside the block is left alone (and reported); same key and same command is
 # simply not repeated.
 function Get-HikariInputBlock {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '',
+        Justification = 'Case-sensitive on purpose: @{ } would mix up Alt+p and Alt+P.')]
     param([string]$Text, [object[]]$Extra = @())
     # Case-sensitive: in mpv, Alt+p and Alt+P (with Shift) are different keys.
     $bound = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
@@ -2692,6 +2717,8 @@ function ConvertTo-HikariYesNo { param([bool]$Value) if ($Value) { return 'yes' 
 # ---------------------------------------------------------------------------
 
 function Get-HikariRepoCommit {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'The commit is only information: empty when it cannot be read.')]
     param([string]$RepoRoot)
     try {
         $gitDir = Join-HikariPath $RepoRoot '.git'
@@ -2791,6 +2818,8 @@ function Copy-HikariStream {
 # ones Invoke-HikariMain allows (TLS 1.2 switched on for 5.1). The file is
 # only used after its SHA256 is checked (Invoke-HikariVerifiedDownload).
 function Invoke-HikariHttpDownload {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'Closing the failed answer; the download error is thrown on the next line.')]
     param([string]$Url, [string]$OutFile, [scriptblock]$Progress)
     Assert-HikariDownloadUrl $Url
     $uri = New-Object System.Uri($Url)
@@ -3979,6 +4008,8 @@ function Update-HikariSoscFile {
 # short is finished by the next run. Old sosc backups are left alone (hikari's
 # rotation only counts its own).
 function Invoke-HikariSoscMigration {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'It only counts old backups for a notice; without the count there is no notice.')]
     param([string]$ConfigDir)
     if (-not (Test-HikariSoscPresent $ConfigDir)) { return }
     Write-HikariNotice (T 'sosc_found')
@@ -4089,6 +4120,8 @@ function Invoke-HikariSoscMigration {
 # links are skipped.
 # Returns '' when there is nothing to copy. A copy that fails half-way is deleted.
 function New-HikariBackup {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'Deleting the half-made copy; why it failed is thrown on the next line.')]
     param([string]$ConfigDir, [string]$Stamp = '')
     if (-not $Stamp) { $Stamp = (Get-Date).ToString('yyyyMMdd-HHmmss') }
     $full = Get-HikariBackupBase $ConfigDir
@@ -4142,6 +4175,8 @@ function New-HikariBackup {
 # The backup from before hikari's first install is never deleted: the one that
 # holds $script:BackupOriginalMark, and $Protect (the record's first_backup).
 function Remove-HikariOldBackups {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'A bad path in the record, which is not trusted, protects nothing.')]
     param([string]$ConfigDir, [int]$Keep = $script:BackupKeep, [string[]]$Protect = @())
     $full = Get-HikariBackupBase $ConfigDir
     $parent = Split-Path -Path $full -Parent
@@ -4188,6 +4223,8 @@ function Test-HikariOriginalBackup {
 # Backups of this folder (<config>-respaldo-hikari-*, siblings, not links) that
 # hold the mark of the backup from before hikari's first install.
 function Find-HikariOriginalBackups {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'Folders that cannot be read count as no original: the new backup is then marked too, and kept.')]
     param([string]$ConfigDir)
     $full = Get-HikariBackupBase $ConfigDir
     $parent = Split-Path -Path $full -Parent
@@ -5562,6 +5599,8 @@ function Get-HikariVersionState {
 # and the one in each config folder found (and each -Target). Only reads: the
 # usual write test of each folder is replaced by nothing.
 function Show-HikariVersions {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Path',
+        Justification = 'TestWritable is called with a path; this stand-in answers without looking at it.')]
     param([hashtable]$Env, [string[]]$Paths = @())
     Write-HikariInfo (T 'version_installer' @($script:HikariVersion))
     $Env.TestWritable = { param([string]$Path) $true }
@@ -5610,6 +5649,8 @@ function Get-HikariDownloadPlan {
 }
 
 function Invoke-HikariMain {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '',
+        Justification = 'Without TLS 1.2 to switch on, the download itself says what is wrong.')]
     param([string]$Action, [string[]]$Target, [bool]$Yes, [bool]$NoMenu = $false, [string]$Anime4K = '', [bool]$ShowVersion = $false,
         [bool]$Detail = $script:HikariVerbose, [string]$Interface = '')
     $script:HikariVerbose = $Detail
@@ -5802,13 +5843,14 @@ if ($env:HIKARI_INSTALL_TEST) { return }
 # Windows PowerShell 5.1 may need TLS 1.2 switched on for GitHub (see
 # Invoke-HikariMain); that setting is process-wide, so it is put back afterwards.
 $savedTls = $null
-try { $savedTls = [System.Net.ServicePointManager]::SecurityProtocol } catch { }
+# Not readable: nothing to put back. ($null = $_ does nothing, as above.)
+try { $savedTls = [System.Net.ServicePointManager]::SecurityProtocol } catch { $null = $_ }
 try {
     $code = Invoke-HikariMain -Action $Action -Target $Target -Yes ([bool]$Yes) -NoMenu ([bool]$NoMenu) -Anime4K $Anime4K `
         -ShowVersion ([bool]$ShowVersion) -Detail ([bool]$Detail) -Interface $Interface
 }
 finally {
-    if ($null -ne $savedTls) { try { [System.Net.ServicePointManager]::SecurityProtocol = $savedTls } catch { } }
+    if ($null -ne $savedTls) { try { [System.Net.ServicePointManager]::SecurityProtocol = $savedTls } catch { $null = $_ } }
 }
 # { }.File is the file this script block was read from: set with -File or
 # .\hikari.ps1, empty through iex or [scriptblock]::Create. Only a file run may

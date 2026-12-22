@@ -221,6 +221,8 @@ test('invalid opacity keys and values are rejected', function()
 		t.id = 'bad'; t.opacity = opacity
 		return t
 	end
+	-- NaN and infinity on purpose: neither is an opacity.
+	-- selene: allow(divide_by_zero)
 	local bad = {
 		{menu = 1.5}, {menu = -0.1}, {menu = 0 / 0}, {menu = 1 / 0}, {menu = '0.5'}, {menu = true},
 		{evil = 0.5}, {['menu=0,x'] = 0.5}, {[1] = 0.5}, {['MENU'] = 0.5}, 'menu=0.5',
@@ -233,6 +235,7 @@ test('invalid opacity keys and values are rejected', function()
 		eq(p.apply(palette), false, 'apply #' .. i)
 		eq(#mock.commands, 0, 'commands #' .. i)
 	end
+	-- selene: allow(divide_by_zero) -- on purpose, as above
 	for _, v in ipairs({1.5, -0.1, 0 / 0, 1 / 0, -1 / 0, '1'}) do
 		eq(p.format_opacity(v), nil, 'format ' .. tostring(v))
 	end

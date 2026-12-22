@@ -1081,6 +1081,7 @@ test('Update now: a bad signature runs nothing', function()
 		{true, {status = 0, error_string = ''}},
 		{false, nil, 'killed'},
 	}
+	-- selene: allow(shadowing) -- the function answer() is not used here
 	for i, answer in ipairs(answers) do
 		local _, env = load_bundle()
 		mock.messages['update-now']()

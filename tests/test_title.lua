@@ -159,6 +159,7 @@ test('URLs whose last segment is a release file name', function()
 	eq(t.title_for('https://h/dl/Show.S02E03.mkv?token=abc&filename=Other.S01E01.mkv'), 'Other · T1 E01',
 		'filename= still wins')
 	local title, source = t.title_for('https://h/dl/Show.S02E03.mkv')
+	eq(title, 'Show · T2 E03', 'on its own')
 	eq(source, 'file', 'strong, not a fallback')
 	load()
 	start('https://h/dl/Show.S02E03.mkv?token=abc')

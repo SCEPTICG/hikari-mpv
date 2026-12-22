@@ -670,6 +670,8 @@ test('every script starts without uosc (and without mp.input): no error, nothing
 		mock.script_opts = {['hikari-language'] = 'es'}
 		mock.expand['~~/hikari-resume.json'] = resume_list
 		mock.config_files['script-opts/uosc.conf'] = 'portable_config/script-opts/uosc.conf'
+		-- The name of the global comes from the list.
+		-- selene: allow(global_usage)
 		_G[s[3]] = true
 		local ok, err = pcall(function() return assert(loadfile('portable_config/scripts/' .. s[1] .. '.lua'))() end)
 		assert(ok, s[1] .. ': ' .. tostring(err))
@@ -759,6 +761,8 @@ end)
 -- and what each one still publishes when off: `flag`, the user-data that
 -- hides its button (uosc.conf, suji.conf); `sets`, the other user-data it
 -- keeps at an empty value; `events`, the events it still handles.
+-- Three fixed values and, by name, the optional ones.
+-- selene: allow(mixed_table)
 local SWITCHES = {
 	{'hikari-media-language', 'hikari_media_language', 'HIKARI_MEDIA_LANGUAGE_TEST'},
 	{'hikari-palettes', 'hikari_palettes', 'HIKARI_PALETTES_TEST', flag = 'user-data/hikari_palettes/disabled'},
@@ -782,6 +786,8 @@ local function load_switch(s, enabled)
 	if enabled ~= nil then mock.script_opts[s[1] .. '-enabled'] = enabled end
 	mock.expand['~~/hikari-resume.json'] = resume_list
 	mock.config_files['script-opts/uosc.conf'] = 'portable_config/script-opts/uosc.conf'
+	-- The name of the global comes from the list.
+	-- selene: allow(global_usage)
 	_G[s[3]] = true
 	local ok, err = pcall(function() return assert(loadfile('portable_config/scripts/' .. s[1] .. '.lua'))() end)
 	os.remove(resume_list)
@@ -852,6 +858,7 @@ local function holds_condition(cond, props)
 end
 
 test('uosc.conf and suji.conf: each switchable button hides with its flag, and shows without it', function()
+	-- selene: allow(mixed_table) -- two fixed values and an optional flag
 	local buttons = {
 		{'hikari_subs/open-menu', 'user-data/hikari_subs/disabled'},
 		{'hikari_speed/open-menu', 'user-data/hikari_speed/disabled'},

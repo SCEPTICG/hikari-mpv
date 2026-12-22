@@ -1,0 +1,54 @@
+# selene, the analyzer of the Lua code: tools/lint.py lua runs it here and in
+# the CI. See "Static analysis" in docs/development.md.
+
+# Lua 5.1 plus mpv's API (selene-mpv.yml).
+std = "selene-mpv"
+
+# Which findings stop a pull request. This is the only place that says it for
+# Lua; every lint of selene is listed, so moving one is changing its word:
+#   deny   an error: the CI turns red
+#   warn   shown on the line, the CI stays green
+#   allow  not checked
+# A file selene cannot parse is always an error.
+# selene says nothing about a name here that is not one of its lints.
+[lints]
+# Always a bug, or code that ends in an error when it runs.
+almost_swapped = "deny"
+compare_nan = "deny"
+constant_table_comparison = "deny"
+duplicate_keys = "deny"
+incorrect_standard_library_use = "deny"
+suspicious_reverse_loop = "deny"
+type_check_inside_call = "deny"
+undefined_variable = "deny"
+# A global by accident: mpv runs every script in a Lua state of its own, but the
+# modules of script-modules/ share the one of the script that loads them.
+unscoped_variables = "deny"
+# A silencing comment that names no lint would silence nothing.
+invalid_lint_filter = "deny"
+
+# Worth a look, not always wrong.
+bad_string_escape = "warn"
+deprecated = "warn"
+divide_by_zero = "warn"
+empty_if = "warn"
+empty_loop = "warn"
+global_usage = "warn"
+if_same_then_else = "warn"
+ifs_same_cond = "warn"
+manual_table_clone = "warn"
+mismatched_arg_count = "warn"
+mixed_table = "warn"
+must_use = "warn"
+parenthese_conditions = "warn"
+restricted_module_paths = "warn"
+shadowing = "warn"
+unbalanced_assignments = "warn"
+unused_variable = "warn"
+
+# Style, not faults.
+# Short statements that belong together share a line all over this code, above
+# all the checks of the tests: eq(a, 1); eq(b, 2).
+multiple_statements = "allow"
+# Off in selene too: how long a function may be is for whoever reviews it.
+high_cyclomatic_complexity = "allow"

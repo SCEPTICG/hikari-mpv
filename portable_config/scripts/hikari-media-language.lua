@@ -808,6 +808,8 @@ local function prefer_variant(property)
 	if type(current) ~= 'number' or type(tracks) ~= 'table' then return false end
 	local want = i18n.variant()
 	local option = TRACK_OPTIONS[property]
+	-- Not the `ours` above, the values hikari set, which is not used here.
+	-- selene: allow(shadowing)
 	local ours = hikari_holds(option)
 	local result, why = true, 'for ' .. want
 	local id = preferred_track(tracks, TRACK_TYPES[property], current, want, not ours)
