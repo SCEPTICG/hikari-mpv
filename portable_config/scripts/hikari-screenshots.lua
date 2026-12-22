@@ -1,6 +1,6 @@
 -- hikari-screenshots: screenshots sorted by series.
 --
--- mpv's screenshots (the `s` key, uosc's or suji's screenshot button) go where
+-- mpv's screenshots (the `s` key, the one in uosc's menu) go where
 -- `screenshot-dir` says, named after `screenshot-template`. This script sets
 -- both for each file, before it opens:
 --   an episode of a series -> <base>/<Series>/<Series> S02E05 0001.png
@@ -24,8 +24,16 @@
 -- it does not exist (mp_mkdirp in player/screenshot.c; the manual says so
 -- under --screenshot-dir, checked on mpv 0.40): nothing to create here.
 --
--- No key, button or message of its own. `enabled=no` (script-opts/
--- hikari-screenshots.conf) leaves both options to mpv and the user.
+-- mpv's screenshot keys (s, S and Ctrl+s) also go through here, only to say on
+-- a card of suji's that the screenshot was saved: suji 0.9.0 sets osd-level=0,
+-- which silences mpv's own "Screenshot: ...", and mpv tells no script that it
+-- took one. Without suji's cards they do what they do in mpv, message included.
+-- As commands, for other keys or a button:
+--   script-binding hikari_screenshots/screenshot         (or
+--   screenshot-video, screenshot-window)
+--
+-- `enabled=no` (script-opts/hikari-screenshots.conf) leaves both options and
+-- the keys to mpv and the user.
 --
 -- Decisions:
 -- - Runs on `start-file`: mpv assigns `path` before that event, and a
@@ -67,6 +75,20 @@
 -- - Something goes wrong (mpv refuses a value): a warning, and both options
 --   stay as they were before the file (the folder is put back when only the
 --   template was refused).
+-- - The keys are mp.add_key_binding's, not forced: a key in the user's
+--   input.conf wins, and only mpv's own defaults give way. With
+--   input-builtin-bindings=no those are off, and so are these. mpv's
+--   screenshot of every frame (each-frame) is left alone.
+-- - A card only when suji can show one and osd-level is 0. At any other level
+--   (messages=no, or the O key) mpv's own message is on screen. In picture in
+--   picture there is neither: suji shows no cards there and mpv is silent.
+-- - The command is asynchronous (writing a large PNG takes a while), and the
+--   card comes once no screenshot is on its way, so that it is in none. Only
+--   `window` takes what is drawn over the video: with the last card still on
+--   screen, that one waits CARD_GONE seconds for it to go.
+-- - The card names the file, never its folder. A template of the user's can put
+--   the address of a stream in the name (%f, %{path}...), token included: on a
+--   stream, a name made with anything but %n is left out.
 
 local msg = require('mp.msg')
 local options = require('mp.options')
@@ -97,8 +119,14 @@ local function load_module(name, optional)
 end
 
 -- The release names, which need the texts first.
-load_module('hikari-i18n')
+local i18n = load_module('hikari-i18n')
 local release = load_module('hikari-release')
+-- mpv:// links, to tell a stream from a file.
+local links = load_module('hikari-links', true)
+
+-- Messages: ~~/script-modules/hikari-notice.lua (only suji's cards here).
+-- Without it, the screenshot keys are left to mpv.
+local notice = load_module('hikari-notice', true)
 
 local OPTIONS_ID = 'hikari-screenshots'
 local DIR_PROP = 'screenshot-dir'
@@ -113,6 +141,18 @@ local MAX_EPISODE = 999999
 local MAX_XDG_VALUE = 4096
 -- What mpv's builtin-pseudo-gui profile sets screenshot-dir to (see Decisions).
 local PSEUDO_GUI_DIR = '~~desktop/'
+-- mpv's keys for one screenshot, with the flag of each (mpv 0.37 to 0.40).
+local KEYS = {
+	{key = 's', name = 'screenshot', mode = 'subtitles'},
+	{key = 'S', name = 'screenshot-video', mode = 'video'},
+	{key = 'Ctrl+s', name = 'screenshot-window', mode = 'window'},
+}
+local CARD_SECONDS = 2
+-- Seconds a card cut short takes to go, fade included.
+local CARD_GONE = 0.3
+-- Longest file name on a card, in bytes: with the text before it, within the
+-- 120 characters of a card in every language.
+local MAX_CARD_NAME = 97
 
 local opts = {
 	enabled = true,
@@ -342,7 +382,80 @@ local function on_start_file()
 	msg.verbose('Screenshots: ' .. dir .. ' (' .. template .. ')')
 end
 
+-- Cards -----------------------------------------------------------------------
+
+-- Screenshots on their way, the last card and when it goes.
+local running = 0
+local card
+local card_until = 0
+
+local function show_card(text, kind, seconds)
+	card = {text = text, kind = kind}
+	card_until = mp.get_time() + seconds
+	notice.show(text, seconds, kind)
+end
+
+-- Whether the name of a screenshot taken now can be shown (see Decisions).
+local function name_is_safe()
+	local template = mp.get_property(TEMPLATE_PROP) or ''
+	-- hikari's own, made from the release name.
+	if template == ours[TEMPLATE_PROP] and template ~= own[TEMPLATE_PROP] then return true end
+	if not template:gsub('%%#?%d*n', ''):find('%', 1, true) then return true end
+	local path = mp.get_property('path') or ''
+	if links and links.unwrap(path) then return false end
+	local scheme = path:match('^(%a[%w+.-]*)://')
+	return not scheme or scheme:lower() == 'file'
+end
+
+-- The name of `file` for a card, or nil.
+local function card_name(file)
+	if type(file) ~= 'string' then return nil end
+	local name = release.sanitize(file:match('[^/\\]*$'))
+	if name == '' then return nil end
+	local cut = cut_utf8(name, MAX_CARD_NAME)
+	return cut == name and name or cut .. '…'
+end
+
+local function capture(mode)
+	local safe = name_is_safe()
+	mp.command_native_async({name = 'screenshot', flags = mode}, function(success, result)
+		running = running - 1
+		local text, kind = i18n.t('screenshot_failed'), 'error'
+		if success then
+			local name = safe and type(result) == 'table' and card_name(result.filename)
+			text, kind = i18n.t('screenshot_saved') .. (name and ' · ' .. name or ''), 'success'
+		end
+		-- With another one on its way, the card is that one's.
+		if running == 0 then show_card(text, kind, CARD_SECONDS) end
+	end)
+end
+
+local function take(mode)
+	if not notice.cards() or mp.get_property_number('osd-level') ~= 0 then
+		-- As from mpv's own key, with its message.
+		mp.command_native_async({name = 'screenshot', flags = mode, _flags = {'osd-auto'}}, function() end)
+		return
+	end
+	running = running + 1
+	local now = mp.get_time()
+	if mode == 'window' and card_until > now then
+		-- suji has no message to take a card away: the same one, ending at once.
+		if card then
+			notice.show(card.text, 0.1, card.kind)
+			card, card_until = nil, now + CARD_GONE
+		end
+		mp.add_timeout(card_until - now, function() capture(mode) end)
+		return
+	end
+	capture(mode)
+end
+
 if opts.enabled then
+	if notice and mp.get_property_native('input-builtin-bindings') ~= false then
+		for _, binding in ipairs(KEYS) do
+			mp.add_key_binding(binding.key, binding.name, function() take(binding.mode) end)
+		end
+	end
 	own[DIR_PROP], own[TEMPLATE_PROP] = mp.get_property(DIR_PROP), mp.get_property(TEMPLATE_PROP)
 	if own[DIR_PROP] == nil or own[TEMPLATE_PROP] == nil then
 		msg.warn('This mpv has no screenshot-dir or screenshot-template property: screenshots left to mpv')
@@ -356,6 +469,6 @@ if HIKARI_SCREENSHOTS_TEST then
 		opts = opts, own = own, ours = ours,
 		folder_name = folder_name, episode_template = episode_template, cut_utf8 = cut_utf8,
 		pictures = pictures, xdg_path = xdg_path, base_folder = base_folder, targets = targets,
-		on_start_file = on_start_file, MAX_NAME = MAX_NAME,
+		on_start_file = on_start_file, MAX_NAME = MAX_NAME, card_name = card_name,
 	}
 end

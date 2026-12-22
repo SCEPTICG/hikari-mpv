@@ -5,7 +5,7 @@ description: "hikari puts each mpv screenshot of an episode in a folder of its s
 
 # Screenshots by series
 
-`hikari-screenshots.lua` sorts mpv's screenshots: those of an episode go to a folder of its series, named after the series, season and episode. It has no key or button of its own: mpv's `s` key and the screenshot button of uosc or suji work as always, and the files land here:
+`hikari-screenshots.lua` sorts mpv's screenshots: those of an episode go to a folder of its series, named after the series, season and episode. You take them as always, with mpv's `s` key or *Screenshot* in uosc's menu, and the files land here:
 
 ```
 ~/Pictures/mpv/Sousou no Frieren/Sousou no Frieren E05 0001.png
@@ -32,13 +32,29 @@ If you change `screenshot-dir` while mpv is open (from the console or another sc
 
 Series names come from file names and links, so hikari makes them safe as a folder name before using them: characters that Windows, macOS or Linux do not allow in a name (`/ \ : * ? " < > |`) become spaces, dots and spaces at either end go, names Windows reserves (`CON`, `NUL`, `COM1`...) get a `_` in front, and long names are cut at 80 bytes. A screenshot never ends up outside the folder above.
 
+## Keys, and the message
+
+mpv's own three keys, unless your `input.conf` uses them for something else:
+
+| Key | What it saves | Command |
+| --- | --- | --- |
+| `s` | The video at its own resolution, with subtitles | `script-binding hikari_screenshots/screenshot` |
+| `S` | The same without subtitles | `script-binding hikari_screenshots/screenshot-video` |
+| `Ctrl+s` | The window as you see it | `script-binding hikari_screenshots/screenshot-window` |
+
+mpv says where it saved each one, at the top left. With [suji](../compatibility.md#hikari-with-suji) 0.9.0 or newer that message does not show, so hikari puts it on one of suji's cards: *Screenshot saved* and the name of the file, or a red one if it could not be saved. On a stream, the name is left out when your own `screenshot-template` makes it from the address, which may hold a private token. In picture in picture there is no message; the file is saved all the same.
+
+The card is never in a screenshot: a second `Ctrl+s` right after another one waits a moment (0.3 seconds) for it to go.
+
+suji has no screenshot button. To add one, or to use another key, run the commands of the table instead of mpv's `screenshot`, which shows no card: `command:screenshot:script-binding hikari_screenshots/screenshot?Screenshot` in suji's `controls`, or `F12 script-binding hikari_screenshots/screenshot` in `input.conf`.
+
 ## Options
 
 `script-opts/hikari-screenshots.conf`; updating hikari keeps your copy of this file. `folder` comes commented out with its default, `#folder=`: remove the `#` to set it.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `enabled` | `yes` | `no` turns it off: hikari leaves `screenshot-dir` and `screenshot-template` as you set them, and screenshots go where mpv puts them. |
+| `enabled` | `yes` | `no` turns it off: hikari leaves `screenshot-dir`, `screenshot-template` and mpv's screenshot keys as you set them, and screenshots go where mpv puts them, without a card in suji. |
 | `folder` | empty | The folder for screenshots. `~/` is your home folder and `~~/` mpv's config folder: `folder=~/Capturas`. Empty: your `screenshot-dir`, or else Pictures as above. |
 
 The format and quality are mpv's own options (`screenshot-format`, `screenshot-jpeg-quality`...), which hikari does not touch.

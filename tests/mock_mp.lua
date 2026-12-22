@@ -5,6 +5,7 @@ M.commands = {}      -- every mp.commandv call, as an array of arguments
 M.osd = {}           -- mp.osd_message texts
 M.logs = {warn = {}, error = {}, info = {}}
 M.bindings = {}      -- name -> function
+M.keys = {}          -- name -> key
 M.messages = {}      -- script-message name -> function
 M.script_opts = {}   -- what mp.options.read_options will see
 M.expand = {}        -- path -> expanded path
@@ -248,7 +249,7 @@ end
 function M.install(script_name)
 	M.commands, M.osd = {}, {}
 	M.logs = {warn = {}, error = {}, info = {}}
-	M.bindings, M.messages = {}, {}
+	M.bindings, M.messages, M.keys = {}, {}, {}
 	M.props, M.events, M.backups = {}, {}, {}
 	M.observers, M.overlays, M.sections = {}, {}, {}
 	M.clock, M.timers, M.periodic = 0, {}, {}
@@ -308,7 +309,7 @@ function M.install(script_name)
 		-- Recorded only: the test answers the command (or not) as it likes.
 		abort_async_command = function(id) table.insert(M.aborted, id) end,
 		osd_message = function(text) table.insert(M.osd, text) end,
-		add_key_binding = function(key, name, fn) M.bindings[name] = fn end,
+		add_key_binding = function(key, name, fn) M.bindings[name], M.keys[name] = fn, key end,
 		register_script_message = function(name, fn) M.messages[name] = fn end,
 		register_event = function(name, fn) M.events[name] = fn end,
 		add_hook = function(name, priority, fn) M.hooks[name] = {priority = priority, fn = fn} end,
