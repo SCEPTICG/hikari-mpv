@@ -39,9 +39,9 @@ mpv started from Finder or from another app (Seanime...) does not have Homebrew'
 
 ## Seanime opens mpv with an `mpv://` link and nothing plays
 
-Seanime's *external player link* (and helpers such as mpv-handler) opens episodes with links like `mpv://play?url=<address>` or `mpv://<address>`. mpv itself cannot open those: on macOS, `mpv.app` even cuts them down to `/play?url=https:/...` before playing. hikari takes the web address out of the link and opens that instead, and the title comes from it as for any [streamed link](features/titles.md).
+Seanime's *external player link* opens episodes with links like `mpv://play?url=<address>` or `mpv://<address>`. mpv has an `mpv://` protocol of its own, which only takes `mpv://` off and opens what is left, so `play?url=...` plays nothing; on macOS, `mpv.app` even cuts the link down to `/play?url=https:/...` before playing. hikari takes the web address out of the link and opens that instead, and the title, the screenshots folder and the tracks per series come from it as for any [streamed link](features/titles.md). Links from Seanime work in both forms, `mpv://play?url={url}` and `mpv://{url}`.
 
-Only `http` and `https` addresses are opened, because any web page can open an `mpv://` link: a link with anything else in it (a file on your computer, `ytdl://`, mpv options...) is not played, and mpv says so on screen. Nothing else in the link is used. Links from Seanime work in both forms, `mpv://play?url={url}` and `mpv://{url}`.
+Any web page can open an `mpv://` link, and mpv's own protocol would open whatever it holds. So hikari only opens `http` and `https` addresses: a link with anything else in it (a file on your computer, `ytdl://`, `rtsp://`, `smb://`, mpv options...) is not played, and mpv says so on screen. Nothing else in the link is used. Two limits: an `http` address can be one on your own network (a router, a NAS), which mpv will then ask for; and on macOS a link straight to a file (`mpv:///Users/...`) reaches mpv as a plain path, which hikari cannot tell apart from opening that file yourself. A file name with `#`, `&` or `+` in it may come out cut short on macOS, because `mpv.app` decodes the link before hikari sees it.
 
 ## The title of an episode looks short or odd
 

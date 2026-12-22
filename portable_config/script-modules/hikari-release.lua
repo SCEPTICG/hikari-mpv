@@ -20,6 +20,10 @@
 --   first and then this module with the same loader (~~/script-modules in
 --   package.path for the require), so that require finds the texts the script
 --   already has.
+-- - An mpv:// link (`mpv://play?url=<address>`, or what mpv.app leaves of it,
+--   see hikari-links.lua) is read as the http(s) address inside, so its
+--   token never ends up in a title, a folder or a saved list; a rejected one
+--   has no release name.
 -- - An episode of a series (episode_of) is a video file name with one plain
 --   episode: what release_info gives (series, season, episode), whether or
 --   not it looks like anime (`Show.S01E05.1080p.WEB-DL.mkv` is one too).
@@ -44,6 +48,10 @@
 --   any work, so hostile names cost linear time.
 
 local i18n = require('hikari-i18n')
+-- mpv:// links (hikari-links.lua): their release name is that of the address
+-- inside. Optional: without it, paths are read as they are.
+local has_links, links = pcall(require, 'hikari-links')
+if not has_links then links = nil end
 
 local M = {}
 
@@ -700,6 +708,11 @@ end
 -- end of its path. Cut and decoded as title_for does; nil for anything else.
 local function release_name(path)
 	if type(path) ~= 'string' then return nil end
+	if links then
+		local kind, address = links.unwrap(path)
+		if kind == 'rejected' then return nil end
+		if kind == 'url' then path = address end
+	end
 	local scheme = path:match('^(%a[%w+.-]*)://')
 	if not scheme then return video_file_name(path:sub(-MAX_RAW * 4)) end
 	scheme = scheme:lower()

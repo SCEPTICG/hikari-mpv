@@ -1,23 +1,29 @@
 -- hikari-links: opens the web address of an mpv:// link (Seanime's "external
--- player link", mpv-handler's format and similar ones).
+-- player link" and similar ones).
 --
 -- Such a link reaches mpv as `mpv://play?url=<address>` or, through mpv.app
--- on macOS, already cut down to `/play?url=<address>`, and mpv cannot open
--- either (see script-modules/hikari-links.lua for the forms). An on_load hook
--- puts the address inside in `stream-open-filename`, so mpv opens that
--- instead; `path` (and the playlist) keep the link.
+-- on macOS, already cut down to `/play?url=<address>`. mpv's own mpv://
+-- protocol only takes `mpv://` off and opens what is left, which plays
+-- nothing here (see script-modules/hikari-links.lua for the forms). An
+-- on_load hook puts the address inside in `stream-open-filename`, so mpv
+-- opens that instead; `path` (and the playlist) keep the link.
 --
--- Security: any web page can open an mpv:// link, so only an http or https
--- address is opened. A link with anything else in it (file:, ytdl://, lavfi,
--- memory://, a local path, options) is not played: it is taken off the
--- playlist, with a message on screen and in the log. Paths that are not such
--- links are left alone.
+-- Security: any web page can open an mpv:// link, and mpv's own protocol
+-- would open what it holds, so only an http or https address is opened. A
+-- link with anything else in it (file:, ytdl://, rtsp://, lavfi, memory://, a
+-- local path, options), or too long to read, is not played: it is taken off
+-- the playlist, with a message on screen and in the log. Paths that are not
+-- such links are left alone.
 --
 -- Decisions:
 -- - A script of its own, not part of hikari-title.lua or another one: it
 --   changes what mpv opens, which no other hikari script does, and it is
 --   small enough to read as a whole. The rules live in a module, because
---   hikari-title.lua needs the same address to name the file.
+--   other scripts need them too: hikari-release.lua (and so the title,
+--   screenshots and tracks per series) reads the address, and hikari-resume
+--   and hikari-sublines never take such a link for a local file.
+-- - thumbfast reads `stream-open-filename` when it differs from `path` on a
+--   network stream, so its thumbnails come from the address too.
 -- - No options: there is nothing to choose. Without it these links do not
 --   play at all.
 -- - Priority 9: hooks with a lower priority run first, so this runs before

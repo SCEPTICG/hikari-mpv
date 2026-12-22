@@ -99,6 +99,9 @@ test('rejected: other schemes, local paths, options, nothing', function()
 		'/play?url=smb://server/share/a.mkv',
 		'mpv://file:///etc/passwd',
 		'mpv://--fs',
+		'mpv://rtsp://camera.local/stream',
+		'mpv://smb://nas/share/a.mkv',
+		'mpv:///Users/x/a.mkv',
 		'mpv://play?url=https:///a.mkv',
 		'mpv://play?url=https://h.example/a\nb',
 	}) do rejected(path) end
@@ -114,7 +117,34 @@ test('not links: left alone', function()
 		'ytdl://abc',
 	}) do eq(links.unwrap(path), nil, path) end
 	eq(links.unwrap(nil), nil, 'nil')
-	eq(links.unwrap('mpv://play?url=https://h.example/' .. string.rep('a', links.MAX)), nil, 'too long')
+	eq(links.unwrap('/home/x/' .. string.rep('a', links.MAX * 2) .. '.mkv'), nil, 'a long local path')
+end)
+
+-- mpv's own mpv:// protocol opens what is left after mpv://: a link too long
+-- to read must not go through as it is (mpv://file:///etc/ + ./ x 8300 +
+-- hostname played /etc/hostname).
+test('too long: rejected, not left alone', function()
+	local padding = string.rep('./', 8300)
+	for _, path in ipairs({
+		'mpv://file:///etc/' .. padding .. 'hostname',
+		'mpv://play?url=https://h.example/' .. string.rep('a', links.MAX),
+		'/play?url=https:/h.example/' .. string.rep('a', links.MAX),
+		'/https:/h.example/' .. string.rep('a', links.MAX),
+	}) do
+		local kind, reason = links.unwrap(path)
+		eq(kind, 'rejected', path:sub(1, 30))
+		eq(reason, 'too long', path:sub(1, 30))
+	end
+end)
+
+-- mpv.app decodes %XX before hikari sees the link: %23, %26 and %2B of a
+-- file name come back as #, & and +, and cannot be told apart from the URL's
+-- own. Pinned here as it is.
+test('what mpv.app decoding loses: %23, %26 and %2B come back as # & +', function()
+	eq(url('/play?url=https:/h.example/a?token=t&filename=A#B & C+D.mkv'),
+		'https://h.example/a?token=t&filename=A#B%20&%20C+D.mkv')
+	eq(url('mpv://play?url=https://h.example/a?token=t&filename=A%23B%20%26%20C%2BD.mkv'),
+		'https://h.example/a?token=t&filename=A%23B%20%26%20C%2BD.mkv', 'sent as it was: kept')
 end)
 
 test('host: only the host, never the token', function()

@@ -178,6 +178,10 @@ end
 local i18n = load_module('hikari-i18n')
 local chapter_kinds = load_module('hikari-chapters')
 local release = load_module('hikari-release')
+-- mpv:// links (~~/script-modules/hikari-links.lua): what mpv.app leaves of
+-- one (`/play?url=https:/host/...?token=...`) looks like a local path, and it
+-- is a stream. Optional, as in hikari-title.lua.
+local links = load_module('hikari-links', true)
 -- Menus: uosc's, or mpv's own selector without uosc. Loaded below, only when
 -- on: the module starts watching the language as it loads.
 local menu
@@ -297,6 +301,8 @@ end
 -- it a relative path is nil.
 local function file_path(path, wd, windows)
 	if type(path) ~= 'string' or path == '' or path == '-' or #path > MAX_PATH or path:find('%z') then return nil end
+	-- An mpv:// link is a stream (or not played), never a file.
+	if links and links.unwrap(path) then return nil end
 	if path:sub(1, 7):lower() == 'file://' then
 		path = from_file_url(path, windows)
 		if not path or path == '' or path:find('%z') then return nil end
