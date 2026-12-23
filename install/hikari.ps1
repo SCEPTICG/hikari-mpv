@@ -4729,7 +4729,7 @@ function Install-HikariTarget {
             $link = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
             if ($null -ne $link -and -not $link.PSIsContainer -and (Test-HikariLink $link)) {
                 Assert-HikariInside -Path $dest -Root $config
-                Assert-HikariNoLink -Path (Split-Path -Path $dest -Parent) -Root $config
+                Assert-HikariNoLink -Path $dest -Root $config
                 [System.IO.File]::Delete($dest)
             }
             Copy-Item -LiteralPath $f.FullName -Destination $dest -Force

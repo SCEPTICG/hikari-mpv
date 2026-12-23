@@ -1502,6 +1502,22 @@ Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-updat
             Assert-True (-not (Test-HikariLink (Get-Item -LiteralPath $linked -Force))) 'the link is replaced by a file'
             Assert-Equal (Get-TestText $linked) (Get-TestText (P @($Source.ConfigDir, 'script-opts', 'hikari-skip.conf'))) 'with hikari''s'
             Assert-True (@($infos | Where-Object { $_ -like 'Replaced this once, coming from hikari 0.13.0: hikari-title.conf, hikari-update.conf.*' }).Count -eq 1) 'the notice leaves the linked one out'
+            # As administrator, never through a script-opts that is itself a link.
+            $outside = P @($d, 'linked-script-opts')
+            Move-Item -LiteralPath $opts -Destination $outside
+            New-Item -ItemType SymbolicLink -Path $opts -Target $outside | Out-Null
+            & $setVersion '0.13.0'
+            Remove-Item -LiteralPath $linked
+            New-Item -ItemType SymbolicLink -Path $linked -Target $real | Out-Null
+            $elevated = $script:HikariElevated
+            $script:HikariElevated = $true
+            $failed = $false
+            try { [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101400') }
+            catch { $failed = $true }
+            finally { $script:HikariElevated = $elevated }
+            Assert-True $failed 'as administrator it stops at a linked script-opts'
+            Assert-True (Test-HikariLink (Get-Item -LiteralPath (P @($outside, 'hikari-skip.conf')) -Force)) 'and the link in it is still there'
+            Assert-Equal (Get-TestText $real) "openings=no`n" 'and so is the linked file'
         }
     }
     finally { Remove-Item Function:\Write-HikariInfo }
