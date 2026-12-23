@@ -473,6 +473,7 @@ $script:HikariStringsEn = @{
     hikari_files_done     = 'hikari files copied ({0}).'
     kept_user_file        = '{0} already exists: kept (it holds your choice).'
     replaced_old_conf     = '{0} replaced: hikari {1} wrote it and replaced it on every update. From now on it is kept.'
+    replaced_old_confs    = 'Replaced this once, coming from hikari {1}: {0}. From now on updates keep them. Your old ones are in {2}'
     language_set          = 'hikari language in mpv: {0} (the system''s; change it in mpv with Alt+l).'
     video_setting_off     = '{0}: turned off {1}, as your mpv.conf sets it.'
     video_setting_on      = '{0}: turned {1} back on, as your mpv.conf no longer sets it.'
@@ -673,6 +674,7 @@ $script:HikariStringsEs = @{
     hikari_files_done     = 'Ficheros de hikari copiados ({0}).'
     kept_user_file        = '{0} ya existe: se conserva (guarda tu elecci\u00f3n).'
     replaced_old_conf     = '{0} sustituido: lo escribi\u00f3 hikari {1}, que lo sustitu\u00eda en cada actualizaci\u00f3n. A partir de ahora se conserva.'
+    replaced_old_confs    = 'Sustituidos por esta vez, al venir de hikari {1}: {0}. A partir de ahora se conservan. Los tuyos de antes est\u00e1n en {2}'
     language_set          = 'Idioma de hikari en mpv: {0} (el del sistema; c\u00e1mbialo en mpv con Alt+l).'
     video_setting_off     = '{0}: se desactiva {1}, porque tu mpv.conf ya lo fija.'
     video_setting_on      = '{0}: se vuelve a activar {1}, porque tu mpv.conf ya no lo fija.'
@@ -4690,6 +4692,7 @@ function Install-HikariTarget {
         }
         New-HikariDirectory $opts
         $origDir = Join-HikariPath $config @($script:OriginalsDir, 'script-opts')
+        $replacedConfs = New-Object System.Collections.Generic.List[string]
         foreach ($f in @(Get-ChildItem -LiteralPath (Join-HikariPath $Source.ConfigDir 'script-opts') -File -Filter '*.conf' -Force)) {
             $dest = Join-HikariPath $opts $f.Name
             # Get-Item, not Test-Path: a link whose target is gone counts too (never written through).
@@ -4697,6 +4700,7 @@ function Install-HikariTarget {
             $kept = $script:KeptConfs -contains $f.Name
             if ($kept -and $exists -and $confsReplacedFrom -and $script:ReplacedBeforeKept -contains $f.Name) {
                 Write-HikariDetail (T 'replaced_old_conf' @(('script-opts/' + $f.Name), $confsReplacedFrom))
+                $replacedConfs.Add($f.Name)
                 $kept = $false
             }
             if ($kept -and $exists) {
@@ -4720,6 +4724,10 @@ function Install-HikariTarget {
             }
             Copy-Item -LiteralPath $f.FullName -Destination $dest -Force
             $installed.Add('script-opts/' + $f.Name)
+        }
+        # Shown in every mode: these may hold changes of the user's (GitHub issue #5).
+        if ($replacedConfs.Count -gt 0) {
+            Write-HikariNotice (T 'replaced_old_confs' @(($replacedConfs -join ', '), $confsReplacedFrom, $backup))
         }
         foreach ($name in $script:UserChoiceFiles) {
             if ($name -eq $script:UpscaleConf -or $name -eq $script:LanguageConf) { continue }

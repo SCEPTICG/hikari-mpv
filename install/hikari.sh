@@ -313,6 +313,7 @@ hikari_text_en() {
         hikari_files_done) s='hikari files copied (%s).' ;;
         kept_user_file) s='%s already exists: kept (it holds your choice).' ;;
         replaced_old_conf) s='%s replaced: hikari %s wrote it and replaced it on every update. From now on it is kept.' ;;
+        replaced_old_confs) s='Replaced this once, coming from hikari %s: %s. From now on updates keep them. Your old ones are in %s' ;;
         language_set) s='hikari language in mpv: %s (the system'"'"'s; change it in mpv with Alt+l).' ;;
         video_setting_off) s='%s: turned off %s, as your mpv.conf sets it.' ;;
         video_setting_on) s='%s: turned %s back on, as your mpv.conf no longer sets it.' ;;
@@ -513,6 +514,7 @@ hikari_text_es() {
         hikari_files_done) s='Ficheros de hikari copiados (%s).' ;;
         kept_user_file) s='%s ya existe: se conserva (guarda tu elección).' ;;
         replaced_old_conf) s='%s sustituido: lo escribió hikari %s, que lo sustituía en cada actualización. A partir de ahora se conserva.' ;;
+        replaced_old_confs) s='Sustituidos por esta vez, al venir de hikari %s: %s. A partir de ahora se conservan. Los tuyos de antes están en %s' ;;
         language_set) s='Idioma de hikari en mpv: %s (el del sistema; cámbialo en mpv con Alt+l).' ;;
         video_setting_off) s='%s: se desactiva %s, porque tu mpv.conf ya lo fija.' ;;
         video_setting_on) s='%s: se vuelve a activar %s, porque tu mpv.conf ya no lo fija.' ;;
@@ -3901,6 +3903,7 @@ install_steps() {
         installed[${#installed[@]}]="script-modules/$name"
     done
     mkdir -p "$CFG/script-opts" || return 1
+    local replaced=''
     for f in "$SRC_CONFIG"/script-opts/*.conf; do
         [ -f "$f" ] || continue
         name=${f##*/}
@@ -3910,7 +3913,10 @@ install_steps() {
         for s in "${KEPT_CONFS[@]}"; do [ "$s" = "$name" ] && kept=1; done
         if [ "$kept" = 1 ] && [ -n "$CONFS_REPLACED_FROM" ] && { [ -e "$CFG/script-opts/$name" ] || [ -L "$CFG/script-opts/$name" ]; }; then
             for s in "${REPLACED_BEFORE_KEPT[@]}"; do [ "$s" = "$name" ] && kept=0; done
-            [ "$kept" = 1 ] || detail "$(T replaced_old_conf "script-opts/$name" "$CONFS_REPLACED_FROM")"
+            if [ "$kept" = 0 ]; then
+                detail "$(T replaced_old_conf "script-opts/$name" "$CONFS_REPLACED_FROM")"
+                replaced="${replaced:+$replaced, }$name"
+            fi
         fi
         if [ "$kept" = 1 ] && { [ -e "$CFG/script-opts/$name" ] || [ -L "$CFG/script-opts/$name" ]; }; then
             detail "$(T kept_user_file "script-opts/$name")"
@@ -3935,6 +3941,8 @@ install_steps() {
         cp "$f" "$CFG/script-opts/$name" || return 1
         installed[${#installed[@]}]="script-opts/$name"
     done
+    # Shown in every mode: these may hold changes of the user's (GitHub issue #5).
+    [ -z "$replaced" ] || notice "$(T replaced_old_confs "$CONFS_REPLACED_FROM" "$replaced" "$(clean_text "$BACKUP")")"
     for name in "${USER_CHOICE_FILES[@]}"; do
         [ "$name" = "$UPSCALE_CONF" ] && continue
         [ "$name" = "$LANGUAGE_CONF" ] && continue

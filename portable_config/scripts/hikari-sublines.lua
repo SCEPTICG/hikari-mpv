@@ -74,7 +74,6 @@
 -- - Image subtitles (PGS, VobSub) and no subtitle track: a message on screen.
 
 local msg = require('mp.msg')
-local options = require('mp.options')
 local utils = require('mp.utils')
 
 -- hikari's modules in ~~/script-modules. Single-file scripts get no mpv folder
@@ -101,6 +100,10 @@ local function load_module(name, optional)
 	end
 	return module
 end
+
+-- Options: ~~/script-modules/hikari-options.lua (mpv's reader, which also takes
+-- spaces around the `=`). Without it, mpv's own.
+local options = load_module('hikari-options', true) or require('mp.options')
 
 -- Off (enabled=no in script-opts/hikari-sublines.conf): nothing loaded,
 -- nothing registered (see the header).

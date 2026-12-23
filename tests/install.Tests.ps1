@@ -1444,6 +1444,7 @@ Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-updat
                 Assert-True (@($infos | Where-Object { $_ -ceq ('script-opts/' + $name + ' replaced: hikari ' + $pair[0] + ' wrote it and replaced it on every update. From now on it is kept.') }).Count -eq 1) ($pair[0] + ': said ' + $name + ' was replaced')
                 Assert-True (@((Read-HikariRecord $cfg).Files) -contains ('script-opts/' + $name)) ($pair[0] + ': ' + $name + ' in the record')
             }
+            Assert-True (@($infos | Where-Object { $_ -ceq ('Replaced this once, coming from hikari ' + $pair[0] + ': hikari-skip.conf, hikari-title.conf, hikari-update.conf. From now on updates keep them. Your old ones are in ' + $backup) }).Count -eq 1) ($pair[0] + ': said once which and where the old ones are')
             foreach ($name in @('hikari-resume.conf', 'hikari-screenshots.conf')) {
                 Assert-Equal (Get-TestText (P @($opts, $name))) $old[$name] ($pair[0] + ': your ' + $name + ' kept')
             }
@@ -1458,6 +1459,7 @@ Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-updat
                 Assert-Equal (Get-TestText (P @($opts, $name))) $old[$name] ($pair[0] + ': your ' + $name + ' kept')
             }
             Assert-True (@($infos | Where-Object { $_ -like '*replaced: hikari*' }).Count -eq 0) ($pair[0] + ': nothing said replaced')
+            Assert-True (@($infos | Where-Object { $_ -like 'Replaced this once*' }).Count -eq 0) ($pair[0] + ': no notice of replaced files')
         }
         # A record cut short (no hikari_version): kept too.
         $recPath = P @($cfg, 'hikari-installed.txt')
@@ -1474,6 +1476,16 @@ Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-updat
         try { [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101100') }
         finally { Set-HikariLanguage 'en' }
         Assert-True (@($infos | Where-Object { $_ -ceq ('script-opts/hikari-skip.conf sustituido: lo escribi' + [char]0xF3 + ' hikari 0.13.0, que lo sustitu' + [char]0xED + 'a en cada actualizaci' + [char]0xF3 + 'n. A partir de ahora se conserva.') }).Count -eq 1) 'said in Spanish'
+        # Without -Verbose the notice shows too, and no line per file.
+        & $setVersion '0.13.0'
+        $infos.Clear()
+        $verbose = $script:HikariVerbose
+        $script:HikariVerbose = $false
+        function Write-HikariUi { param([object[]]$Pieces) $infos.Add([string]($Pieces -join '')) }
+        try { $backup = Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101200' }
+        finally { $script:HikariVerbose = $verbose; Remove-Item Function:\Write-HikariUi }
+        Assert-True (@($infos | Where-Object { $_ -like ('*Replaced this once, coming from hikari 0.13.0: hikari-skip.conf, hikari-title.conf, hikari-update.conf.*' + $backup) }).Count -eq 1) 'the notice shows without -Verbose'
+        Assert-True (@($infos | Where-Object { $_ -like '*replaced: hikari*' }).Count -eq 0) 'the line per file only with -Verbose'
     }
     finally { Remove-Item Function:\Write-HikariInfo }
 }
