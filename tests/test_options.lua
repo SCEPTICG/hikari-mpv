@@ -149,9 +149,11 @@ end)
 
 test("mpv's reader gets the same table, name and function, so changes at run time work", function()
 	local fn = function() end
-	local _, _, given = read('on = no\n', nil, fn)
+	local _, _, given = read('on=no\n', nil, fn)
 	eq(given.id, 'hikari-x')
 	eq(given.on_update, fn)
+	_, _, given = read('on = no\n', nil, fn)
+	eq(given.on_update, nil, 'with a line mpv cannot use, the module watches the changes')
 end)
 
 test('a change at run time wins over the last line, and taken back that line counts again', function()
@@ -159,7 +161,7 @@ test('a change at run time wins over the last line, and taken back that line cou
 	local opts = read('on=yes\non = no\ntext=a\ntext = b\n', nil, function(list) calls[#calls + 1] = list end)
 	eq(opts.on, false)
 	local observers = mock.observers['options/script-opts']
-	eq(#observers, 1, 'our observer (mpv has its own)')
+	eq(#observers, 1, 'one observer, ours')
 	local function change(script_opts) observers[1]('options/script-opts', script_opts) end
 	change({})
 	eq(#calls, 0, 'the first call changes nothing')
@@ -174,6 +176,14 @@ test('a change at run time wins over the last line, and taken back that line cou
 	eq(opts.text, ' c ', 'to the letter, as mpv')
 	change({})
 	eq(opts.text, 'b')
+	change({['hikari-x-number'] = '7'})
+	eq(opts.number, 7, 'an option with no line in the file too')
+	-- The script's own change (a choice in its menu) stays after one of another script.
+	local count = #calls
+	opts.text = 'chosen'
+	change({['hikari-x-number'] = '7', ['other-thing'] = '1'})
+	eq(opts.text, 'chosen')
+	eq(#calls, count, 'and nothing is called')
 	read('on=no\n', nil, function() end)
 	eq(mock.observers['options/script-opts'], nil, 'nothing to watch without lines with spaces')
 end)

@@ -17,8 +17,11 @@
 --   mpv does with its own. The files come with `enabled=yes`, and an
 --   `enabled = no` added below it has to turn the script off. mpv's reader has
 --   taken the line without spaces by then, so the value is set again after it,
---   unless script-opts has the option; and the same at each change at run time,
---   as mpv compares those with the value of its own line.
+--   unless script-opts has the option.
+-- - Changes at run time: mpv's observer starts from the lines mpv could read, so
+--   with a line it could not, ours takes its place, with the same rules: an
+--   option is only touched when what the file and script-opts say of it changes,
+--   never for a change the script made itself (a choice in a menu).
 -- - mpv's own warning for the line ("unknown key ..., ignoring") cannot be
 --   avoided; a line of ours after it says that it was read, only when its value
 --   is the one that counts.
@@ -57,6 +60,7 @@ local function parse(opts, line)
 	local value = convert(default, right)
 	if value == nil then return nil end
 	local spaces = left ~= key or (type(default) == 'boolean' and right ~= 'yes' and right ~= 'no')
+	if not spaces and type(default) == 'string' then value = right end
 	return key, value, spaces
 end
 
@@ -77,45 +81,51 @@ function M.read_options(opts, id, on_update)
 	local name = 'script-opts/' .. id .. '.conf'
 	local path = mp.find_config_file(name)
 	local file = path and io.open(path, 'r')
-	-- The options whose last line has spaces: name -> {value, line number}.
-	local last = {}
+	-- What the file says of each option, or else its default.
+	local base = {}
+	for key, value in pairs(opts) do base[key] = value end
+	-- The options whose last line has spaces: name -> line number.
+	local spaced = {}
 	if file then
 		local number = 0
 		for line in file:lines() do
 			number = number + 1
 			local key, value, spaces = parse(opts, line)
-			if key then last[key] = spaces and {value = value, number = number} or nil end
+			if key then
+				base[key] = value
+				spaced[key] = spaces and number or nil
+			end
 		end
 		file:close()
 	end
-	for key, found in pairs(last) do opts[key] = found.value end
-	require('mp.options').read_options(opts, id, on_update)
-	if next(last) == nil then return end
+	if next(spaced) == nil then return require('mp.options').read_options(opts, id, on_update) end
 
-	-- Sets what each of those options has to be: script-opts, or else its last
-	-- line. Returns the ones that changed and the ones that come from the file.
-	local function settle(script_opts)
-		local changed, used = {}, {}
-		for key, found in pairs(last) do
-			local value
-			if type(script_opts) == 'table' then value = given(found.value, script_opts[id .. '-' .. key]) end
-			if value == nil then
-				value = found.value
-				used[#used + 1] = {key = key, number = found.number}
-			end
-			if opts[key] ~= value then
-				opts[key] = value
-				changed[key] = true
-			end
-		end
-		return changed, used
+	for key in pairs(spaced) do opts[key] = base[key] end
+	require('mp.options').read_options(opts, id)
+	local function from_script_opts(script_opts, key)
+		if type(script_opts) ~= 'table' then return nil end
+		return given(base[key], script_opts[id .. '-' .. key])
 	end
-
-	local _, used = settle(mp.get_property_native('options/script-opts'))
-	-- After mpv's own observer, which was added first.
+	local script_opts = mp.get_property_native('options/script-opts')
+	local used = {}
+	for key, number in pairs(spaced) do
+		if from_script_opts(script_opts, key) == nil then
+			opts[key] = base[key]
+			used[#used + 1] = {key = key, number = number}
+		end
+	end
 	if on_update then
-		mp.observe_property('options/script-opts', 'native', function(_, script_opts)
-			local changed = settle(script_opts)
+		local known = {}
+		for key in pairs(base) do known[key] = opts[key] end
+		mp.observe_property('options/script-opts', 'native', function(_, now)
+			local changed = {}
+			for key in pairs(base) do
+				local value = from_script_opts(now, key)
+				if value == nil then value = base[key] end
+				if known[key] ~= value then
+					known[key], opts[key], changed[key] = value, value, true
+				end
+			end
 			if next(changed) ~= nil then on_update(changed) end
 		end)
 	end
