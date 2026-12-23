@@ -91,8 +91,6 @@ Options go after `bash -s --`, as above. In a terminal the installer shows a sho
 
 To check it before running it, download `hikari.sh` and `SHA256SUMS` from the [release page](https://github.com/SCEPTICG/hikari-mpv/releases/latest), compare `shasum -a 256 hikari.sh` (`sha256sum hikari.sh` on Linux) with the line for `hikari.sh` in `SHA256SUMS`, and run `bash hikari.sh` (the options above work after it). The same caveat as for `hikari.ps1` applies (see [Checking the installer first](../install/windows.md#checking-the-installer-first)). From a copy of this repository, `bash install/hikari.sh` installs the hikari files of that copy.
 
-<!-- Debian package: the first release with it is 0.16.0. Take this comment out once that release is out.
-
 ## Debian and Ubuntu package
 
 For Debian, Ubuntu and the distributions based on them, each release from 0.16.0 on also has a package, `hikari-mpv.deb`. Download it:
@@ -127,7 +125,6 @@ To **remove** hikari, take it out of your mpv folder first, then remove the pack
 hikari --uninstall
 sudo apt remove hikari-mpv
 ```
--->
 
 <!-- Arch Linux (AUR): not published yet. Take this comment out once hikari-mpv is on the AUR.
 
