@@ -432,7 +432,7 @@ for v in 0.13.0 0.13.0+dev.abc1234 v0.9.1 preview-abc1234; do
         check "confs since $v: the backup holds the old hikari-$n.conf" same "$tmp/old-$n.conf" "$b/script-opts/hikari-$n.conf"
     done
     check "confs since $v: said once which and where the old ones are" \
-        test "$(printf '%s\n' "$out" | grep -cF "Replaced this once, coming from hikari $v: hikari-skip.conf, hikari-title.conf, hikari-update.conf. From now on updates keep them. Your old ones are in $b")" = 1
+        test "$(count_of "$out" "Replaced this once, coming from hikari $v: hikari-skip.conf, hikari-title.conf, hikari-update.conf. From now on updates keep them. Your old ones are in $b")" = 1
     for n in resume screenshots; do
         check "confs since $v: your hikari-$n.conf kept" same "$tmp/old-$n.conf" "$cfg/script-opts/hikari-$n.conf"
     done
