@@ -154,6 +154,30 @@ test("mpv's reader gets the same table, name and function, so changes at run tim
 	eq(given.on_update, fn)
 end)
 
+test('a change at run time wins over the last line, and taken back that line counts again', function()
+	local calls = {}
+	local opts = read('on=yes\non = no\ntext=a\ntext = b\n', nil, function(list) calls[#calls + 1] = list end)
+	eq(opts.on, false)
+	local observers = mock.observers['options/script-opts']
+	eq(#observers, 1, 'our observer (mpv has its own)')
+	local function change(script_opts) observers[1]('options/script-opts', script_opts) end
+	change({})
+	eq(#calls, 0, 'the first call changes nothing')
+	change({['hikari-x-on'] = 'yes'})
+	eq(opts.on, true)
+	eq(#calls, 1)
+	eq(calls[1].on, true)
+	eq(calls[1].text, nil, 'only what changed')
+	change({['hikari-x-on'] = 'maybe'})
+	eq(opts.on, false, 'a value mpv does not take is none')
+	change({['hikari-x-text'] = ' c '})
+	eq(opts.text, ' c ', 'to the letter, as mpv')
+	change({})
+	eq(opts.text, 'b')
+	read('on=no\n', nil, function() end)
+	eq(mock.observers['options/script-opts'], nil, 'nothing to watch without lines with spaces')
+end)
+
 test('every script with options reads them through the module', function()
 	for _, name in ipairs({'media-language', 'palettes', 'resume', 'screenshots', 'skip', 'speed', 'sublines',
 		'subs', 'title', 'update', 'upscale'}) do

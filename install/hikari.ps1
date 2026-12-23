@@ -4406,6 +4406,9 @@ function Install-HikariTarget {
     $config = Get-HikariFullPath $Candidate.ConfigDir
     Write-HikariDetail ''
     Write-HikariDetail (T 'installing_to' @($config))
+    # As administrator the backup skips a linked script-opts, and the .conf files
+    # replaced in it would be lost: stop before anything changes.
+    Assert-HikariNoLink -Path (Join-HikariPath $config @('script-opts', 'uosc.conf')) -Root $config
 
     # a. Backup (only when there is something to back up). The one made when
     # hikari was never installed here (no record, no earlier backup marked as

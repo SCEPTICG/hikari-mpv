@@ -1511,11 +1511,17 @@ Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-updat
             New-Item -ItemType SymbolicLink -Path $linked -Target $real | Out-Null
             $elevated = $script:HikariElevated
             $script:HikariElevated = $true
-            $failed = $false
+            $skipLua = P @($cfg, 'scripts', 'hikari-skip.lua')
+            $title = P @($outside, 'hikari-title.conf')
+            Set-TestFile $skipLua 'old'
+            Set-TestFile $title "enabled=no`n"
+            $message = ''
             try { [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101400') }
-            catch { $failed = $true }
+            catch { $message = $_.Exception.Message }
             finally { $script:HikariElevated = $elevated }
-            Assert-True $failed 'as administrator it stops at a linked script-opts'
+            Assert-True ($message -like ('*' + $opts + ' is a link*')) 'as administrator it stops at a linked script-opts'
+            Assert-Equal (Get-TestText $title) "enabled=no`n" 'a plain conf in it is as it was'
+            Assert-Equal (Get-TestText $skipLua) 'old' 'and it stopped before anything changed'
             Assert-True (Test-HikariLink (Get-Item -LiteralPath (P @($outside, 'hikari-skip.conf')) -Force)) 'and the link in it is still there'
             Assert-Equal (Get-TestText $real) "openings=no`n" 'and so is the linked file'
         }

@@ -17,7 +17,8 @@
 --   mpv does with its own. The files come with `enabled=yes`, and an
 --   `enabled = no` added below it has to turn the script off. mpv's reader has
 --   taken the line without spaces by then, so the value is set again after it,
---   unless script-opts has the option.
+--   unless script-opts has the option; and the same at each change at run time,
+--   as mpv compares those with the value of its own line.
 -- - mpv's own warning for the line ("unknown key ..., ignoring") cannot be
 --   avoided; a line of ours after it says that it was read, only when its value
 --   is the one that counts.
@@ -59,6 +60,19 @@ local function parse(opts, line)
 	return key, value, spaces
 end
 
+-- The value script-opts gives to an option, with mpv's own rules (to the
+-- letter), or nil when it gives none that mpv takes.
+local function given(default, text)
+	if type(text) ~= 'string' then return nil end
+	if type(default) == 'boolean' then
+		if text == 'yes' then return true end
+		if text == 'no' then return false end
+		return nil
+	end
+	if type(default) == 'number' then return tonumber(text) end
+	return text
+end
+
 function M.read_options(opts, id, on_update)
 	local name = 'script-opts/' .. id .. '.conf'
 	local path = mp.find_config_file(name)
@@ -76,13 +90,34 @@ function M.read_options(opts, id, on_update)
 	end
 	for key, found in pairs(last) do opts[key] = found.value end
 	require('mp.options').read_options(opts, id, on_update)
-	local script_opts = mp.get_property_native('options/script-opts')
-	local used = {}
-	for key, found in pairs(last) do
-		if type(script_opts) ~= 'table' or script_opts[id .. '-' .. key] == nil then
-			opts[key] = found.value
-			used[#used + 1] = {key = key, number = found.number}
+	if next(last) == nil then return end
+
+	-- Sets what each of those options has to be: script-opts, or else its last
+	-- line. Returns the ones that changed and the ones that come from the file.
+	local function settle(script_opts)
+		local changed, used = {}, {}
+		for key, found in pairs(last) do
+			local value
+			if type(script_opts) == 'table' then value = given(found.value, script_opts[id .. '-' .. key]) end
+			if value == nil then
+				value = found.value
+				used[#used + 1] = {key = key, number = found.number}
+			end
+			if opts[key] ~= value then
+				opts[key] = value
+				changed[key] = true
+			end
 		end
+		return changed, used
+	end
+
+	local _, used = settle(mp.get_property_native('options/script-opts'))
+	-- After mpv's own observer, which was added first.
+	if on_update then
+		mp.observe_property('options/script-opts', 'native', function(_, script_opts)
+			local changed = settle(script_opts)
+			if next(changed) ~= nil then on_update(changed) end
+		end)
 	end
 	table.sort(used, function(a, b) return a.number < b.number end)
 	for _, line in ipairs(used) do
