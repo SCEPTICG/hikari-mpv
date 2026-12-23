@@ -1,6 +1,6 @@
 ---
 title: "What's new in hikari"
-description: "The new features of each hikari version, newest first: subtitle search, Anime4K on battery, automatic skip of openings and endings, suji, continue watching, AniSkip, your language and more."
+description: "The new features of each hikari version, newest first: Windows and macOS installers, subtitle search, Anime4K on battery, automatic skip of openings and endings, suji, continue watching, AniSkip, your language and more."
 ---
 
 # What's new
@@ -8,6 +8,17 @@ description: "The new features of each hikari version, newest first: subtitle se
 The new features of each hikari version, newest first. Smaller versions in between (0.11.1, 0.11.2...) fix things and are listed with their notes on [GitHub releases](https://github.com/SCEPTICG/hikari-mpv/releases).
 
 To update, run the same command you installed with (see [Windows](install/windows.md) or [macOS and Linux](install/macos-linux.md)): your choices are kept. hikari tells you when a new version is out (see [Update check](features/update-check.md)).
+
+## 0.16: installers for Windows and macOS, and a Debian package
+
+*December 2026*
+
+- **Windows installer.** `hikari-setup-0.16.0.exe` puts mpv and hikari on your computer in one go, with no administrator rights, and *Update now* in hikari's update menu (`Alt+u`) brings the next versions. See [Windows installer](install/windows.md#windows-installer).
+- **macOS installer.** A `.pkg` that installs hikari with a few clicks, and mpv too if your Mac has none. For macOS 15 or later. See [macOS installer](install/macos-linux.md#macos-installer).
+- **Debian and Ubuntu package.** `hikari-mpv.deb`, installed with `apt`. See [Debian and Ubuntu package](install/macos-linux.md#debian-and-ubuntu-package).
+- **Video settings for anime.** Hardware decoding, soft debanding and subtitle files found in a `subs` folder, in a file of their own. What your `mpv.conf` already sets stays as you have it. See [Video and subtitle settings](features/video.md).
+- **suji 0.10.** hikari's messages show on suji's cards, with one when you take a screenshot, and the language menu has a flag for each language. The skip button also works with suji on mpv older than 0.40, such as the one in Ubuntu 24.04. See [Compatibility](compatibility.md#hikari-with-suji).
+- **Settings files, easier to get right.** Spaces around the `=` in the `hikari-*.conf` files of `script-opts` now work, and when an update has to replace one of them, the installer names it and says where your old one is.
 
 ## 0.15: search the subtitles, and lighter upscaling on battery
 

@@ -29,7 +29,4 @@ script-opts-append=hikari-update-enabled=no
 Installed from the AUR package `hikari-mpv` (Arch Linux), the menu has **Update with the package manager** instead of *Copy the update command*: it shows on screen how to update, first the package with your AUR helper (`yay -Syu` or `paru`), then `hikari` in a terminal to bring the new version to your mpv folder. The check itself is the same. The package may reach the AUR a little after the release is out on GitHub.
 -->
 
-<!-- Debian package: the first release with it is 0.16.0. Take this comment out once that release is out (as in install/macos-linux.md).
-
 Installed from the Debian package `hikari-mpv.deb` (Debian, Ubuntu), the menu has **Update with the new .deb package** instead of *Copy the update command*: it shows on screen how to update, first the package, with the new `.deb` from the release page, then `hikari` in a terminal to bring the new version to your mpv folder. The check itself is the same, and nothing is downloaded for you.
--->
