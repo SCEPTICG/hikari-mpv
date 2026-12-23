@@ -111,7 +111,6 @@
 
 local msg = require('mp.msg')
 local utils = require('mp.utils')
-local options = require('mp.options')
 
 -- hikari's modules in ~~/script-modules. Single-file scripts get no mpv folder
 -- in package.path, so the folder is added for each require and taken out again
@@ -137,6 +136,10 @@ local function load_module(name, optional)
 	end
 	return module
 end
+
+-- Options: ~~/script-modules/hikari-options.lua (mpv's reader, which also takes
+-- spaces around the `=`). Without it, mpv's own.
+local options = load_module('hikari-options', true) or require('mp.options')
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')

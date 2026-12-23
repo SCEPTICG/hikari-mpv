@@ -1638,6 +1638,7 @@ test('automatic skip: a broken or hand-edited state file is ignored without an e
 	assert(os.execute('mkdir -p "' .. path .. '"'))
 	eq(load().auto_mode(), 'no', 'a folder')
 	os.execute('rm -rf "' .. path .. '"')
+	eq(load({[AUTO] = ' all '}).opts.auto_skip, 'all', 'spaces around the word')
 	-- Unknown values from the options or a message: ignored.
 	local s = load({[AUTO] = 'yes'})
 	eq(s.opts.auto_skip, 'no', 'invalid option')

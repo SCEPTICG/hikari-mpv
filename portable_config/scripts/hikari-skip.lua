@@ -247,7 +247,6 @@
 -- Options (script-opts/hikari-skip.conf): see that file.
 
 local msg = require('mp.msg')
-local options = require('mp.options')
 local utils = require('mp.utils')
 
 -- hikari's modules in ~~/script-modules. Single-file scripts get no mpv folder
@@ -274,6 +273,10 @@ local function load_module(name, optional)
 	end
 	return module
 end
+
+-- Options: ~~/script-modules/hikari-options.lua (mpv's reader, which also takes
+-- spaces around the `=`). Without it, mpv's own.
+local options = load_module('hikari-options', true) or require('mp.options')
 
 -- Texts in the chosen language: ~~/script-modules/hikari-i18n.lua.
 local i18n = load_module('hikari-i18n')
@@ -416,8 +419,10 @@ opts.font_size = clamp(opts.font_size, 1, 200, 18)
 opts.scale = clamp(opts.scale, 0.1, 10, 1)
 opts.scale_fullscreen = clamp(opts.scale_fullscreen, 0.1, 10, 1.3)
 opts.opacity = clamp(opts.opacity, 0, 1, 0.85)
-if type(opts.auto_skip) ~= 'string' or not AUTO_KINDS[opts.auto_skip] then
-	msg.warn('Ignoring auto_skip=' .. (tostring(opts.auto_skip):sub(1, 64):gsub('%c', '?'))
+-- One word: a space the user left before or after it is no part of it.
+opts.auto_skip = tostring(opts.auto_skip):match('^%s*(.-)%s*$')
+if not AUTO_KINDS[opts.auto_skip] then
+	msg.warn('Ignoring auto_skip=' .. (opts.auto_skip:sub(1, 64):gsub('%c', '?'))
 		.. ': it takes no, openings, endings or all')
 	opts.auto_skip = 'no'
 end

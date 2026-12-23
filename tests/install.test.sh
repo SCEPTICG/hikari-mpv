@@ -431,6 +431,8 @@ for v in 0.13.0 0.13.0+dev.abc1234 v0.9.1 preview-abc1234; do
             has "$out" "script-opts/hikari-$n.conf replaced: hikari $v wrote it and replaced it on every update. From now on it is kept."
         check "confs since $v: the backup holds the old hikari-$n.conf" same "$tmp/old-$n.conf" "$b/script-opts/hikari-$n.conf"
     done
+    check "confs since $v: said once which and where the old ones are" \
+        test "$(count_of "$out" "Replaced this once, coming from hikari $v: hikari-skip.conf, hikari-title.conf, hikari-update.conf. From now on updates keep them. Your old ones are in $b")" = 1
     for n in resume screenshots; do
         check "confs since $v: your hikari-$n.conf kept" same "$tmp/old-$n.conf" "$cfg/script-opts/hikari-$n.conf"
     done
@@ -445,6 +447,7 @@ for v in 0.14.0 0.14.0+dev.abc1234 1.0.0 dev 0.13; do
     for n in skip title update resume screenshots; do same "$tmp/old-$n.conf" "$cfg/script-opts/hikari-$n.conf" || all_kept=false; done
     check "confs since $v: every conf kept" $all_kept
     check "confs since $v: nothing said replaced" hasnt "$out" 'replaced: hikari'
+    check "confs since $v: no notice of replaced files" hasnt "$out" 'Replaced this once'
 done
 # A record cut short (no hikari_version): kept too.
 old_confs 0.13.0
@@ -457,6 +460,17 @@ old_confs 0.13.0
 HIKARI_LANG=es run "$h" --yes --verbose --anime4k no
 check 'confs since: said in Spanish' \
     has "$out" 'script-opts/hikari-skip.conf sustituido: lo escribió hikari 0.13.0, que lo sustituía en cada actualización. A partir de ahora se conserva.'
+# Without --verbose too, in both languages: only the notice, not a line per file.
+old_confs 0.13.0
+backups_before=$(ls -d "$h"/.config/mpv-respaldo-hikari-* 2>/dev/null | sort)
+run "$h" --yes --anime4k no
+check 'confs since: the notice shows without --verbose' \
+    has "$out" "Replaced this once, coming from hikari 0.13.0: hikari-skip.conf, hikari-title.conf, hikari-update.conf. From now on updates keep them. Your old ones are in $(new_backup)"
+check 'confs since: the line per file only with --verbose' hasnt "$out" 'replaced: hikari'
+old_confs 0.13.0
+HIKARI_LANG=es run "$h" --yes --anime4k no
+check 'confs since: the notice in Spanish' \
+    has "$out" 'Sustituidos por esta vez, al venir de hikari 0.13.0: hikari-skip.conf, hikari-title.conf, hikari-update.conf. A partir de ahora se conservan. Los tuyos de antes están en '
 
 # --- uninstall: byte for byte -------------------------------------------------
 
