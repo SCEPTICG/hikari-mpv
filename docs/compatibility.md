@@ -12,7 +12,7 @@ The installer always downloads these exact versions and checks each one against 
 | Component | Version |
 | --- | --- |
 | [uosc](https://github.com/tomasklaen/uosc) | 5.13.0 |
-| [suji](https://github.com/SCEPTICG/suji) (instead of uosc) | 0.9.0 |
+| [suji](https://github.com/SCEPTICG/suji) (instead of uosc) | 0.10.0 |
 | [thumbfast](https://github.com/po5/thumbfast) | commit `330d25f` |
 | [Anime4K](https://github.com/bloc97/Anime4K) (optional) | 4.0.1 |
 
@@ -46,7 +46,7 @@ What only uosc gives you: the buttons of the controls bar (they are uosc's), uos
 
 [suji](https://github.com/SCEPTICG/suji) is hikari's own interface for mpv, a controls bar written from scratch. It is younger than uosc and still changes from one version to the next, so uosc stays the recommended one.
 
-The installer asks which one you want (*Interface*: *uosc (recommended)* or *suji*), or takes `--interface suji` (`-Interface suji` on Windows). With suji it installs suji 0.9.0 into `scripts/suji` instead of uosc, checked against its SHA256 like everything else, plus `script-opts/suji.conf` with hikari's buttons in suji's row, followed by suji's picture-in-picture button; thumbfast is installed as well. Only one of the two is in place at a time: the one hikari installed before is set aside in `scripts-desactivados`, never deleted, and comes back if you choose it again. See [How the installer works](install/windows.md#how-the-installer-works).
+The installer asks which one you want (*Interface*: *uosc (recommended)* or *suji*), or takes `--interface suji` (`-Interface suji` on Windows). With suji it installs suji 0.10.0 into `scripts/suji` instead of uosc, checked against its SHA256 like everything else, plus `script-opts/suji.conf` with hikari's buttons in suji's row, followed by suji's picture-in-picture button; thumbfast is installed as well. Only one of the two is in place at a time: the one hikari installed before is set aside in `scripts-desactivados`, never deleted, and comes back if you choose it again. See [How the installer works](install/windows.md#how-the-installer-works).
 
 With suji, hikari finds it and uses it:
 
@@ -54,9 +54,10 @@ With suji, hikari finds it and uses it:
 - The skip button sits just above suji's row of controls, wherever suji says that row ends, instead of at `margin_bottom` in `hikari-skip.conf`. With suji 0.3.0 or newer, suji draws the skip button itself, with its own look.
 - With suji 0.7.0 or newer, the tidy title of an episode goes to suji in its parts: suji shows the series above the episode (`T1 E05`) and its name, when the file has one. Films and other titles stay on one line.
 - A palette only changes suji's accent colour (the colour of its progress bar) to the palette's main colour, and saves it with the rest. The palette menu says so in its first line.
-- With suji 0.9.0 or newer, hikari's short messages show on suji's cards at the top of the window, with a green, amber or red stripe for what is done, warnings and errors. What does not fit on a card (an address or a command on a line of its own) stays in mpv's own text at the top left, and so does everything in picture in picture and with `messages=no`.
+- With suji 0.10.0 or newer, hikari's short messages show on suji's cards at the top of the window, with a green, amber or red stripe for what is done, warnings and errors. What you have to read whole (an address, a command, the steps to update a package) stays in mpv's own text at the top left, as a card could cut it, and so does everything in picture in picture, with `messages=no` and with an older suji.
+- With suji 0.10.0 or newer, the language menu (`Alt+l`) has a small flag before each language, except 中文（香港）, which suji has none for.
 
-suji 0.9.0 also shows its own cards instead of mpv's messages (volume, speed, tracks...). While it does, mpv no longer says that it took a screenshot, so hikari does, on a card, for mpv's screenshot keys (see [Keys, and the message](features/screenshots.md#keys-and-the-message)). `messages=no` brings mpv's messages back. Updating hikari replaces `suji.conf`, so set suji's options in your `mpv.conf`: `script-opts-append=suji-messages=no`, or `suji-track_flags=no` (no flags in the track menus), `suji-message_duration=3` (seconds), `suji-reverse_volume_wheel=yes` (macOS natural scrolling).
+suji also shows its own cards instead of mpv's messages (volume, speed, tracks...). While it does, mpv no longer says that it took a screenshot, so hikari does, for mpv's screenshot keys (see [Keys, and the message](features/screenshots.md#keys-and-the-message)). `messages=no` brings mpv's messages back. Updating hikari replaces `suji.conf`, so set suji's options in your `mpv.conf`: `script-opts-append=suji-messages=no`, or `suji-track_flags=no` (no flags in the track and language menus), `suji-message_duration=3` (seconds), `suji-reverse_volume_wheel=yes` (macOS natural scrolling).
 
 What suji does not do yet: the palettes do not colour the rest of the bar. Thumbnails over the timeline work as with uosc, through thumbfast (`thumbnails=no` in `suji.conf` turns them off). When uosc and suji are both loaded and turned on, hikari uses suji and its bar; better keep only one of them, as the installer does.
 

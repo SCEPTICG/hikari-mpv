@@ -25,9 +25,10 @@
 -- under --screenshot-dir, checked on mpv 0.40): nothing to create here.
 --
 -- mpv's screenshot keys (s, S and Ctrl+s) also go through here, only to say on
--- a card of suji's that the screenshot was saved: suji 0.9.0 sets osd-level=0,
--- which silences mpv's own "Screenshot: ...", and mpv tells no script that it
--- took one. Without suji's cards they do what they do in mpv, message included.
+-- a card of suji's that the screenshot was saved: suji sets osd-level=0 (0.9.0
+-- and newer), which silences mpv's own "Screenshot: ...", and mpv tells no
+-- script that it took one. Otherwise they do what they do in mpv, message
+-- included.
 -- As commands, for other keys or a button:
 --   script-binding hikari_screenshots/screenshot         (or
 --   screenshot-video, screenshot-window)
@@ -79,18 +80,19 @@
 --   input.conf wins, and only mpv's own defaults give way. With
 --   input-builtin-bindings=no those are off, and so are these; the commands
 --   stay. mpv's screenshot of every frame (each-frame) is left alone.
--- - A card only when suji can show one and osd-level is 0. At any other level
---   (messages=no, or the O key) mpv's own message is on screen. In picture in
---   picture there is neither: suji shows no cards there and mpv is silent.
---   With an osd-level=0 of the user's the card still shows, as hikari's other
+-- - A message of hikari's only when suji is on and osd-level is 0. At any
+--   other level (messages=no, or the O key) mpv's own is on screen. It is a
+--   card, or text on the OSD where suji shows none (hikari-notice): in picture
+--   in picture, so that a screenshot that fails is seen there too.
+--   With an osd-level=0 of the user's it still shows, as hikari's other
 --   messages do, unless script-opts has suji-messages=no. A messages=no in
 --   suji.conf is not seen then, and the text goes to the OSD: read_options
 --   would warn about every other option of suji.
 -- - The command is asynchronous (writing a large PNG takes a while), and the
 --   card comes once no screenshot is on its way, so that it is in none. Only
 --   `window` takes what is drawn over the video: with the last card still on
---   screen, that one waits CARD_GONE seconds for it to go. Of several at
---   once, one card: the last one's, or the error when any of them failed.
+--   screen, that one takes it away first and waits for it to go. Of several
+--   at once, one card: the last one's, or the error when any of them failed.
 -- - The card names the file, never its folder. A template of the user's can put
 --   the address of a stream in the name (%f, %{path}...), token included, or
 --   the whole path of a file (%{path}): a name made with a property (%{...}),
@@ -130,7 +132,7 @@ local release = load_module('hikari-release')
 -- mpv:// links, to tell a stream from a file.
 local links = load_module('hikari-links', true)
 
--- Messages: ~~/script-modules/hikari-notice.lua (only suji's cards here).
+-- Messages: ~~/script-modules/hikari-notice.lua (suji's cards, or mpv's OSD).
 -- Without it, the screenshot keys are left to mpv.
 local notice = load_module('hikari-notice', true)
 
@@ -154,11 +156,6 @@ local KEYS = {
 	{key = 'Ctrl+s', name = 'screenshot-window', mode = 'window'},
 }
 local CARD_SECONDS = 2
--- Seconds a card cut short takes to go, fade included.
-local CARD_GONE = 0.3
--- Longest file name on a card, in bytes: with the text before it, within the
--- 120 characters of a card in every language.
-local MAX_CARD_NAME = 97
 
 local opts = {
 	enabled = true,
@@ -390,17 +387,8 @@ end
 
 -- Cards -----------------------------------------------------------------------
 
--- Screenshots on their way, whether one of them failed, the last card and when
--- it goes.
+-- Screenshots on their way, and whether one of them failed.
 local running, failed = 0, false
-local card
-local card_until = 0
-
-local function show_card(text, kind, seconds)
-	card = {text = text, kind = kind}
-	card_until = mp.get_time() + seconds
-	notice.show(text, seconds, kind)
-end
 
 -- Whether the name of a screenshot taken now can be shown (see Decisions).
 local function name_is_safe()
@@ -419,9 +407,7 @@ end
 local function card_name(file)
 	if type(file) ~= 'string' then return nil end
 	local name = release.sanitize(file:match('[^/\\]*$'))
-	if name == '' then return nil end
-	local cut = cut_utf8(name, MAX_CARD_NAME)
-	return cut == name and name or cut .. '…'
+	return name ~= '' and name or nil
 end
 
 local function capture(mode)
@@ -437,35 +423,30 @@ local function capture(mode)
 			text, kind = i18n.t('screenshot_saved') .. (name and ' · ' .. name or ''), 'success'
 		end
 		failed = false
-		show_card(text, kind, CARD_SECONDS)
+		notice.show(text, CARD_SECONDS, kind)
 	end)
 end
 
--- Whether the card is hikari's to show (see Decisions).
-local function use_card()
+-- Whether the message is hikari's to show (see Decisions).
+local function own_message()
 	local script_opts = mp.get_property_native('options/script-opts') or {}
-	return notice.cards() and mp.get_property_number('osd-level') == 0 and script_opts['suji-messages'] ~= 'no'
+	return mp.get_property_native('user-data/suji/enabled') == true and mp.get_property_number('osd-level') == 0
+		and script_opts['suji-messages'] ~= 'no'
 end
 
 local function take(mode)
-	if not use_card() then
+	if not own_message() then
 		-- As from mpv's own key, with its message.
 		mp.command_native_async({name = 'screenshot', flags = mode, _flags = {'osd-auto'}}, function() end)
 		return
 	end
 	running = running + 1
-	local now = mp.get_time()
-	if mode == 'window' and card_until > now then
-		-- suji has no message to take a card away: the same one, ending at once.
-		-- If another card has replaced it since, this one shows again for a moment.
-		if card then
-			notice.show(card.text, 0.1, card.kind)
-			card, card_until = nil, now + CARD_GONE
-		end
-		mp.add_timeout(card_until - now, function() capture(mode) end)
-		return
+	local wait = mode == 'window' and notice.clear() or 0
+	if wait > 0 then
+		mp.add_timeout(wait, function() capture(mode) end)
+	else
+		capture(mode)
 	end
-	capture(mode)
 end
 
 if opts.enabled then

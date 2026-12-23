@@ -59,7 +59,8 @@
 --     until the delay stops moving, and always puts both back (pcall).
 --     sub-text joins every line on screen: a sign still up while the next
 --     line starts would be repeated in it, so rows already in the step before
---     are left out (see new_rows).
+--     are left out (see new_rows). suji would show a card for each of those
+--     changes: it is asked for none meanwhile (hush).
 -- - Times: every source gives the line's own time, without the subtitle delay
 --   (sub-start does, checked; sub-lines is taken the same way, unverified on
 --   0.42; ffmpeg reads the file). The current sub-delay is added when the
@@ -139,6 +140,8 @@ local SEEK_MARGIN = 0.5
 local FAR_AWAY = 1e7
 -- Below this, two delays or times are the same.
 local EPSILON = 1e-4
+-- Seconds between two suji-quiet (see hush).
+local HUSH_EVERY = 0.5
 -- Seconds ffmpeg gets to read a file (a big one on a slow NAS).
 local FFMPEG_TIMEOUT = 120
 -- Bytes of ffmpeg's output kept: far more than the SRT of any episode (a
@@ -426,6 +429,18 @@ local function lines_from_property()
 	return lines
 end
 
+-- No cards of suji's (0.10.0 or newer; an older one ignores it) about the
+-- changes of the walk. suji-quiet lasts 1 s, so it is sent again while a long
+-- walk goes on, and it ends by itself: mpv tells suji of the last change a
+-- moment after the walk.
+local hushed
+local function hush()
+	local now = mp.get_time()
+	if hushed and now - hushed < HUSH_EVERY then return end
+	hushed = now
+	if menu.suji() then mp.commandv('script-message-to', 'suji', 'suji-quiet') end
+end
+
 -- The walk with sub-step (see the header). Leaves sub-delay and
 -- sub-visibility changed: lines_by_stepping puts them back.
 local function walk()
@@ -437,6 +452,7 @@ local function walk()
 	local last_delay, last_start, previous = pos + FAR_AWAY, -math.huge, nil
 	-- One more step than rows, to see the walk end on its own.
 	for _ = 1, MAX_LINES + 1 do
+		hush()
 		if not mp.command('no-osd sub-step 1') then break end
 		local now = mp.get_property_number('sub-delay')
 		-- No later line: sub-step left the delay where it was (or, while the
@@ -463,6 +479,7 @@ end
 local function lines_by_stepping()
 	local delay = mp.get_property_native('sub-delay')
 	local visibility = mp.get_property_native('sub-visibility')
+	hush()
 	local ok, result = pcall(walk)
 	mp.set_property_native('sub-delay', type(delay) == 'number' and delay or 0)
 	if visibility ~= nil then mp.set_property_native('sub-visibility', visibility) end

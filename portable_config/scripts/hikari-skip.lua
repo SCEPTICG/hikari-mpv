@@ -206,7 +206,7 @@
 --   shows there as usual. A short OSD message ("Opening skipped") says what
 --   happened: mpv's OSD text, top left, for 2 s, takes no clicks and covers
 --   nothing of the button, unlike a second button or a box of our own (with
---   suji 0.9.0 or newer, a card of suji's, script-modules/hikari-notice.lua).
+--   suji 0.10.0 or newer, a card of suji's, script-modules/hikari-notice.lua).
 -- - The mode is picked in a menu (the `open-menu` binding, Alt+S in
 --   input.conf; uosc's, suji's or mpv's selector, script-modules/hikari-menu.lua)
 --   with the four modes and the current one marked, an OSD message saying the
@@ -332,7 +332,7 @@ local STATE_PATH = '~~/hikari-skip.txt'
 local MAX_STATE = 4096
 -- How long "‹ Watch opening" stays after a skip.
 local UNDO_TIME = 5
--- On suji's cards (suji 0.9.0 or newer), "Opening skipped" comes this many
+-- On suji's cards (suji 0.10.0 or newer), "Opening skipped" comes this many
 -- seconds after the seek is done: the seek brings a card of suji's own with
 -- the new chapter, which would take its place.
 local SKIP_NOTICE_DELAY = 0.1

@@ -386,9 +386,9 @@ end)
 
 -- Cards -----------------------------------------------------------------------
 
--- load() with suji 0.9.0 showing its cards (osd-level=0).
+-- load() with suji 0.10.0 showing its cards (osd-level=0).
 local function load_suji(opts, props)
-	local all = {['user-data/suji/enabled'] = true, ['user-data/suji/version'] = '0.9.0', ['user-data/suji/pip'] = false,
+	local all = {['user-data/suji/enabled'] = true, ['user-data/suji/version'] = '0.10.0', ['user-data/suji/pip'] = false,
 		['osd-dimensions'] = {w = 1280, h = 720}, ['osd-level'] = 0}
 	for k, v in pairs(props or {}) do all[k] = v end
 	local script = load(opts, all)
@@ -403,6 +403,15 @@ local function cards()
 		if c[3] == 'suji-message' then list[#list + 1] = c[5] .. ' ' .. c[6] .. ' ' .. c[4] end
 	end
 	return list
+end
+
+-- How many times hikari took its card away.
+local function clears()
+	local n = 0
+	for _, c in ipairs(mock.commands) do
+		if c[3] == 'suji-message-clear' and c[4] == 'hikari_screenshots' then n = n + 1 end
+	end
+	return n
 end
 
 -- The pending screenshot: its flag, and whether mpv shows its own message.
@@ -448,10 +457,9 @@ test('a screenshot that fails: an error card; saved without a name: no name', fu
 	eq(cards()[2], 'success 2 Captura guardada')
 end)
 
-test('no cards (no suji, old, off, PiP, no window, messages=no): as mpv\'s key, with its message', function()
+test('no suji, or its messages off: as mpv\'s key, with its message', function()
 	local cases = {
-		{'user-data/suji/version', '0.8.0'}, {'user-data/suji/enabled', false}, {'user-data/suji/pip', true},
-		{'osd-dimensions', {w = 0, h = 0}}, {'osd-level', 1}, {'osd-level', 3},
+		{'user-data/suji/enabled', false}, {'osd-level', 1}, {'osd-level', 3},
 	}
 	for i = 0, #cases do
 		if i == 0 then load() else load_suji(nil, {[cases[i][1]] = cases[i][2]}) end
@@ -462,6 +470,21 @@ test('no cards (no suji, old, off, PiP, no window, messages=no): as mpv\'s key, 
 		eq(osd, true, 'mpv\'s message, case ' .. i)
 		mock.finish_async(false, nil, 'error')
 		eq(#cards() + #mock.osd, 0, 'nothing of hikari\'s, case ' .. i)
+	end
+end)
+
+test('mpv silent but no cards (PiP, suji 0.9.0): the message on the OSD, out of a window screenshot', function()
+	for prop, value in pairs({['user-data/suji/pip'] = true, ['user-data/suji/version'] = '0.9.0'}) do
+		load_suji(nil, {[prop] = value})
+		start(FRIEREN)
+		mock.bindings['screenshot-window']()
+		eq(select(2, pending()), false, prop)
+		mock.finish_async(false, nil, 'error')
+		eq(#cards(), 0, prop .. ': no card')
+		eq(table.concat(mock.osd, '|'), 'Could not take the screenshot', prop)
+		mock.bindings['screenshot-window']()
+		eq(pending(), 'window', prop .. ': at once')
+		eq(mock.osd[2], '', prop .. ': cleared first')
 	end
 end)
 
@@ -515,22 +538,23 @@ test('window: waits for the last card to go; the others do not', function()
 	mock.advance(1)
 	mock.bindings['screenshot-window']()
 	eq(#mock.async, 0, 'waits')
-	eq(cards()[3], 'success 0.1 Screenshot saved · 2.png', 'the card cut short')
+	eq(#cards(), 2, 'no other card')
+	eq(clears(), 1, 'the card taken away')
 	mock.advance(0.2)
 	mock.bindings['screenshot-window']()
-	eq(#cards(), 3, 'not sent again while it goes')
+	eq(clears(), 1, 'not again while it goes')
 	mock.advance(0.11)
 	eq(#mock.async, 2, 'both taken')
 	mock.finish_async(true, {filename = '/a/3.png'})
-	eq(#cards(), 3, 'no card with another one on its way')
+	eq(#cards(), 2, 'no card with another one on its way')
 	mock.finish_async(true, {filename = '/a/4.png'})
-	eq(cards()[4], 'success 2 Screenshot saved · 4.png')
-	mock.advance(2.1)
+	eq(cards()[3], 'success 2 Screenshot saved · 4.png')
+	mock.advance(2.4)
 	mock.bindings['screenshot-window']()
 	eq(pending(), 'window', 'no card on screen: at once')
 end)
 
-test('card: hostile names on one line, whole UTF-8, at most 120 characters in every language', function()
+test('card: hostile names on one line, whole UTF-8', function()
 	local script = load_suji()
 	start(FILM)
 	local card = card_of('/a/b\n{\\an5}\27[31m\226\128\174x\253\254.png')
@@ -538,17 +562,6 @@ test('card: hostile names on one line, whole UTF-8, at most 120 characters in ev
 	assert(not card:find('%c') and not card:find('[/\\]') and valid_utf8(card), card)
 	eq(script.card_name('C:\\Users\\u\\x.png'), 'x.png', 'Windows')
 	eq(script.card_name('/a/'), nil); eq(script.card_name(nil), nil)
-	local fits = string.rep('n', 80) .. ' S02E05 0001.jpg'
-	eq(script.card_name(fits), fits, 'the longest name of an episode, whole')
-	for _, name in ipairs({string.rep('n', 5000), string.rep('ñ', 5000), string.rep('字', 5000)}) do
-		local cut = script.card_name('/a/' .. name)
-		assert(valid_utf8(cut) and cut:sub(-3) == '…', 'cut with …')
-	end
-	for code, text in pairs(package.loaded['hikari-i18n'].STRINGS.screenshot_saved) do
-		local whole = text .. ' · ' .. script.card_name(string.rep('n', 5000))
-		local _, chars = whole:gsub('[^\128-\191]', '')
-		assert(chars <= 120, code .. ': ' .. chars)
-	end
 end)
 
 test('card on a stream: no name made from its address by the user\'s template', function()

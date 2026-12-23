@@ -124,7 +124,7 @@ test('menu: the 13 languages by their own name, two variants of es and pt, the c
 	eq(data.items[9].title, 'Português (Portugal)'); eq(data.items[15].title, '简体中文')
 	for i, item in ipairs(data.items) do
 		eq(item.active, CODES[i] == 'es-ES', CODES[i] .. ' active')
-		eq(item.value[4], CODES[i], 'value')
+		eq(item.value[4], CODES[i], 'value'); eq(item.lang, CODES[i], 'flag')
 		eq(item.value[1], 'script-message-to'); eq(item.value[2], SCRIPT_NAME); eq(item.value[3], 'select-language')
 	end
 	eq(data.items[2].hint, 'actual')
@@ -287,7 +287,7 @@ test('picking the other variant: option and file, the menu redrawn, no restart n
 	mock.set_script_opt('hikari-language', 'es-419')
 	local updates = sent('update-menu')
 	eq(#updates, 1, 'open language menu redrawn')
-	assert(updates[1]:find('"active":true,"hint":"actual","title":"Español (Latinoamérica)"', 1, true), updates[1])
+	assert(updates[1]:find('"active":true,"hint":"actual","lang":"es-419","title":"Español (Latinoamérica)"', 1, true), updates[1])
 	os.remove(path)
 	mock.expand['~~/hikari-language.conf'] = nil
 end)

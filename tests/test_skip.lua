@@ -1487,7 +1487,7 @@ test('automatic skip: Watch opening goes after 5 s', function()
 	eq(s.state.undo, nil, 'gone with the file')
 end)
 
-test('automatic skip: with suji 0.9.0 the message is a card, once the seek is done', function()
+test('automatic skip: with suji 0.10.0 the message is a card, once the seek is done', function()
 	local function cards()
 		local out = {}
 		for _, c in ipairs(mock.commands) do
@@ -1499,7 +1499,7 @@ test('automatic skip: with suji 0.9.0 the message is a card, once the seek is do
 	-- selene: allow(shadowing)
 	local function suji()
 		mock.suji = true
-		mock.props['user-data/suji/version'] = '0.9.0'
+		mock.props['user-data/suji/version'] = '0.10.0'
 		mock.props['osd-dimensions'] = {w = 1280, h = 720}
 		mock.set('user-data/suji/enabled', true)
 	end

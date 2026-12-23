@@ -22,8 +22,12 @@ local function eq(actual, expected, what)
 	end
 end
 
--- What was shown, in order: `card <text>|<kind>|<seconds>` or `osd <text>|<seconds>`.
+-- What was shown, in order: `card <text>|<kind>|<seconds>`, `osd <text>|<seconds>`
+-- or `clear <id>`.
 local shown
+
+-- Too long for a card.
+local LONG = ('x'):rep(301)
 
 -- A fresh module, as each mpv script gets one. `version`: suji's, turned on, in
 -- a window (nil: no suji).
@@ -42,7 +46,10 @@ local function fresh(version)
 		local ok, err = commandv(...)
 		local a = {...}
 		if ok and a[1] == 'script-message-to' and a[2] == 'suji' and a[3] == 'suji-message' then
+			eq(a[7], 'hikari_test', 'id')
 			shown[#shown + 1] = 'card ' .. table.concat({a[4], a[5], a[6]}, '|')
+		elseif ok and a[3] == 'suji-message-clear' then
+			shown[#shown + 1] = 'clear ' .. tostring(a[4])
 		end
 		return ok, err
 	end
@@ -52,8 +59,8 @@ end
 
 local function all() return table.concat(shown, '; ') end
 
-test('suji 0.9.0 or newer: a card, with its kind and seconds, and no OSD', function()
-	for _, version in ipairs({'0.9.0', '0.10.2', '1.0.0'}) do
+test('suji 0.10.0 or newer: a card, with its kind and seconds, and no OSD', function()
+	for _, version in ipairs({'0.10.0', '0.11.2', '1.0.0'}) do
 		local n = fresh(version)
 		n.show('Copied', 4, 'success')
 		n.show('No kind', 3)
@@ -62,13 +69,13 @@ test('suji 0.9.0 or newer: a card, with its kind and seconds, and no OSD', funct
 end)
 
 test('an older suji, or one without a version: the OSD, nothing sent to suji', function()
-	for _, version in ipairs({'0.8.0', '0.8.1', '0.3.0', 'dev', ''}) do
+	for _, version in ipairs({'0.9.0', '0.9.9', '0.3.0', 'dev', ''}) do
 		local n = fresh(version)
 		n.show('Copied', 4, 'success')
 		eq(all(), 'osd Copied|4', version)
 		eq(#mock.commands, 0, version .. ': commands')
 	end
-	local n = fresh('0.9.0')
+	local n = fresh('0.10.0')
 	mock.props['user-data/suji/version'] = nil
 	n.show('Copied', 4)
 	eq(all(), 'osd Copied|4', 'no version')
@@ -86,7 +93,7 @@ end)
 
 test('suji turned off, in picture in picture or without a window: the OSD', function()
 	for prop, value in pairs({['user-data/suji/enabled'] = false, ['user-data/suji/pip'] = true, ['osd-dimensions'] = {w = 0, h = 0}}) do
-		local n = fresh('0.9.0')
+		local n = fresh('0.10.0')
 		mock.props[prop] = value
 		eq(n.cards(), false, prop)
 		n.show('Copied', 4)
@@ -95,7 +102,7 @@ test('suji turned off, in picture in picture or without a window: the OSD', func
 end)
 
 test('suji is looked at each time: not there yet, then there, then off', function()
-	local n = fresh('0.9.0')
+	local n = fresh('0.10.0')
 	mock.props['user-data/suji/enabled'] = nil
 	n.show('one', 1)
 	mock.advance(2)
@@ -108,89 +115,117 @@ test('suji is looked at each time: not there yet, then there, then off', functio
 end)
 
 test('a suji that died with its properties left: the OSD', function()
-	local n = fresh('0.9.0')
+	local n = fresh('0.10.0')
 	mock.suji = false
 	n.show('Copied', 4)
 	n.show('Address:\nhttps://example.org', 10)
 	eq(all(), 'osd Copied|4; osd Address:\nhttps://example.org|10')
 end)
 
-test('what does not fit on a card goes whole to the OSD: line breaks, over 120 characters', function()
-	local n = fresh('0.9.0')
-	n.show('Address:\nhttps://example.org', 10, 'error')
-	eq(all(), 'osd Address:\nhttps://example.org|10')
-	n = fresh('0.9.0')
-	n.show(('é'):rep(120), 3)
-	eq(all(), 'card ' .. ('é'):rep(120) .. '|info|3', '120 characters, 240 bytes')
-	n = fresh('0.9.0')
-	n.show(('é'):rep(121), 3)
-	eq(all(), 'osd ' .. ('é'):rep(121) .. '|3')
+test('what does not fit on a card goes whole to the OSD', function()
+	local function sent(text)
+		local n = fresh('0.10.0')
+		n.show(text, 3)
+		return all():match('^%a+')
+	end
+	eq(sent(('é'):rep(300)), 'card', '300 characters, 600 bytes')
+	eq(sent(('é'):rep(301)), 'osd', '301 characters')
+	eq(sent('a\nb'), 'osd', 'a line break')
 end)
 
 test('a card after an OSD message clears it first, only while it is up', function()
-	local n = fresh('0.9.0')
-	n.show('a\nb', 10)
+	local n = fresh('0.10.0')
+	n.show(LONG, 10)
 	mock.advance(5)
 	n.show('card', 3)
-	eq(all(), 'osd a\nb|10; osd |0; card card|info|3')
-	n = fresh('0.9.0')
-	n.show('a\nb', 10)
+	eq(all(), 'osd ' .. LONG .. '|10; osd |0; card card|info|3')
+	n = fresh('0.10.0')
+	n.show(LONG, 10)
 	mock.advance(11)
 	n.show('card', 3)
-	eq(all(), 'osd a\nb|10; card card|info|3', 'gone by itself')
+	eq(all(), 'osd ' .. LONG .. '|10; card card|info|3', 'gone by itself')
 end)
 
 test('an OSD message after a card: the card goes first', function()
-	local n = fresh('0.9.0')
+	local n = fresh('0.10.0')
 	n.show('old', 8)
-	n.show('a\nb', 10, 'error')
-	eq(all(), 'card old|info|8; card a\nb|error|0.1')
-	mock.advance(0.3)
-	eq(all(), 'card old|info|8; card a\nb|error|0.1; osd a\nb|10')
+	n.show(LONG, 10, 'error')
+	eq(all(), 'card old|info|8; clear hikari_test')
+	mock.advance(0.31)
+	eq(all(), 'card old|info|8; clear hikari_test; osd ' .. LONG .. '|10')
 	-- Another notice before it comes takes its place.
-	n = fresh('0.9.0')
+	n = fresh('0.10.0')
 	n.show('old', 8)
-	n.show('a\nb', 10)
+	n.show(LONG, 10)
 	n.show('new', 3)
 	mock.advance(20)
-	eq(all(), 'card old|info|8; card a\nb|info|0.1; card new|info|3')
+	eq(all(), 'card old|info|8; clear hikari_test; card new|info|3')
 	-- A card that is gone needs nothing.
-	n = fresh('0.9.0')
+	n = fresh('0.10.0')
 	n.show('old', 8)
 	mock.advance(9)
-	n.show('a\nb', 10)
-	eq(all(), 'card old|info|8; osd a\nb|10')
+	n.show(LONG, 10)
+	eq(all(), 'card old|info|8; osd ' .. LONG .. '|10')
 end)
 
-test('a notice longer than a card can stay is sent again until its time is up', function()
-	local n = fresh('0.9.0')
-	n.show('Downloading', 130)
-	eq(all(), 'card Downloading|info|60')
-	mock.advance(59)
-	mock.advance(59)
-	eq(all(), 'card Downloading|info|60; card Downloading|info|60; card Downloading|info|12')
-	mock.advance(200)
-	eq(#shown, 3, 'no more')
+test('a long notice is sent again until its time is up', function()
+	local n = fresh('0.10.0')
+	n.show('Downloading', 70)
+	mock.advance(30)
+	mock.advance(30)
+	mock.advance(300)
+	eq(all(), 'card Downloading|info|70; card Downloading|info|40; card Downloading|info|10')
+	n = fresh('0.10.0')
+	n.show('Short', 30)
+	mock.advance(300)
+	eq(all(), 'card Short|info|30', 'not a short one')
 end)
 
-test('the next notice stops a long one for good', function()
-	local n = fresh('0.9.0')
+test('the next notice and clear stop a long one for good', function()
+	local n = fresh('0.10.0')
 	n.show('Downloading', 600)
-	mock.advance(59)
+	mock.advance(30)
 	n.show('Installing', 5)
 	mock.advance(600)
-	eq(all(), 'card Downloading|info|60; card Downloading|info|60; card Installing|info|5')
+	eq(all(), 'card Downloading|info|600; card Downloading|info|570; card Installing|info|5')
+	n = fresh('0.10.0')
+	n.show('Downloading', 600)
+	n.clear()
+	mock.advance(600)
+	eq(all(), 'card Downloading|info|600; clear hikari_test')
 end)
 
-test('suji turned off during a long notice: the rest on the OSD, and a card clears it', function()
-	local n = fresh('0.9.0')
-	n.show('Downloading', 600)
-	mock.props['user-data/suji/enabled'] = false
-	mock.advance(59)
-	eq(all(), 'card Downloading|info|60; osd Downloading|541')
-	mock.props['user-data/suji/enabled'] = true
-	n.show('Installing', 5)
-	eq(all(), 'card Downloading|info|60; osd Downloading|541; osd |0; card Installing|info|5')
+test('picture in picture, or suji turned off, during a long notice: the rest on the OSD', function()
+	for prop, value in pairs({['user-data/suji/pip'] = true, ['user-data/suji/enabled'] = false}) do
+		local n = fresh('0.10.0')
+		n.show('Downloading', 600)
+		mock.props[prop] = value
+		mock.advance(30)
+		mock.advance(0.31)
+		eq(all(), 'card Downloading|info|600; clear hikari_test; osd Downloading|570', prop)
+	end
+end)
+
+test('clear: only what is up, with the id of the script, and how long it takes', function()
+	local n = fresh('0.10.0')
+	eq(n.clear(), 0, 'nothing up')
+	eq(all(), '')
+	n.show('card', 2)
+	eq(n.clear(), 0.3, 'the fade')
+	eq(all(), 'card card|info|2; clear hikari_test')
+	mock.advance(0.2)
+	assert(math.abs(n.clear() - 0.1) < 1e-6, 'what is left of it')
+	eq(#shown, 2, 'not sent again')
+	mock.advance(0.2)
+	eq(n.clear(), 0, 'gone')
+	mock.props['user-data/suji/pip'] = true
+	n.show('text', 2)
+	eq(n.clear(), 0, 'the OSD, at once')
+	eq(shown[4], 'osd |0')
+	n.show('text', 2)
+	mock.advance(3)
+	n.clear()
+	eq(#shown, 5, 'an OSD message that is gone: whatever is there now stays')
 end)
 
 -- The scripts with messages: all of them through the module, and none broken without it.

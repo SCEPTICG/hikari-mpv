@@ -83,9 +83,9 @@ hikari_defaults() {
     # suji, hikari's own interface, installed instead of uosc
     # when chosen (--interface suji or the Interface question). Its zip holds
     # LICENSE and suji/, which goes to scripts/suji.
-    SUJI_VERSION='0.9.0'
-    SUJI_URL='https://github.com/SCEPTICG/suji/releases/download/v0.9.0/suji.zip'
-    SUJI_SHA256='daba8c276d488a193895bee0c49324bd85cfe8cc937f7e7df6bbf62bee889b5b'
+    SUJI_VERSION='0.10.0'
+    SUJI_URL='https://github.com/SCEPTICG/suji/releases/download/v0.10.0/suji.zip'
+    SUJI_SHA256='53322ace68379ab49a9954cc3e5ebdf07fe8d117c7c20a1d30dfa1ff7b2f292e'
     # hikari's row of controls for suji: in portable_config, only installed with suji.
     SUJI_CONF='suji.conf'
     THUMBFAST_COMMIT='330d25ff55c749046051370a2afe5cd045e8f9fe'

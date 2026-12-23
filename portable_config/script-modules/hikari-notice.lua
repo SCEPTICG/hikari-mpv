@@ -7,43 +7,51 @@
 --   notice.show(text, seconds, kind)   -- 'info' (the default), 'success',
 --                                      -- 'warn' or 'error': the colour of the card
 --   notice.cards()                     -- suji can show a card, now
+--   notice.clear()                     -- takes the last notice of this script
+--                                      -- away; returns the seconds that takes
 --
--- The first two arguments are those of mp.osd_message, which ignores a third:
--- the scripts load this module as optional and use mp.osd_message without it.
+-- The first two arguments of show are those of mp.osd_message, which ignores a
+-- third: the scripts load this module as optional and use mp.osd_message
+-- without it.
 --
 -- Decisions:
--- - A card needs suji 0.9.0 or newer, loaded and turned on (suji sets
+-- - A card needs suji 0.10.0 or newer, loaded and turned on (suji sets
 --   user-data/suji/version and enabled as it starts, after hikari's scripts,
 --   so they are read each time), a window (mpv without one prints its OSD
 --   messages in the terminal, suji shows nothing) and no picture in picture
---   (suji shows no cards there). With messages=no suji hands the text to
---   mp.osd_message itself.
--- - A card has one line of at most 120 characters. A text with line breaks (an
---   address or a command to type, on a line of its own) or a longer one goes
---   to the OSD, which shows it whole.
--- - A card stays 60 seconds at most. A longer notice ("Downloading") is sent
---   again just before that, until its time is up or another notice of the same
---   script takes its place.
--- - Only the last notice of a script is on screen. A card replaces a card, and
---   an OSD message another one; a card after an OSD message clears it first.
---   suji has no message to take a card away, so an OSD message after a card
---   replaces the card with one that goes at once, and comes when it has gone.
--- - Known limits: in a narrow window suji cuts a text that does not fit with
---   "…"; and when picture in picture starts or suji is turned off during a long
---   notice, its card goes and the notice only comes back, on the OSD, when it
---   is next sent again (up to 59 seconds later).
+--   (suji shows no cards there, and hands only errors to the OSD). With
+--   messages=no suji hands the text to mp.osd_message itself.
+-- - A card has at most 300 characters in three lines, and suji cuts the rest
+--   with "…": how much fits depends on the window, the font and suji's size,
+--   which a script cannot know. So a text with line breaks (an address, a
+--   command or steps to read whole) goes to the OSD, which never cuts it.
+-- - suji's own cards (the volume, a track...) take the place of a notice, which
+--   does not come back by itself: a long one ("Downloading") is sent again
+--   every RESEND seconds, until its time is up or another notice of the same
+--   script comes.
+-- - Only the last notice of a script is on screen. Each card carries the name
+--   of the script as its id, so a script only ever takes its own away. A card
+--   replaces a card, and an OSD message another one; a card after an OSD
+--   message clears it first, and an OSD message after a card waits for it to
+--   go: with messages=no suji would clear the new text with the old one.
+-- - Known limits: in a narrow window suji cuts a text that does not fit; and a
+--   long notice whose card goes (another card, picture in picture, suji turned
+--   off) only comes back, on a card or on the OSD, when it is next sent again.
 
 local M = {}
 
 local SUJI = 'suji'
-local MIN_MAJOR, MIN_MINOR = 0, 9
--- suji's limits (docs/api.md in its repository).
-local MAX_CHARS = 120
-local MIN_SECONDS, MAX_SECONDS = 0.1, 60
--- Seconds a card of MIN_SECONDS takes to go, fade included.
+local MIN_MAJOR, MIN_MINOR = 0, 10
+-- suji's limit (docs/api.md in its repository).
+local MAX_CHARS = 300
+-- Seconds until a longer notice is sent again.
+local RESEND = 30
+-- Seconds a card takes to go: suji's fade (0.15), and some room to draw it.
 local CARD_GONE = 0.3
 
--- When the last notice of this script goes, by where it was sent.
+local script_name = mp.get_script_name()
+
+-- When the last notice of this script is off the screen, by where it was sent.
 local osd_until, card_until = 0, 0
 -- The timer of a card to send again or an OSD message to come.
 local pending
@@ -59,43 +67,62 @@ function M.cards()
 	return type(window) == 'table' and (tonumber(window.w) or 0) > 0
 end
 
+-- Whether `text` can go on a card (see the header).
 local function fits(text)
 	local _, chars = text:gsub('[^\128-\191]', '')
-	return chars <= MAX_CHARS and not text:find('[\r\n]')
+	return chars <= MAX_CHARS and not text:find('\n', 1, true)
 end
 
--- False when no script is called suji.
-local function send_card(text, seconds, kind)
-	return mp.commandv('script-message-to', SUJI, 'suji-message', text, kind or 'info', tostring(seconds))
+local function cancel_pending()
+	if pending then pending:kill() end
+	pending = nil
 end
 
-local function show_osd(text, seconds)
-	osd_until, card_until = mp.get_time() + seconds, 0
-	mp.osd_message(text, seconds)
+local function clear_osd()
+	if osd_until > mp.get_time() then mp.osd_message('', 0) end
+	osd_until = 0
+end
+
+-- Returns the seconds until the card is off the screen, 0 when there is none.
+local function clear_card()
+	local now = mp.get_time()
+	if card_until > now + CARD_GONE then
+		mp.commandv('script-message-to', SUJI, 'suji-message-clear', script_name)
+		card_until = now + CARD_GONE
+	end
+	return math.max(0, card_until - now)
+end
+
+function M.clear()
+	cancel_pending()
+	clear_osd()
+	return clear_card()
 end
 
 function M.show(text, seconds, kind)
-	if pending then pending:kill() end
-	pending = nil
-	local now, ready = mp.get_time(), M.cards()
-	if ready and fits(text) then
+	cancel_pending()
+	if M.cards() and fits(text) then
 		-- Before the card: with messages=no suji puts it on the OSD.
-		if osd_until > now then mp.osd_message('', 0) end
-		osd_until = 0
-		if send_card(text, math.min(seconds, MAX_SECONDS), kind) then
-			card_until = now + math.min(seconds, MAX_SECONDS)
-			if seconds > MAX_SECONDS then
-				pending = mp.add_timeout(MAX_SECONDS - 1, function()
-					M.show(text, seconds - (MAX_SECONDS - 1), kind)
-				end)
+		clear_osd()
+		-- False when no script is called suji.
+		if mp.commandv('script-message-to', SUJI, 'suji-message', text, kind or 'info', tostring(seconds), script_name) then
+			card_until = mp.get_time() + seconds + CARD_GONE
+			if seconds > RESEND then
+				pending = mp.add_timeout(RESEND, function() M.show(text, seconds - RESEND, kind) end)
 			end
 			return
 		end
-	elseif ready and card_until > now and send_card(text, MIN_SECONDS, kind) then
-		pending = mp.add_timeout(CARD_GONE, function() show_osd(text, seconds) end)
-		return
 	end
-	show_osd(text, seconds)
+	local function show_osd()
+		pending, osd_until = nil, mp.get_time() + seconds
+		mp.osd_message(text, seconds)
+	end
+	local wait = clear_card()
+	if wait > 0 then
+		pending = mp.add_timeout(wait, show_osd)
+	else
+		show_osd()
+	end
 end
 
 return M
