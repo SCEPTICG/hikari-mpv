@@ -59,8 +59,8 @@ readonly MPV_SHA256='f91b579ecbbf620c7dcd4de100e5a79589fb5ea224e9d2e95c78c792d5e
 readonly MPV_COMMIT='afd386480c27e8556e9fdef503a9ca82ab754d4f'
 readonly MPV_RECIPE='75033c1e5b207aee88d0c44a5839331ba64dfb5d'
 # minisign for Windows (its x86_64 build).
-readonly MINISIGN_VERSION='0.12'
-readonly MINISIGN_URL='https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip'
+readonly MINISIGN_VERSION='2.0.1'
+readonly MINISIGN_URL='https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-0.12-win64.zip'
 readonly MINISIGN_SHA256='37b600344e20c19314b2e82813db2bfdcc408b77b876f7727889dbd46d539479'
 # What the mpv archive brings that goes into the installer. Not its
 # installer\ (it registers mpv for all users, as administrator), mpv-register.bat
