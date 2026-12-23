@@ -12,10 +12,15 @@
 -- - mpv's reader still does the work. This one only looks for the lines mpv
 --   cannot use and puts their values in `opts` before calling it, as if they
 --   were the defaults: so script-opts (mpv.conf, the command line, a change at
---   run time) wins over the file, as always. If an option is in the file twice,
---   the line without spaces wins.
+--   run time) wins over the file, as always.
+-- - An option twice in the file: the last line wins, with spaces or without, as
+--   mpv does with its own. The files come with `enabled=yes`, and an
+--   `enabled = no` added below it has to turn the script off. mpv's reader has
+--   taken the line without spaces by then, so the value is set again after it,
+--   unless script-opts has the option.
 -- - mpv's own warning for the line ("unknown key ..., ignoring") cannot be
---   avoided; a line of ours after it says that it was read.
+--   avoided; a line of ours after it says that it was read, only when its value
+--   is the one that counts.
 -- - Text right after the `=` is left to mpv, spaces included: in
 --   `extra_openings= theme$` the space is part of the pattern, and it worked
 --   that way before. With a space before the `=` too, the ones after it are
@@ -39,40 +44,50 @@ local function convert(default, text)
 	return (text:gsub('^[ \t]+', ''))
 end
 
--- One line of the file: the option and its value when mpv cannot use the line
--- for its spaces, or nil.
-local function spaced(opts, line)
+-- One line of the file: the option, its value and whether mpv cannot use the
+-- line for its spaces; nil for a line that sets nothing.
+local function parse(opts, line)
 	line = line:gsub('\r$', '')
 	local left, right = line:match('^([^=]*)=(.*)$')
 	if not left then return nil end
 	local key = trim(left)
 	local default = opts[key]
 	if default == nil then return nil end -- comments too: no option starts with #
-	local spaces = left ~= key
-	if not spaces and type(default) ~= 'boolean' then return nil end
-	if not spaces and (right == 'yes' or right == 'no') then return nil end
-	return key, convert(default, right)
+	local value = convert(default, right)
+	if value == nil then return nil end
+	local spaces = left ~= key or (type(default) == 'boolean' and right ~= 'yes' and right ~= 'no')
+	return key, value, spaces
 end
 
 function M.read_options(opts, id, on_update)
 	local name = 'script-opts/' .. id .. '.conf'
 	local path = mp.find_config_file(name)
 	local file = path and io.open(path, 'r')
-	local notes = {}
+	-- The options whose last line has spaces: name -> {value, line number}.
+	local last = {}
 	if file then
 		local number = 0
 		for line in file:lines() do
 			number = number + 1
-			local key, value = spaced(opts, line)
-			if key and value ~= nil then
-				opts[key] = value
-				notes[#notes + 1] = name .. ':' .. number .. ': "' .. key .. '" read, without the spaces'
-			end
+			local key, value, spaces = parse(opts, line)
+			if key then last[key] = spaces and {value = value, number = number} or nil end
 		end
 		file:close()
 	end
+	for key, found in pairs(last) do opts[key] = found.value end
 	require('mp.options').read_options(opts, id, on_update)
-	for _, note in ipairs(notes) do require('mp.msg').info(note) end
+	local script_opts = mp.get_property_native('options/script-opts')
+	local used = {}
+	for key, found in pairs(last) do
+		if type(script_opts) ~= 'table' or script_opts[id .. '-' .. key] == nil then
+			opts[key] = found.value
+			used[#used + 1] = {key = key, number = found.number}
+		end
+	end
+	table.sort(used, function(a, b) return a.number < b.number end)
+	for _, line in ipairs(used) do
+		require('mp.msg').info(name .. ':' .. line.number .. ': "' .. line.key .. '" read, without the spaces')
+	end
 end
 
 return M

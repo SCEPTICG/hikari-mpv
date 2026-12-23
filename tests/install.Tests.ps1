@@ -1486,6 +1486,23 @@ Test-Case 'update from before 0.14.0: hikari-skip, hikari-title and hikari-updat
         finally { $script:HikariVerbose = $verbose; Remove-Item Function:\Write-HikariUi }
         Assert-True (@($infos | Where-Object { $_ -like ('*Replaced this once, coming from hikari 0.13.0: hikari-skip.conf, hikari-title.conf, hikari-update.conf.*' + $backup) }).Count -eq 1) 'the notice shows without -Verbose'
         Assert-True (@($infos | Where-Object { $_ -like '*replaced: hikari*' }).Count -eq 0) 'the line per file only with -Verbose'
+        # A conf that is a link: the link goes, the file it points at stays, and
+        # the notice does not say that the backup holds it.
+        & $setVersion '0.13.0'
+        $infos.Clear()
+        $real = P @($d, 'dotfiles-skip.conf')
+        Set-TestFile $real "openings=no`n"
+        $linked = P @($opts, 'hikari-skip.conf')
+        Remove-Item -LiteralPath $linked
+        $links = $true
+        try { New-Item -ItemType SymbolicLink -Path $linked -Target $real | Out-Null } catch { $links = $false; Write-Host '     (symlinks not available, skipped)' }
+        if ($links) {
+            [void](Install-HikariTarget -Candidate $cand -Source $Source -Artifacts $art -Stamp '20261209-101300')
+            Assert-Equal (Get-TestText $real) "openings=no`n" 'the linked file is as it was'
+            Assert-True (-not (Test-HikariLink (Get-Item -LiteralPath $linked -Force))) 'the link is replaced by a file'
+            Assert-Equal (Get-TestText $linked) (Get-TestText (P @($Source.ConfigDir, 'script-opts', 'hikari-skip.conf'))) 'with hikari''s'
+            Assert-True (@($infos | Where-Object { $_ -like 'Replaced this once, coming from hikari 0.13.0: hikari-title.conf, hikari-update.conf.*' }).Count -eq 1) 'the notice leaves the linked one out'
+        }
     }
     finally { Remove-Item Function:\Write-HikariInfo }
 }

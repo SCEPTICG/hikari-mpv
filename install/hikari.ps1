@@ -4700,7 +4700,8 @@ function Install-HikariTarget {
             $kept = $script:KeptConfs -contains $f.Name
             if ($kept -and $exists -and $confsReplacedFrom -and $script:ReplacedBeforeKept -contains $f.Name) {
                 Write-HikariDetail (T 'replaced_old_conf' @(('script-opts/' + $f.Name), $confsReplacedFrom))
-                $replacedConfs.Add($f.Name)
+                # A linked one is not in the backup: what it points at stays as it was.
+                if (-not (Test-HikariLink (Get-Item -LiteralPath $dest -Force))) { $replacedConfs.Add($f.Name) }
                 $kept = $false
             }
             if ($kept -and $exists) {
@@ -4721,6 +4722,13 @@ function Install-HikariTarget {
             if ($keepOriginal -and (Test-Path -LiteralPath $dest -PathType Leaf)) {
                 New-HikariDirectory $origDir
                 Copy-Item -LiteralPath $dest -Destination (Join-HikariPath $origDir $f.Name) -Force
+            }
+            # A link goes, never what it points at: Copy-Item would write through
+            # it, over a file of the user's that the backup does not have.
+            $old = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+            if ($null -ne $old -and -not $old.PSIsContainer -and (Test-HikariLink $old)) {
+                Assert-HikariInside -Path $dest -Root $config
+                [System.IO.File]::Delete($dest)
             }
             Copy-Item -LiteralPath $f.FullName -Destination $dest -Force
             $installed.Add('script-opts/' + $f.Name)
