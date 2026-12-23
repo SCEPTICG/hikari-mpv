@@ -686,6 +686,8 @@ done
 if [[ "$(uname -s)" != Darwin ]]; then
     out="$(bash "$repo/tools/build-macos-installer.sh" v1.2.3 2>&1)"
     check 'build-macos-installer: refuses to run outside macOS' grep -qF 'only runs on macOS' <<<"$out"
+    out="$(bash "$repo/tools/test-macos.sh" 2>&1)"
+    check 'test-macos: refuses to run outside macOS' test "$?" = 2 -a "$out" = 'test-macos: only on macOS'
 else
     printf 'skip build-macos-installer outside macOS (this is macOS)\n'
 fi

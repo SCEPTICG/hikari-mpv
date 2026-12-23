@@ -1,12 +1,13 @@
 # Runs every test of hikari on the systems it is for: the Lua scripts (Lua 5.1
-# and LuaJIT, as mpv), install/hikari.sh on Linux (bash 5) and macOS (its own
-# /bin/bash 3.2), install/hikari.ps1 on Windows (PowerShell 7 and Windows
-# PowerShell 5.1) and Linux, tools/make-release.sh, the macOS installer
-# (installer/macos) on Linux and macOS, the website build, the AUR package
-# (packaging/aur) on Arch Linux and the Debian package (tools/build-deb.sh) on
-# Debian and Ubuntu. Static analysis: ShellCheck, selene (Lua) and
-# PSScriptAnalyzer (PowerShell), whose findings show on the lines of the pull
-# request.
+# and LuaJIT, as mpv), install/hikari.sh on Linux (bash 5), install/hikari.ps1
+# on Windows (PowerShell 7 and Windows PowerShell 5.1) and Linux,
+# tools/make-release.sh, the macOS installer (installer/macos) on Linux, the
+# website build, the AUR package (packaging/aur) on Arch Linux and the Debian
+# package (tools/build-deb.sh) on Debian and Ubuntu. Nothing runs on macOS here:
+# GitHub's macOS machines are scarce and the jobs got cancelled, so
+# tools/test-macos.sh runs those tests on a Mac before each release. Static
+# analysis: ShellCheck, selene (Lua) and PSScriptAnalyzer (PowerShell), whose
+# findings show on the lines of the pull request.
 # Read-only: no secret, no publishing. Every third-party action is pinned to a
 # full commit SHA (its version in the comment).
 name: CI
@@ -59,47 +60,27 @@ jobs:
           LUA: ${{ matrix.lua }}
 
   install-sh:
-    name: hikari.sh (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: hikari.sh (ubuntu-latest)
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # bash 5, and Lua 5.1 to compare the language rules with the scripts.
-          - os: ubuntu-latest
-            bash: bash
-            lua: lua5.1
-          # The /bin/bash of macOS is 3.2, the one the installer must run on.
-          # Homebrew has no Lua 5.1: LuaJIT (5.1 language) stands in for it.
-          - os: macos-latest
-            bash: /bin/bash
-            lua: luajit
     steps:
       - name: Check out (with tags, for the sosc 0.3.0 migration tests)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Install Lua (Linux)
-        if: runner.os == 'Linux'
+      # Lua 5.1 to compare the language rules with the scripts.
+      - name: Install Lua
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends lua5.1
-      - name: Install LuaJIT (macOS)
-        if: runner.os == 'macOS'
-        run: brew install luajit
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
       - name: Installer tests
         run: |
-          "$TEST_BASH" --version | head -n 1
+          bash --version | head -n 1
           python3 --version
-          "$TEST_BASH" tests/install.test.sh
+          bash tests/install.test.sh
         env:
-          TEST_BASH: ${{ matrix.bash }}
-          HIKARI_TEST_LUA: ${{ matrix.lua }}
+          HIKARI_TEST_LUA: lua5.1
 
   shellcheck:
     name: ShellCheck
@@ -235,25 +216,13 @@ jobs:
           bash tests/make-release.test.sh
 
   # The work of the macOS installer (installer/macos/install.sh) with
-  # stand-ins for the macOS commands, on Linux (bash 5) and on macOS (its own
-  # /bin/bash 3.2, the one the package runs it with). On macOS also:
-  # default-app.js compiled and run with --check (it changes nothing) and
-  # tried on an app every Mac has, and a package built from
-  # installer/macos/distribution.xml and the pages, with packages that only
-  # print (not installed). The real package is built on a Mac by hand
+  # stand-ins for the macOS commands. On a Mac, with its own /bin/bash 3.2 and
+  # its own tools: tools/test-macos.sh. The real package is built there too
   # (tools/build-macos-installer.sh), not here.
   macos-installer:
-    name: macOS installer (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: macOS installer (ubuntu-latest)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            bash: bash
-          - os: macos-latest
-            bash: /bin/bash
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -261,57 +230,8 @@ jobs:
           persist-credentials: false
       - name: Installer tests
         run: |
-          "$TEST_BASH" --version | head -n 1
-          "$TEST_BASH" tests/macos-installer.test.sh
-        env:
-          TEST_BASH: ${{ matrix.bash }}
-          HIKARI_TEST_BASH: ${{ matrix.bash }}
-      - name: Compile and check default-app.js
-        if: runner.os == 'macOS'
-        run: |
-          osacompile -l JavaScript -o "$RUNNER_TEMP/default-app.scpt" installer/macos/default-app.js
-          # The AppleScript of the dialogs of install.sh, as it runs them.
-          for d in alert ask; do
-            /bin/bash installer/macos/install.sh script "$d" >"$RUNNER_TEMP/$d.applescript"
-            osacompile -o "$RUNNER_TEMP/$d.scpt" "$RUNNER_TEMP/$d.applescript"
-          done
-          osascript -l JavaScript installer/macos/default-app.js --check "/System/Applications/QuickTime Player.app" mp4 mov ts
-          /bin/bash installer/macos/install.sh lang
-          echo
-          /bin/bash installer/macos/install.sh text welcome
-      # Not mpv: QuickTime Player, already the default for these types, so the
-      # runner is left as it was. Only informative while it has not passed on
-      # a real Mac.
-      - name: Try default-app.js
-        if: runner.os == 'macOS'
-        continue-on-error: true
-        run: osascript -l JavaScript installer/macos/default-app.js "/System/Applications/QuickTime Player.app" mp4 mov ts
-      - name: Build a package from the distribution
-        if: runner.os == 'macOS'
-        run: |
-          w="$RUNNER_TEMP/pkg"
-          installer/macos/pkg-resources.sh "$w/resources"
-          sed 's/@VERSION@/0.0.0/g' installer/macos/distribution.xml >"$w/distribution.xml"
-          mkdir -p "$w/packages" "$w/scripts" "$w/hikari.iconset"
-          printf '#!/bin/sh\necho hikari\n' >"$w/scripts/postinstall"
-          chmod 755 "$w/scripts/postinstall"
-          pkgbuild --quiet --nopayload --scripts "$w/scripts" --identifier io.github.scepticg.hikari \
-            --version 0.0.0 "$w/packages/hikari.pkg"
-          productbuild --distribution "$w/distribution.xml" --package-path "$w/packages" \
-            --resources "$w/resources" "$w/hikari-setup-test-macos.pkg"
-          pkgutil --expand "$w/hikari-setup-test-macos.pkg" "$w/expanded"
-          ls "$w/expanded" "$w/expanded/Resources"
-          test -f "$w/expanded/Distribution"
-          # Every package the distribution names is in the product.
-          pkgs=$(sed -n 's|.*>\([^<>]*\.pkg\)</pkg-ref>.*|\1|p' "$w/distribution.xml")
-          test -n "$pkgs"
-          for p in $pkgs; do test -d "$w/expanded/$p"; done
-          # hikari's icon for the dialogs, as tools/build-macos-installer.sh makes it.
-          for size in 16 32 128 256 512; do
-            sips -z "$size" "$size" docs/images/icon-512.png --out "$w/hikari.iconset/icon_${size}x${size}.png" >/dev/null
-          done
-          iconutil -c icns "$w/hikari.iconset" -o "$w/hikari.icns"
-          test -s "$w/hikari.icns"
+          bash --version | head -n 1
+          bash tests/macos-installer.test.sh
 
   website:
     name: Website build

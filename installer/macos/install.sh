@@ -156,7 +156,7 @@ text() {
 }
 
 # The AppleScript of the dialogs (install.sh script alert|ask prints it, for
-# the CI to compile). The texts come as arguments (argv), never into the
+# tools/test-macos.sh to compile). The texts come as arguments (argv), never into the
 # script. Both show hikari's icon (item 1, hikari.icns), or a standard one
 # when it cannot be read.
 #   alert: item 2 the text, item 3 the OK button, item 4 stop or note.

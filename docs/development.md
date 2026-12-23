@@ -33,13 +33,13 @@ GitHub runs the tests on every push to any branch (except `gh-pages`) and on eve
 | Job | Where | What |
 | --- | --- | --- |
 | Lua | Ubuntu, Lua 5.1 and LuaJIT | `tests/test_*.lua` |
-| hikari.sh | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/install.test.sh`, with Lua 5.1 on Ubuntu and LuaJIT on macOS |
+| hikari.sh | Ubuntu (bash 5) | `tests/install.test.sh`, with Lua 5.1; on a Mac, see [Tests on a Mac](#tests-on-a-mac) |
 | ShellCheck | Ubuntu | `shellcheck install/hikari.sh tools/*.sh installer/macos/install.sh installer/macos/pkg-resources.sh installer/macos/postinstall tests/macos-installer.test.sh`, and the scripts of the AUR and Debian packages |
 | selene (Lua) | Ubuntu | `tests/test_lint.py` and `tools/lint.py lua` (see [Static analysis](#static-analysis)) |
 | PSScriptAnalyzer (PowerShell) | Ubuntu, PowerShell 7 | `tools/lint.py powershell` |
 | hikari.ps1 | Windows (PowerShell 7 and Windows PowerShell 5.1), Ubuntu (PowerShell 7) | `tests/install.Tests.ps1` |
 | make-release.sh | Ubuntu, PowerShell 7 | `tests/make-release.test.sh` |
-| macOS installer | Ubuntu (bash 5) and macOS (its own `/bin/bash` 3.2) | `tests/macos-installer.test.sh`; on macOS also `osacompile` of `default-app.js` and a run of it with `--check`, a try of `default-app.js` on QuickTime Player (informative only), and a package built from `installer/macos/distribution.xml` and the pages with packages that only print (see [macOS installer](#macos-installer)) |
+| macOS installer | Ubuntu (bash 5) | `tests/macos-installer.test.sh`; on a Mac, see [Tests on a Mac](#tests-on-a-mac) |
 | Website | Ubuntu | `mkdocs build --strict` with the versions of `docs/requirements.txt` |
 | AUR package | Arch Linux (`archlinux:latest` container) | `tests/aur.test.sh` (see [AUR package](#aur-package)) |
 | Debian package | Ubuntu, and `debian:13` and `ubuntu:24.04` containers | `tests/deb.test.sh`, `lintian`, and `tests/deb-install.test.sh` in both containers (see [Debian package](#debian-package)) |
@@ -53,6 +53,17 @@ The Windows installer has a workflow of its own, `.github/workflows/installer.ym
 The workflows only use actions pinned to a full commit SHA, with the version in a comment. To move one to a newer version, look up the commit of the new tag (for an annotated tag, the commit it points to, not the tag object) and change both the SHA and the comment. Check the workflows with [actionlint](https://github.com/rhysd/actionlint) before committing: `actionlint .github/workflows/*.yml`.
 
 `.gitattributes` checks out every text file with LF, also on Windows: the tests compare files byte for byte and look for whole marker lines.
+
+## Tests on a Mac
+
+Nothing runs on macOS on GitHub: its macOS machines are scarce, and the jobs got cancelled after waiting for one. The tests that need a Mac are run by hand, before building the macOS installer of a release or a preview (or after changing `install/hikari.sh` or `installer/macos/`):
+
+```
+brew install luajit        # only the first time
+tools/test-macos.sh
+```
+
+It runs `tests/install.test.sh` and `tests/macos-installer.test.sh` with the `/bin/bash` of macOS (3.2), the one users have; compiles `default-app.js` and the dialogs with `osacompile` and runs `default-app.js` with `--check` on QuickTime Player; and builds a package from `installer/macos/distribution.xml` and the pages, with a script that only prints. Everything shows on the screen, with a summary at the end that repeats what failed, and the whole output stays in the folder it names. It installs nothing and changes no setting and no default app. The exit code is 0 only when everything passes.
 
 ## Static analysis
 
@@ -147,9 +158,10 @@ The one-line installs download `https://github.com/SCEPTICG/hikari-mpv/releases/
 
    This leaves `dist/hikari-setup-0.1.0.exe` and `dist/hikari-setup-0.1.0.exe.minisig`.
 
-   Then build the macOS installer on the Mac, at the same commit with the same tag (see [macOS installer](#macos-installer)), copy the package with its `.built` note into `dist/` of the machine that signs, and sign it there:
+   Then, on the Mac, at the same commit with the same tag, run the tests (see [Tests on a Mac](#tests-on-a-mac)) and, if they pass, build the macOS installer (see [macOS installer](#macos-installer)); copy the package with its `.built` note into `dist/` of the machine that signs, and sign it there:
 
    ```
+   tools/test-macos.sh                          # on the Mac
    tools/build-macos-installer.sh v0.1.0        # on the Mac
    tools/sign-installer.sh v0.1.0 macos         # where the key is
    ```
@@ -231,7 +243,7 @@ To publish a new preview build:
 
 3. Push the moved tag (`git push -f origin preview`) and wait until GitHub has `preview` on the new commit and its *Windows installer* run has passed. Then `tools/fetch-installer.sh preview` and `tools/sign-installer.sh preview` (`dist/hikari-setup-preview.exe` and its `.minisig`), and `tools/build-deb.sh preview` and `tools/sign-installer.sh preview deb` (`dist/hikari-mpv.deb` and its `.minisig`).
 
-4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe`, `dist/hikari-setup-preview-macos.pkg` and `dist/hikari-mpv.deb`, each with its `.minisig`, with those names (the package built on the Mac with `tools/build-macos-installer.sh preview` and signed with `tools/sign-installer.sh preview macos`, as for a release), and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
+4. On GitHub, delete the previous `preview` release (its files would otherwise stay attached), then create it again **from the existing tag** `preview`, attach `dist/hikari.ps1`, `dist/hikari.sh`, `dist/hikari.zip`, `dist/SHA256SUMS`, `dist/hikari-setup-preview.exe`, `dist/hikari-setup-preview-macos.pkg` and `dist/hikari-mpv.deb`, each with its `.minisig`, with those names (the package built on the Mac with `tools/build-macos-installer.sh preview`, after `tools/test-macos.sh`, and signed with `tools/sign-installer.sh preview macos`, as for a release), and publish it as a **pre-release**. Never mark it Latest: `releases/latest` must keep pointing at the stable version. *Update now* never installs a preview: it only offers releases.
 
 ## Windows installer
 
@@ -265,4 +277,4 @@ The Installer has no place for a message of a script. So what stops the install 
 
 **Signing.** The package is signed with minisign like the Windows installer, on the machine that holds the key: copy it, with its `.built` note, into its `dist/`, and run `tools/sign-installer.sh <tag> macos`. It signs only when the note names that tag, the commit the local tag points to and the package's SHA256 (the trusted comment is the file name, as for the `.exe`). What that signature vouches for is different, though: the `.exe` was built by the CI from the repository, with no cache and no human hand, while the package was built on the maintainer's Mac. Its signature means *published by the maintainer, from their Mac, for this tag and commit*, not *built by the CI*: it proves the file is the one that was published, not how that Mac built it.
 
-**Testing.** `tests/macos-installer.test.sh` runs `install.sh` on Linux and macOS with stand-ins for `sw_vers`, `sysctl`, `defaults`, `pgrep`, `xattr` (which, as the real one, needs write access to remove an attribute), `osascript` (which answers the questions from a list), `stat` (the user at the screen), `find` (for its macOS-only `-xattrname`) and `tar` (which records its arguments and runs the real one), a fake system root (`HIKARI_MAC_ROOT`), a stand-in for `hikari.sh`, and, only with `HIKARI_MAC_ROOT` set, a stand-in for curl (`HIKARI_TEST_CURL`) that hands over mpv zips the test makes, with their SHA256 (`HIKARI_TEST_MPV_SHA256`): the language of each macOS language list, every text in every language, the check, each case of an mpv there or not (and of its own copy, which it replaces, and someone else's, which it never touches), the build for each processor, what stops it (mpv open, `hikari.sh` failing, a failed download, a wrong SHA256, and tarballs with a link, a hard link, a setuid bit, a group-writable file, a file outside `mpv.app`, a `..`, an ACL or another extended attribute, or no `mpv.app`), the questions (the default interface, Yes and No, Cancel on either, no window session, another user at the screen, the `installer` command), the dialogs it shows, the quarantine (only where it is, a read-only file too) and the usage errors. It also runs the postinstall (the answers, Cancel, root), checks the pages of every language and the distribution (well-formed, home folder only, macOS 15, no *Customize*, the package name the build makes), and the macOS part of `tools/sign-installer.sh` with a stand-in for minisign. The Installer, `default-app.js`, the build and a real install can only be tried on a Mac: the CI runs `default-app.js --check`, compiles the AppleScript of the dialogs (`install.sh script alert|ask`) with `osacompile`, builds a package from the distribution (checking that every package it names is inside) and hikari's icon on `macos-latest`, and the rest is tried by hand with the package before a release.
+**Testing.** `tests/macos-installer.test.sh` runs `install.sh` on Linux and macOS with stand-ins for `sw_vers`, `sysctl`, `defaults`, `pgrep`, `xattr` (which, as the real one, needs write access to remove an attribute), `osascript` (which answers the questions from a list), `stat` (the user at the screen), `find` (for its macOS-only `-xattrname`) and `tar` (which records its arguments and runs the real one), a fake system root (`HIKARI_MAC_ROOT`), a stand-in for `hikari.sh`, and, only with `HIKARI_MAC_ROOT` set, a stand-in for curl (`HIKARI_TEST_CURL`) that hands over mpv zips the test makes, with their SHA256 (`HIKARI_TEST_MPV_SHA256`): the language of each macOS language list, every text in every language, the check, each case of an mpv there or not (and of its own copy, which it replaces, and someone else's, which it never touches), the build for each processor, what stops it (mpv open, `hikari.sh` failing, a failed download, a wrong SHA256, and tarballs with a link, a hard link, a setuid bit, a group-writable file, a file outside `mpv.app`, a `..`, an ACL or another extended attribute, or no `mpv.app`), the questions (the default interface, Yes and No, Cancel on either, no window session, another user at the screen, the `installer` command), the dialogs it shows, the quarantine (only where it is, a read-only file too) and the usage errors. It also runs the postinstall (the answers, Cancel, root), checks the pages of every language and the distribution (well-formed, home folder only, macOS 15, no *Customize*, the package name the build makes), and the macOS part of `tools/sign-installer.sh` with a stand-in for minisign. The Installer, `default-app.js`, the build and a real install can only be tried on a Mac: `tools/test-macos.sh` runs `default-app.js --check`, compiles the AppleScript of the dialogs (`install.sh script alert|ask`) with `osacompile`, builds a package from the distribution (checking that every package it names is inside) and hikari's icon (see [Tests on a Mac](#tests-on-a-mac)), and the rest is tried by hand with the package before a release.
